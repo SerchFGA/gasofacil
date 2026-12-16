@@ -104,7 +104,11 @@ describe('T-007 · carga por periodos', () => {
             "INSERT INTO precios_actuales (place_id, producto, centavos, desde) VALUES (1, 'regular', 2300, '2026-12-15')",
           )
           .run();
-        expect(aplicarMigraciones(vieja, 'migrations')).toEqual(['0002_periodos.sql']);
+        // Desde T-008 también llega la 0003 (geografía), que solo agrega.
+        expect(aplicarMigraciones(vieja, 'migrations')).toEqual([
+          '0002_periodos.sql',
+          '0003_geografia.sql',
+        ]);
         expect(vieja.prepare('SELECT centavos, ausente_desde FROM precios_actuales').get()).toEqual(
           {
             centavos: 2300,

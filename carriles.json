@@ -15,6 +15,8 @@
     "src/components/anuncios/**",
     "src/panel/**",
     "scripts/ingesta/**",
+    "scripts/geografia/**",
+    "config/**",
     "planeacion/00-fundamentos.md",
     "package.json",
     "pnpm-lock.yaml",
