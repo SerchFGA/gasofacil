@@ -1,28 +1,26 @@
 // Ingesta de la CNE desde la línea de comandos: guarda el crudo (--crudo, con --huella para R2)
-// y carga una base SQLite local (--sqlite).
+// y carga una base: SQLite local (--sqlite) o la D1 remota (--d1).
 //
-//   pnpm ingesta -- --prices tests/fixtures/prices.xml --places tests/fixtures/places.xml --sqlite .local/ingesta.db
-//   pnpm ingesta -- --descargar --sqlite .local/ingesta.db      # la fecha la da la hora de publicación
-//   pnpm ingesta -- --descargar --crudo .local                  # solo guarda el XML del día, comprimido
-//   (--fecha AAAA-MM-DD solo con --prices y --places, para pruebas o un día nunca cargado)
+//   pnpm ingesta --prices tests/fixtures/prices.xml --places tests/fixtures/places.xml --sqlite .local/ingesta.db
+//   pnpm ingesta --descargar --sqlite .local/ingesta.db      # la fecha la da la hora de publicación
+//   pnpm ingesta --descargar --crudo .local                  # solo guarda el XML del día, comprimido
+//   (--fecha AAAA-MM-DD solo con --prices y --places, para pruebas o el crudo archivado)
 //
-// Escribir en la D1 remota es zona delicada: llega con el workflow ingesta.yml (T-006/T-007).
+// --d1 escribe en producción (zona delicada): solo lo corre el workflow ingesta.yml, con
+// CLOUDFLARE_D1_TOKEN, CLOUDFLARE_ACCOUNT_ID y D1_BASE_ID en el entorno.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { argv, exit } from 'node:process';
+import { argv, env, exit } from 'node:process';
 import { guardarCrudo } from './crudo.ts';
+import { clienteD1, correrIngestaD1 } from './db-d1.ts';
 import { abrirSqlite, aplicarMigraciones } from './db-sqlite.ts';
 import { fechaCneDe } from './fecha.ts';
-import { correrIngesta } from './ingesta.ts';
+import { correrIngesta, type Resumen } from './ingesta.ts';
+import { leerOpciones } from './opciones.ts';
 import { horaPublicacion, leerParametros, umbralesDe } from './parametros.ts';
 
 const URL_PRECIOS = 'https://publicacionexterna.azurewebsites.net/publicaciones/prices';
 const URL_UBICACIONES = 'https://publicacionexterna.azurewebsites.net/publicaciones/places';
-
-const opcion = (nombre: string) => {
-  const i = argv.indexOf(nombre);
-  return i > -1 ? argv[i + 1] : undefined;
-};
 
 /** Descarga los bytes exactos (el crudo se guarda tal cual; el texto se decodifica aparte). */
 async function descargar(url: string): Promise<Buffer> {
@@ -33,54 +31,68 @@ async function descargar(url: string): Promise<Buffer> {
 
 const comoTexto = (b: Buffer) => new TextDecoder('utf-8').decode(b);
 
+function requerida(nombre: string): string {
+  const v = env[nombre];
+  if (!v) throw new Error(`Falta la variable de entorno ${nombre}.`);
+  return v;
+}
+
 async function principal() {
-  const ruta = opcion('--sqlite');
-  const dirCrudo = opcion('--crudo');
-  if (!ruta && !dirCrudo) {
+  const o = leerOpciones(argv.slice(2));
+  const destinos = [o.sqlite, o.d1 ? 'd1' : undefined].filter(Boolean);
+  if (destinos.length > 1) throw new Error('Elige un destino: --sqlite o --d1, no los dos.');
+  if (destinos.length === 0 && !o.crudo) {
     console.error(
-      'Indica --sqlite <ruta> (carga local), --crudo <carpeta> (guardar el XML), o ambos.',
+      'Indica --sqlite <ruta> o --d1 (carga), --crudo <carpeta> (guardar el XML), o ambos.',
     );
     exit(2);
   }
+  if (o.descargar && o.fecha !== undefined) {
+    // Lo descargado hoy es el dato vigente de hoy: etiquetarlo con otra fecha falsearía el historial.
+    throw new Error(
+      '--fecha no se combina con --descargar: la fecha la da la hora de publicación.',
+    );
+  }
+  if (!o.descargar && (!o.prices || !o.places)) {
+    throw new Error('Sin --descargar hacen falta --prices y --places.');
+  }
   const ahora = new Date();
   const params = leerParametros(readFileSync('config/parametros.json', 'utf8'));
-  const descarga = argv.includes('--descargar');
-  const conFecha = argv.includes('--fecha');
-  if (descarga && conFecha) {
-    // Lo descargado hoy es el dato vigente de hoy: etiquetarlo con otra fecha falsearía el historial.
-    console.error('--fecha no se combina con --descargar: la fecha la da la hora de publicación.');
-    exit(2);
-  }
-  const fechaCne = conFecha
-    ? (opcion('--fecha') ?? '')
-    : fechaCneDe(ahora, horaPublicacion(params));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaCne)) {
-    console.error(`Fecha mal formada: «${fechaCne}». Usa AAAA-MM-DD.`);
-    exit(2);
-  }
-  const [preciosCrudo, ubicacionesCrudo] = descarga
+  const fechaCne = o.fecha ?? fechaCneDe(ahora, horaPublicacion(params));
+  const [preciosCrudo, ubicacionesCrudo] = o.descargar
     ? await Promise.all([descargar(URL_PRECIOS), descargar(URL_UBICACIONES)])
-    : [readFileSync(opcion('--prices') ?? ''), readFileSync(opcion('--places') ?? '')];
+    : [readFileSync(o.prices!), readFileSync(o.places!)];
   const preciosXml = comoTexto(preciosCrudo);
   const ubicacionesXml = comoTexto(ubicacionesCrudo);
 
   // El crudo primero: es la fuente para reconstruir el historial, pase lo que pase después.
-  if (dirCrudo) {
-    const huella = argv.includes('--huella'); // para R2: cada contenido con su propia llave
-    for (const g of guardarCrudo(dirCrudo, fechaCne, preciosCrudo, ubicacionesCrudo, { huella })) {
-      console.error(`crudo ${g.estado}: ${g.ruta}`);
-    }
+  if (o.crudo) {
+    const guardados = guardarCrudo(o.crudo, fechaCne, preciosCrudo, ubicacionesCrudo, {
+      huella: o.huella, // para R2: cada contenido con su propia llave
+    });
+    for (const g of guardados) console.error(`crudo ${g.estado}: ${g.ruta}`);
   }
-  if (!ruta) {
+  if (destinos.length === 0) {
     console.log(JSON.stringify({ estado: 'crudo-guardado', fechaCne }, null, 2));
     exit(0);
   }
 
   const umbrales = umbralesDe(params);
-  mkdirSync(dirname(ruta), { recursive: true });
-  const db = abrirSqlite(ruta);
-  aplicarMigraciones(db, 'migrations');
-  const resumen = correrIngesta({ db, preciosXml, ubicacionesXml, fechaCne, umbrales, ahora });
+  const entrada = { preciosXml, ubicacionesXml, fechaCne, umbrales, ahora };
+  let resumen: Resumen;
+  if (o.d1) {
+    const cliente = clienteD1({
+      cuenta: requerida('CLOUDFLARE_ACCOUNT_ID'),
+      base: requerida('D1_BASE_ID'),
+      token: requerida('CLOUDFLARE_D1_TOKEN'),
+    });
+    resumen = await correrIngestaD1({ cliente, ...entrada });
+  } else {
+    mkdirSync(dirname(o.sqlite!), { recursive: true });
+    const db = abrirSqlite(o.sqlite!);
+    aplicarMigraciones(db, 'migrations');
+    resumen = correrIngesta({ db, ...entrada });
+  }
   console.log(JSON.stringify(resumen, null, 2));
   exit(resumen.estado === 'abortada' ? 1 : 0);
 }

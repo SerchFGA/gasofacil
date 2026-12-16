@@ -9,9 +9,6 @@ export interface Banderas {
   producto: Partial<Record<Producto, BanderaProducto[]>>;
 }
 
-// Caja aproximada de México (lon, lat). Sirve para detectar coordenadas absurdas, no fronteras.
-const MEXICO = { lonMin: -118.5, lonMax: -86.5, latMin: 14.3, latMax: 32.8 };
-
 /** Banderas de una estación: se muestran con el dato, nunca lo borran (RN-02). */
 export function banderasDeEstacion(
   entrada: {
@@ -22,6 +19,7 @@ export function banderasDeEstacion(
   u: Umbrales,
 ): Banderas {
   const { precios, ubicacion, anteriores } = entrada;
+  const MEXICO = u.mexico;
   const estacion: BanderaEstacion[] = [];
   const producto: Banderas['producto'] = {};
   const agregar = (p: Producto, b: BanderaProducto) => (producto[p] ??= []).push(b);

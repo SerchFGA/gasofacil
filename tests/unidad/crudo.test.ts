@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { guardarCrudo, rutaCrudo } from '../../scripts/ingesta/crudo.ts';
+import { crearSinPisar, guardarCrudo, rutaCrudo } from '../../scripts/ingesta/crudo.ts';
 
 const bytes = (...valores: number[]) => Buffer.from(valores);
 const BOM = [0xef, 0xbb, 0xbf];
@@ -76,6 +76,15 @@ describe('crudo', () => {
     const r = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
     expect(r[0]!.estado).toBe('variante');
     expect(leer(r[0]!.ruta).equals(bytes(1, 2))).toBe(true);
+  });
+
+  it('crear sin pisar: si otro proceso ya creó la ruta, no la reemplaza', () => {
+    nuevoDir();
+    const ruta = join(dir, 'crudo/2026/12/15/prices.xml.gz');
+    expect(crearSinPisar(ruta, bytes(1))).toBe(true);
+    expect(crearSinPisar(ruta, bytes(2))).toBe(false);
+    expect(leer(ruta).equals(bytes(1))).toBe(true);
+    expect(readdirSync(join(dir, 'crudo/2026/12/15'))).toEqual(['prices.xml.gz']);
   });
 
   it('un segundo intento distinto no pisa la copia buena: se guarda aparte', () => {

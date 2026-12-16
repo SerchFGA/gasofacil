@@ -33,4 +33,8 @@ export interface Umbrales {
   saltoBruscoPct: number;
   variacionConteoPct: number;
   cuarentenaPct: number;
+  /** Filas escritas en D1 por día UTC que la ingesta no rebasa (el plan gratis corta en 100,000). */
+  limiteEscriturasDia: number;
+  /** Caja aproximada de México para detectar coordenadas absurdas, no fronteras. */
+  mexico: { lonMin: number; lonMax: number; latMin: number; latMax: number };
 }
