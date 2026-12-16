@@ -1,5 +1,13 @@
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
@@ -31,12 +39,36 @@ function contiene(ruta: string, cuerpo: Buffer): boolean {
   }
 }
 
-/** Escribe a un temporal y renombra: un corte a medias no deja una copia truncada. */
+const temporalDe = (ruta: string) => `${ruta}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
+
+/**
+ * Escribe a un temporal y renombra: un corte a medias no deja una copia truncada. Solo para
+ * rutas cuyo nombre lleva la huella del contenido, donde pisar es escribir lo mismo.
+ */
 function escribirAtomico(ruta: string, cuerpo: Buffer) {
   mkdirSync(dirname(ruta), { recursive: true });
-  const temporal = `${ruta}.tmp-${process.pid}`;
+  const temporal = temporalDe(ruta);
   writeFileSync(temporal, gzipSync(cuerpo, { level: 9 }));
   renameSync(temporal, ruta);
+}
+
+/**
+ * Crea la ruta solo si no existe, de forma atómica (`link` falla si ya existe): dos corridas en
+ * paralelo no se pisan. Devuelve false si otro proceso la creó primero.
+ */
+export function crearSinPisar(ruta: string, cuerpo: Buffer): boolean {
+  mkdirSync(dirname(ruta), { recursive: true });
+  const temporal = temporalDe(ruta);
+  writeFileSync(temporal, gzipSync(cuerpo, { level: 9 }));
+  try {
+    linkSync(temporal, ruta);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  } finally {
+    unlinkSync(temporal);
+  }
 }
 
 /**
@@ -70,8 +102,7 @@ export function guardarCrudo(
       continue;
     }
     const canonica = join(dir, rutaCrudo(fechaCne, archivo));
-    if (!existsSync(canonica)) {
-      escribirAtomico(canonica, cuerpo);
+    if (crearSinPisar(canonica, cuerpo)) {
       resultado.push({ archivo, ruta: canonica, estado: 'nuevo' });
       continue;
     }

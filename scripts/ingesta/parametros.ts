@@ -36,6 +36,13 @@ export function umbralesDe(params: Parametros): Umbrales {
     saltoBruscoPct: numero(params, 'SALTO_BRUSCO'),
     variacionConteoPct: numero(params, 'UMBRAL_VARIACION_CONTEO'),
     cuarentenaPct: numero(params, 'UMBRAL_CUARENTENA'),
+    limiteEscriturasDia: numero(params, 'LIMITE_ESCRITURAS_DIA'),
+    mexico: {
+      lonMin: numero(params, 'MEXICO_LON_MIN'),
+      lonMax: numero(params, 'MEXICO_LON_MAX'),
+      latMin: numero(params, 'MEXICO_LAT_MIN'),
+      latMax: numero(params, 'MEXICO_LAT_MAX'),
+    },
   };
 }
 

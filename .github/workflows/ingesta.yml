@@ -1,8 +1,7 @@
 # Ingesta diaria de la CNE. Corre si existe la variable de repositorio INGESTA_ACTIVA=true.
 #
-# Hoy: guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y valida en seco
-# contra una base SQLite efímera (parseo, fusión, banderas y compuertas). La carga a D1 llega
-# con T-007 (zona delicada).
+# Guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y lo carga en D1 por
+# diferencias (T-007, zona delicada). La corrida manual también escribe en D1.
 name: ingesta
 
 on:
@@ -12,7 +11,7 @@ on:
     - cron: '20 1 * * *'
     - cron: '20 3 * * *'
     - cron: '20 12 * * *'
-  # Corrida manual: escribe en R2 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
+  # Corrida manual: escribe en R2 y en D1 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
   workflow_dispatch:
 
 permissions:
@@ -26,6 +25,8 @@ concurrency:
 jobs:
   ingesta:
     if: vars.INGESTA_ACTIVA == 'true' || github.event_name == 'workflow_dispatch'
+    # El token de D1 vive en el Environment produccion, que solo acepta la rama main.
+    environment: produccion
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -65,9 +66,14 @@ jobs:
             exit 1
           fi
 
-      # Se valida el MISMO crudo que se archivó (no una segunda descarga, que podría ser otra).
-      - name: Validar en seco el crudo archivado (SQLite efímera)
+      # Se carga el MISMO crudo que se archivó (no una segunda descarga, que podría ser otra).
+      # Compuertas, idempotencia y límite de escrituras viven en scripts/ingesta (T-007).
+      - name: Cargar el crudo archivado en D1
         shell: bash
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BASE_ID: f3f0170b-886b-4048-aa78-d0402a4329c2
         run: |
           precios=$(find "$RUNNER_TEMP/r2/crudo" -name 'prices.*.xml.gz')
           lugares=$(find "$RUNNER_TEMP/r2/crudo" -name 'places.*.xml.gz')
@@ -75,7 +81,9 @@ jobs:
           gunzip -c "$precios" > "$RUNNER_TEMP/prices.xml"
           gunzip -c "$lugares" > "$RUNNER_TEMP/places.xml"
           pnpm -s ingesta --prices "$RUNNER_TEMP/prices.xml" --places "$RUNNER_TEMP/places.xml" \
-            --fecha "$fecha" --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
+            --fecha "$fecha" --d1 | tee "$RUNNER_TEMP/resumen.json"
+          jq -r '"estado: \(.estado), cambios: \(.cambios), filas escritas: \(.filasEscritas)"' \
+            "$RUNNER_TEMP/resumen.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Abrir un issue si la ingesta falla
         if: failure()
