@@ -11,7 +11,7 @@ on:
     - cron: '20 1 * * *'
     - cron: '20 3 * * *'
     - cron: '20 12 * * *'
-  # Corrida manual: escribe en R2 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
+  # Corrida manual: escribe en R2 y en D1 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
   workflow_dispatch:
 
 permissions:

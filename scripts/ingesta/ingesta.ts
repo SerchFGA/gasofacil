@@ -44,6 +44,7 @@ export interface IngestaGuardada {
   sha256Ubicaciones: string;
   estaciones: number;
   ubicaciones: number;
+  enCuarentena: number;
   filasEscritas: number;
 }
 
@@ -98,7 +99,12 @@ WHERE estaciones.permiso IS NOT excluded.permiso OR estaciones.razon_social IS N
 
 const CABEZA_PERIODO =
   'INSERT INTO periodos_precio (place_id, producto, desde, hasta, centavos) VALUES';
-const COLA_PERIODO = 'ON CONFLICT DO NOTHING';
+// Un periodo cerrado por una corrida cortada a la mitad puede quedar con un `hasta` que el
+// reintento (con otro archivo) no confirma; el cierre real lo corrige en lugar de descartarse.
+const COLA_PERIODO = `ON CONFLICT (place_id, producto, desde) DO UPDATE SET
+  hasta = excluded.hasta, centavos = excluded.centavos
+WHERE periodos_precio.hasta IS NOT excluded.hasta OR periodos_precio.centavos IS NOT excluded.centavos`;
+const COLA_NADA = 'ON CONFLICT DO NOTHING';
 
 const CABEZA_VIGENTE =
   'INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas, centavos_anterior, ausente_desde) VALUES';
@@ -129,22 +135,24 @@ const iguales = (a: Vigente | undefined, b: Vigente) =>
   a.anterior === b.anterior &&
   a.ausenteDesde === b.ausenteDesde;
 
-/**
- * Núcleo puro de la ingesta: con los archivos del día y el estado previo, decide qué escribir.
- * El historial va por periodos (decisión de Sergio, 2026-12-16): `precios_actuales` es el periodo
- * abierto y `periodos_precio` recibe el periodo [desde, hasta) cuando se cierra. Los cierres van
- * antes que los vigentes, así que aun troceada, una corrida cortada se completa al reintentar.
- */
-export function planificarIngesta(
-  entrada: {
-    preciosXml: string;
-    ubicacionesXml: string;
-    fechaCne: string;
-    umbrales: Umbrales;
-    ahora: Date;
-  },
-  previo: EstadoPrevio,
-): { resumen: Resumen; sentencias: Sentencia[] } {
+export interface EntradaIngesta {
+  preciosXml: string;
+  ubicacionesXml: string;
+  fechaCne: string;
+  umbrales: Umbrales;
+  ahora: Date;
+}
+
+/** Lo que basta leer de `ingestas` para saber si hay que leer y escribir algo más. */
+export type Cabecera = Omit<EstadoPrevio, 'vigentes' | 'estaciones'>;
+
+export interface Plan {
+  resumen: Resumen;
+  sentencias: Sentencia[];
+}
+
+/** Los archivos del día, parseados una vez. */
+export function prepararDia(entrada: EntradaIngesta) {
   const { preciosXml, ubicacionesXml, fechaCne: hoy, umbrales, ahora } = entrada;
   const shaPrecios = sha256(preciosXml);
   const shaUbicaciones = sha256(ubicacionesXml);
@@ -163,6 +171,37 @@ export function planificarIngesta(
     motivos: [],
   };
   const momento = ahora.toISOString();
+  return {
+    hoy,
+    umbrales,
+    momento,
+    shaPrecios,
+    shaUbicaciones,
+    precios,
+    cuarentena,
+    ubicaciones,
+    totalPrecios,
+    base,
+  };
+}
+export type Dia = ReturnType<typeof prepararDia>;
+
+/**
+ * Lo que se decide solo con `ingestas`: fecha hacia atrás, «ya cargada» o «sin cambio». Devuelve
+ * null si hay que planear el día completo (y leer los vigentes y las estaciones).
+ */
+export function decisionTemprana(dia: Dia, previo: Cabecera): Plan | null {
+  const {
+    hoy,
+    momento,
+    shaPrecios,
+    shaUbicaciones,
+    precios,
+    cuarentena,
+    ubicaciones,
+    totalPrecios,
+    base,
+  } = dia;
   const mismosArchivos = (i: IngestaGuardada | null) =>
     !!i && i.sha256Precios === shaPrecios && i.sha256Ubicaciones === shaUbicaciones;
 
@@ -213,6 +252,34 @@ export function planificarIngesta(
       sentencias,
     };
   }
+  return null;
+}
+
+/**
+ * Núcleo puro de la ingesta: con los archivos del día y el estado previo, decide qué escribir.
+ * El historial va por periodos (decisión de Sergio, 2026-12-16): `precios_actuales` es el periodo
+ * abierto y `periodos_precio` recibe el periodo [desde, hasta) cuando se cierra. Los cierres van
+ * antes que los vigentes y la fila de `ingestas` al final.
+ */
+export function planificarIngesta(entrada: EntradaIngesta, previo: EstadoPrevio): Plan {
+  const dia = prepararDia(entrada);
+  return decisionTemprana(dia, previo) ?? planificarDia(dia, previo);
+}
+
+/** El plan completo de un día que sí se carga (tras `decisionTemprana`). */
+export function planificarDia(dia: Dia, previo: EstadoPrevio): Plan {
+  const {
+    hoy,
+    umbrales,
+    momento,
+    shaPrecios,
+    shaUbicaciones,
+    precios,
+    cuarentena,
+    ubicaciones,
+    totalPrecios,
+    base,
+  } = dia;
 
   // 4. El plan del día.
   const periodos: Sentencia[] = [];
@@ -342,17 +409,22 @@ export function planificarIngesta(
     if (cambio(g, e)) emitirEstacion(id, e);
   }
 
+  // En una corrección del día, la cuarentena del archivo anterior se reemplaza por la de este.
+  const limpiarCuarentena: Sentencia[] =
+    previo.delDia?.estado === 'cargada'
+      ? [
+          {
+            sql: 'DELETE FROM cuarentena WHERE fecha_cne = ?',
+            params: [hoy],
+            filas: previo.delDia.enCuarentena,
+          },
+        ]
+      : [];
   const enCuarentena = cuarentena.map((q) =>
-    fila(CABEZA_CUARENTENA, COLA_PERIODO, [
-      q.placeId,
-      q.producto,
-      hoy,
-      q.motivo,
-      q.valores.join('|'),
-    ]),
+    fila(CABEZA_CUARENTENA, COLA_NADA, [q.placeId, q.producto, hoy, q.motivo, q.valores.join('|')]),
   );
 
-  const cuerpo = [...estaciones, ...periodos, ...vigentes, ...enCuarentena];
+  const cuerpo = [...estaciones, ...periodos, ...vigentes, ...limpiarCuarentena, ...enCuarentena];
   const filasEstimadas = cuerpo.reduce((n, s) => n + s.filas, 0) + 2;
   const compuertas = revisarCompuertas(
     {
@@ -430,6 +502,7 @@ const aIngesta = (f: Fila | undefined): IngestaGuardada | null =>
         sha256Ubicaciones: String(f.sha256_ubicaciones),
         estaciones: Number(f.estaciones),
         ubicaciones: Number(f.ubicaciones),
+        enCuarentena: Number(f.en_cuarentena),
         filasEscritas: Number(f.filas_escritas),
       }
     : null;
@@ -520,11 +593,7 @@ export function correrIngesta(entrada: {
 }
 
 /** Sentencia que deja en `ingestas` las filas realmente escritas (acumuladas en el día). */
-export function sentenciaEscritas(
-  fechaCne: string,
-  previo: EstadoPrevio,
-  escritas: number,
-): Sentencia {
+export function sentenciaEscritas(fechaCne: string, previo: Cabecera, escritas: number): Sentencia {
   return {
     sql: 'UPDATE ingestas SET filas_escritas = ? WHERE fecha_cne = ?',
     params: [(previo.delDia?.filasEscritas ?? 0) + escritas + 1, fechaCne],

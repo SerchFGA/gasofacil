@@ -162,6 +162,61 @@ describe('adaptador D1', () => {
     }
   });
 
+  it('un corte, un reintento con otro archivo y luego el cambio real no pierden el periodo', async () => {
+    const { fetch } = d1Falso(db);
+    await correrIngestaD1({ cliente: config(fetch), ...entrada(DIAS[0]!) });
+    // 16: cambian 1001 regular y premium. Peticiones: 1 a 3 lecturas, 4 y 5 periodos, 6 y 7
+    // vigentes. Se corta en la 6: quedan dos periodos cerrados con su vigente sin actualizar.
+    const roto = d1Falso(db, { fallarEn: 6 });
+    await expect(
+      correrIngestaD1({ cliente: config(roto.fetch, 1), ...entrada(DIAS[1]!) }),
+    ).rejects.toThrow();
+    // Reintento del 16 con otro archivo, donde 1001 no cambió (cambió otra estación).
+    const otro = { fecha: '2026-12-16', precios: PRECIOS.replace('>23.69<', '>23.80<') };
+    const r = await correrIngestaD1({ cliente: config(d1Falso(db).fetch), ...entrada(otro) });
+    expect(r.estado).toBe('cargada');
+    // 20: ahora sí cambia 1001 regular. El periodo real es [15, 20).
+    const veinte = { fecha: '2026-12-20', precios: PRECIOS.replace('22.95', '22.49') };
+    await correrIngestaD1({ cliente: config(d1Falso(db).fetch), ...entrada(veinte) });
+    expect(
+      db
+        .prepare(
+          "SELECT desde, hasta, centavos FROM periodos_precio WHERE place_id = 1001 AND producto = 'regular'",
+        )
+        .all(),
+    ).toEqual([{ desde: '2026-12-15', hasta: '2026-12-20', centavos: 2295 }]);
+  });
+
+  it('corta las peticiones también por tamaño', async () => {
+    const { fetch, peticiones } = d1Falso(db);
+    const cliente = clienteD1({
+      cuenta: 'c',
+      base: 'b',
+      token: 't',
+      fetch,
+      maxBytesPorPeticion: 2_000,
+    });
+    await correrIngestaD1({ cliente, ...entrada(DIAS[0]!) });
+    const escrituras = peticiones.filter((p) => p.sentencias.some((x) => /^\s*INSERT/.test(x.sql)));
+    expect(escrituras.length).toBeGreaterThan(2);
+    for (const p of escrituras) {
+      const bytes = p.sentencias.reduce(
+        (n, x) => n + x.sql.length + JSON.stringify(x.params).length + 32,
+        0,
+      );
+      if (p.sentencias.length > 1) expect(bytes).toBeLessThanOrEqual(2_000);
+    }
+  });
+
+  it('una corrida «ya cargada» solo lee ingestas, no los vigentes', async () => {
+    await correrIngestaD1({ cliente: config(d1Falso(db).fetch), ...entrada(DIAS[0]!) });
+    const { fetch, peticiones } = d1Falso(db);
+    const r = await correrIngestaD1({ cliente: config(fetch), ...entrada(DIAS[0]!) });
+    expect(r.estado).toBe('ya-cargada');
+    expect(peticiones).toHaveLength(1);
+    expect(JSON.stringify(peticiones)).not.toMatch(/precios_actuales|FROM estaciones/);
+  });
+
   it('un error de D1 no imprime SQL ni parámetros (hay razones sociales de personas)', async () => {
     const { fetch } = d1Falso(db, { fallarEn: 1, mensaje: 'algo falló con JUAN PEREZ LOPEZ' });
     const error = await correrIngestaD1({ cliente: config(fetch), ...entrada(DIAS[0]!) }).catch(

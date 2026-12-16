@@ -307,6 +307,26 @@ describe('T-007 · carga por periodos', () => {
     });
   });
 
+  it('guarda las banderas con el precio y en la estación', () => {
+    correr('2026-12-15');
+    expect(vigente(1006, 'diesel')!.banderas).toContain('FUERA_DE_RANGO');
+    expect(vigente(1005, 'regular')!.banderas).toContain('SOBRE_TOPE');
+    expect(vigente(1005, 'regular')!.banderas).toContain('PREMIUM_MENOR_REGULAR');
+    expect(estacion(1007)!.banderas).toContain('SIN_COORDENADAS');
+    expect(estacion(1008)!.banderas).toContain('FUERA_DE_MEXICO');
+  });
+
+  it('una corrección que resuelve un conflicto saca el producto de la cuarentena del día', () => {
+    correr('2026-12-15');
+    const cuarentenaDe = (f: string) =>
+      db.prepare('SELECT place_id, producto FROM cuarentena WHERE fecha_cne = ?').all(f);
+    expect(cuarentenaDe('2026-12-15')).toEqual([{ place_id: 1004, producto: 'diesel' }]);
+    const sinConflicto = PRECIOS.replace('<gas_price type="diesel">21.02</gas_price>', '');
+    expect(correr('2026-12-15', { precios: sinConflicto, hora: '01:30' }).estado).toBe('cargada');
+    expect(cuarentenaDe('2026-12-15')).toEqual([]);
+    expect(vigente(1004, 'diesel')).toMatchObject({ centavos: 2700 });
+  });
+
   describe('banderas recalculadas cada día', () => {
     it('un tope nuevo marca SOBRE_TOPE aunque el precio no haya cambiado', () => {
       correr('2026-12-15');
@@ -342,6 +362,17 @@ describe('T-007 · carga por periodos', () => {
       expect(r.motivos.join(' ')).toMatch(/places|ubicaciones/i);
       expect(contar('periodos_precio')).toBe(0);
       expect(estacion(1006)?.baja).toBeNull();
+    });
+
+    it('aborta sin escribir si las estaciones con precio varían más que el umbral', () => {
+      correr('2026-12-15');
+      let pocos = PRECIOS;
+      for (const id of [1002, 1003, 1004, 1005]) pocos = sinLugar(pocos, id);
+      const r = correr('2026-12-16', { precios: pocos });
+      expect(r.estado).toBe('abortada');
+      expect(r.motivos.join(' ')).toMatch(/estaciones cambió/);
+      expect(vigente(1002, 'regular')).toMatchObject({ ausente: null });
+      expect(ingesta('2026-12-16')).toBeUndefined();
     });
 
     it('aborta si la corrida más lo ya escrito ese día UTC pasa del límite de escrituras', () => {
