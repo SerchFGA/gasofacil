@@ -53,6 +53,19 @@ describe('crudo', () => {
     expect(leer(segunda[0]!.ruta).equals(bytes(9))).toBe(true);
   });
 
+  it('con huella (para R2) cada contenido tiene su propia llave y nada se pisa', () => {
+    nuevoDir();
+    const a = guardarCrudo(dir, '2026-12-15', bytes(1), bytes(3), { huella: true });
+    const b = guardarCrudo(dir, '2026-12-15', bytes(2), bytes(3), { huella: true });
+    const a2 = guardarCrudo(dir, '2026-12-15', bytes(1), bytes(3), { huella: true });
+    expect(a[0]!.ruta).toMatch(/prices\.[0-9a-f]{8}\.xml\.gz$/);
+    expect(b[0]!.ruta).not.toBe(a[0]!.ruta);
+    expect(a2[0]!.ruta).toBe(a[0]!.ruta);
+    expect(a2[0]!.estado).toBe('igual');
+    expect(b[1]!.ruta).toBe(a[1]!.ruta); // places idéntico: misma llave
+    expect(readdirSync(join(dir, 'crudo/2026/12/15'))).toHaveLength(3);
+  });
+
   it('una copia canónica dañada no bloquea el día: la nueva se guarda aparte', () => {
     nuevoDir();
     const primero = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));

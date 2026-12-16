@@ -1,6 +1,8 @@
-# Ingesta diaria de la CNE (T-006). Inactiva hasta que exista la variable de repositorio
-# INGESTA_ACTIVA=true. Hoy valida en seco contra una base SQLite efímera: descarga, parsea,
-# fusiona, valida y revisa compuertas. La carga a R2 y D1 llega con T-007 (zona delicada).
+# Ingesta diaria de la CNE. Corre si existe la variable de repositorio INGESTA_ACTIVA=true.
+#
+# Hoy: guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y valida en seco
+# contra una base SQLite efímera (parseo, fusión, banderas y compuertas). La carga a D1 llega
+# con T-007 (zona delicada).
 name: ingesta
 
 on:
@@ -33,12 +35,33 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Ingesta en seco (SQLite efímera)
+
+      # El crudo primero. Con --huella cada contenido tiene su propia llave
+      # (crudo/AAAA/MM/DD/prices.<huella>.xml.gz): un reintento idéntico cae en la misma llave y
+      # uno distinto en otra, así que en R2 nunca se pisa una copia.
+      - name: Descargar y guardar el crudo del día
+        shell: bash
+        run: pnpm -s ingesta --descargar --crudo "$RUNNER_TEMP/r2" --huella
+
+      - name: Subir el crudo a R2
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd "$RUNNER_TEMP/r2"
+          find crudo -name '*.xml.gz' -print0 | while IFS= read -r -d '' llave; do
+            pnpm --dir "$GITHUB_WORKSPACE" exec cf r2 objects put "$llave" \
+              --bucket-name gasofacil-crudo --file "$RUNNER_TEMP/r2/$llave" \
+              --content-type application/gzip > /dev/null
+            echo "subido: $llave" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Validar en seco (SQLite efímera)
         # shell: bash explícito activa pipefail: si la ingesta falla, el paso falla aunque haya tee.
         shell: bash
         run: pnpm -s ingesta --descargar --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
-      # T-007: subir el crudo a R2 y aplicar las sentencias a D1 con un token mínimo de
-      # GitHub Secrets. Se agrega con su revisión de zona delicada.
+
       - name: Abrir un issue si la ingesta falla
         if: failure()
         env:

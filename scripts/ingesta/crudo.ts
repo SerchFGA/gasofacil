@@ -50,12 +50,25 @@ export function guardarCrudo(
   fechaCne: string,
   precios: Buffer,
   ubicaciones: Buffer,
+  opciones: { huella?: boolean } = {},
 ): CrudoGuardado[] {
   const resultado: CrudoGuardado[] = [];
   for (const [archivo, cuerpo] of [
     ['prices', precios],
     ['places', ubicaciones],
   ] as const) {
+    if (opciones.huella) {
+      // Para R2, donde cada corrida empieza sin copias locales: el nombre lleva la huella del
+      // contenido, así que contenido igual cae en la misma llave y distinto en otra. Nada se pisa.
+      const ruta = join(dir, rutaCrudo(fechaCne, archivo, `.${sha8(cuerpo)}`));
+      if (contiene(ruta, cuerpo)) {
+        resultado.push({ archivo, ruta, estado: 'igual' });
+      } else {
+        escribirAtomico(ruta, cuerpo);
+        resultado.push({ archivo, ruta, estado: 'nuevo' });
+      }
+      continue;
+    }
     const canonica = join(dir, rutaCrudo(fechaCne, archivo));
     if (!existsSync(canonica)) {
       escribirAtomico(canonica, cuerpo);

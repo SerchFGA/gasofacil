@@ -65,7 +65,8 @@ async function principal() {
 
   // El crudo primero: es la fuente para reconstruir el historial, pase lo que pase después.
   if (dirCrudo) {
-    for (const g of guardarCrudo(dirCrudo, fechaCne, preciosCrudo, ubicacionesCrudo)) {
+    const huella = argv.includes('--huella'); // para R2: cada contenido con su propia llave
+    for (const g of guardarCrudo(dirCrudo, fechaCne, preciosCrudo, ubicacionesCrudo, { huella })) {
       console.error(`crudo ${g.estado}: ${g.ruta}`);
     }
   }
