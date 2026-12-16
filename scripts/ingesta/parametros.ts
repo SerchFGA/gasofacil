@@ -21,7 +21,8 @@ export function numero(params: Parametros, nombre: string): number {
 }
 
 function centavos(params: Parametros, nombre: string): number {
-  const c = aCentavos(numero(params, nombre).toFixed(2));
+  // String(v) conserva los decimales que trae el JSON: 40.005 no es un precio y se rechaza.
+  const c = aCentavos(String(numero(params, nombre)));
   if (c === null) throw new Error(`El parámetro ${nombre} no es un precio válido`);
   return c;
 }

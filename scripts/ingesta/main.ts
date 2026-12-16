@@ -22,11 +22,14 @@ const opcion = (nombre: string) => {
   return i > -1 ? argv[i + 1] : undefined;
 };
 
-async function descargar(url: string): Promise<string> {
+/** Descarga los bytes exactos (el crudo se guarda tal cual; el texto se decodifica aparte). */
+async function descargar(url: string): Promise<Buffer> {
   const r = await fetch(url, { headers: { 'user-agent': 'gasofacil-ingesta' } });
   if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
-  return r.text();
+  return Buffer.from(await r.arrayBuffer());
 }
+
+const comoTexto = (b: Buffer) => new TextDecoder('utf-8').decode(b);
 
 async function principal() {
   const ruta = opcion('--sqlite');
@@ -39,18 +42,23 @@ async function principal() {
   }
   const ahora = new Date();
   const params = leerParametros(readFileSync('config/parametros.json', 'utf8'));
+  const descarga = argv.includes('--descargar');
+  if (descarga && opcion('--fecha')) {
+    // Lo descargado hoy es el dato vigente de hoy: etiquetarlo con otra fecha falsearía el historial.
+    console.error('--fecha no se combina con --descargar: la fecha la da la hora de publicación.');
+    exit(2);
+  }
   const fechaCne = opcion('--fecha') ?? fechaCneDe(ahora, horaPublicacion(params));
-  const [preciosXml, ubicacionesXml] = argv.includes('--descargar')
+  const [preciosCrudo, ubicacionesCrudo] = descarga
     ? await Promise.all([descargar(URL_PRECIOS), descargar(URL_UBICACIONES)])
-    : [
-        readFileSync(opcion('--prices') ?? '', 'utf8'),
-        readFileSync(opcion('--places') ?? '', 'utf8'),
-      ];
+    : [readFileSync(opcion('--prices') ?? ''), readFileSync(opcion('--places') ?? '')];
+  const preciosXml = comoTexto(preciosCrudo);
+  const ubicacionesXml = comoTexto(ubicacionesCrudo);
 
   // El crudo primero: es la fuente para reconstruir el historial, pase lo que pase después.
   if (dirCrudo) {
-    for (const archivo of guardarCrudo(dirCrudo, fechaCne, preciosXml, ubicacionesXml)) {
-      console.error(`crudo guardado: ${archivo}`);
+    for (const g of guardarCrudo(dirCrudo, fechaCne, preciosCrudo, ubicacionesCrudo)) {
+      console.error(`crudo ${g.estado}: ${g.ruta}`);
     }
   }
   if (!ruta) {

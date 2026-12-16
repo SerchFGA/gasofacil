@@ -31,7 +31,7 @@ describe('aCentavos', () => {
 });
 
 describe('parametros', () => {
-  it('lee los umbrales de la tabla de parámetros de 00-fundamentos', () => {
+  it('lee los umbrales de config/parametros.json', () => {
     expect(umbrales.precioMinCentavos).toBe(1000);
     expect(umbrales.precioMaxCentavos).toBe(4000);
     expect(umbrales.topeRegularCentavos).toBe(2400);
@@ -249,5 +249,16 @@ describe('correrIngesta contra SQLite con la migración real', () => {
       banderas: string;
     };
     expect(est.banderas).toContain('SIN_COORDENADAS');
+  });
+});
+
+describe('parámetros con más de dos decimales', () => {
+  it('se rechazan en lugar de redondearse en silencio', () => {
+    expect(() =>
+      umbralesDe({
+        ...leerParametros(readFileSync('config/parametros.json', 'utf8')),
+        PRECIO_MAX_VALIDO: 40.005,
+      }),
+    ).toThrow();
   });
 });

@@ -1,6 +1,5 @@
 
-# Registro del trabajo en marcha (skill en-curso): estado de la máquina, no historia. La
-# historia va a PROGRESO.md y a EN-CURSO-historial.md, que sí se versionan.
+# Registro del trabajo en marcha (skill en-curso): estado de la máquina, local.
 EN-CURSO.md
 EN-CURSO-?.md
 EN-CURSO-historial.lock
