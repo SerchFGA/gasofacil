@@ -72,11 +72,27 @@ export function leerDbf(datos: Uint8Array, codificacion = 'latin1'): Record<stri
   const filas: Record<string, string>[] = [];
   for (let i = 0; i < registros; i++) {
     const r = cabecera + i * largoRegistro;
-    if (datos[r] === 0x2a) continue; // registro borrado
+    // Un registro borrado desalinearía el .dbf con el .shp, que se leen por posición.
+    if (datos[r] === 0x2a) throw new Error(`Registro ${i + 1} del .dbf borrado.`);
     const fila: Record<string, string> = {};
     for (const c of campos)
-      fila[c.nombre] = texto.decode(datos.subarray(r + c.desde, r + c.desde + c.largo)).trim();
+      fila[c.nombre] = texto
+        .decode(datos.subarray(r + c.desde, r + c.desde + c.largo))
+        .replace(/[\0\s]+$/, '')
+        .trim();
     filas.push(fila);
   }
   return filas;
+}
+
+// El .cpg dice en qué codificación viene el .dbf. El INEGI usa 88591 (latin1); si un Marco
+// nuevo cambia, se falla en lugar de escribir nombres y slugs corruptos.
+export function codificacionDeCpg(texto: string): 'latin1' | 'utf-8' {
+  const c = texto
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  if (c === '88591' || c === 'ISO88591' || c === 'LATIN1') return 'latin1';
+  if (c === 'UTF8' || c === '65001') return 'utf-8';
+  throw new Error(`Codificación del .cpg desconocida: ${texto.trim()}.`);
 }

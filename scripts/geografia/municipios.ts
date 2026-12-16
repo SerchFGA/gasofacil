@@ -24,6 +24,7 @@ export function crearIndice(poligonos: Poligono[], atributos: Record<string, str
     throw new Error(
       `El .shp trae ${poligonos.length} polígonos y el .dbf ${atributos.length} registros.`,
     );
+  const vistos = new Set<string>();
   return poligonos.map((poligono, i) => {
     const a = atributos[i]!;
     const cvegeo = a.CVEGEO ?? '';
@@ -33,6 +34,8 @@ export function crearIndice(poligonos: Poligono[], atributos: Record<string, str
       a.CVE_MUN !== cvegeo.slice(2)
     )
       throw new Error(`Registro ${i + 1} del .dbf con claves inconsistentes.`);
+    if (vistos.has(cvegeo)) throw new Error(`Clave ${cvegeo} repetida en el .dbf.`);
+    vistos.add(cvegeo);
     return { cvegeo, cveEnt: a.CVE_ENT, cveMun: a.CVE_MUN, poligono };
   });
 }

@@ -16,6 +16,10 @@ export interface ParametrosLcc {
 const RAD = Math.PI / 180;
 
 export function proyectarLcc(lon: number, lat: number, p: ParametrosLcc): [number, number] {
+  // Un x e y invertidos o un valor no numérico darían NaN, que no cae en ningún polígono pero
+  // los recorre todos: mejor fallar aquí.
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lat) >= 90 || Math.abs(lon) > 180)
+    throw new RangeError(`Coordenadas fuera de rango: ${lon}, ${lat}.`);
   const f = 1 / p.inversaAplanamiento;
   const e = Math.sqrt(2 * f - f * f);
   const m = (fi: number) => Math.cos(fi) / Math.sqrt(1 - (e * Math.sin(fi)) ** 2);

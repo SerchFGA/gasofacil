@@ -3,7 +3,7 @@
 // reales corre en local con scripts/geografia/medir.ts.
 import { describe, expect, it } from 'vitest';
 import { leerPrj, proyectarLcc, type ParametrosLcc } from '../../scripts/geografia/lcc.ts';
-import { leerDbf, leerShp } from '../../scripts/geografia/shp.ts';
+import { codificacionDeCpg, leerDbf, leerShp } from '../../scripts/geografia/shp.ts';
 import { crearIndice, ubicar } from '../../scripts/geografia/municipios.ts';
 
 // El .prj de 00mun.shp del Marco Geoestadístico Integrado 2025, tal cual.
@@ -28,6 +28,13 @@ describe('proyectarLcc', () => {
     const [x, y] = proyectarLcc(-96, gms(28, 30), p);
     expect(x).toBeCloseTo(2_963_503.91 * PIE_US, 1);
     expect(y).toBeCloseTo(254_759.8 * PIE_US, 1);
+  });
+
+  it('rechaza coordenadas fuera de rango o que no son números (x e y invertidos, NaN)', () => {
+    const p = leerPrj(PRJ_INEGI);
+    expect(() => proyectarLcc(19.43, -99.13, p)).toThrow(RangeError);
+    expect(() => proyectarLcc(Number.NaN, 19, p)).toThrow(RangeError);
+    expect(() => proyectarLcc(-200, 19, p)).toThrow(RangeError);
   });
 
   it('manda el origen del INEGI a su falso este y falso norte', () => {
@@ -178,6 +185,28 @@ describe('leerDbf', () => {
   });
 });
 
+describe('leerDbf, casos de borde', () => {
+  it('quita el relleno NUL además del de espacios', () => {
+    const dbf = construirDbf([['NOMGEO', 8]], [['Colima']]);
+    dbf[dbf.length - 2] = 0; // el último byte del campo, NUL en vez de espacio
+    expect(leerDbf(dbf)).toEqual([{ NOMGEO: 'Colima' }]);
+  });
+  it('falla ante un registro borrado: desalinearía el .dbf con el .shp', () => {
+    const dbf = construirDbf([['CVEGEO', 5]], [['01001'], ['01002']]);
+    dbf[32 + 32 + 1] = 0x2a; // marca de borrado del primer registro
+    expect(() => leerDbf(dbf)).toThrow(/borrado/);
+  });
+});
+
+describe('codificacionDeCpg', () => {
+  it('traduce el .cpg del INEGI y UTF-8, y rechaza lo desconocido', () => {
+    expect(codificacionDeCpg('88591')).toBe('latin1');
+    expect(codificacionDeCpg('ISO-8859-1\n')).toBe('latin1');
+    expect(codificacionDeCpg('UTF-8')).toBe('utf-8');
+    expect(() => codificacionDeCpg('1252x')).toThrow(/1252x/);
+  });
+});
+
 describe('ubicar', () => {
   // Tres municipios: A cuadrado con un hueco (el hueco es B, un enclave), C en dos partes.
   const shp = construirShp([
@@ -220,6 +249,17 @@ describe('ubicar', () => {
   });
   it('fuera y más allá de la tolerancia: null', () => {
     expect(ubicar(indice, 105, 50, 4)).toBeNull();
+  });
+  it('un punto sobre la arista que comparten dos municipios no queda sin municipio', () => {
+    // x = 40 es borde común de A (que lo rodea) y del enclave B.
+    expect(['01001', '01002']).toContain(ubicar(indice, 40, 50, 0)?.cvegeo);
+    // Sobre el borde exterior de A, sin vecino: es de A, a distancia 0.
+    expect(ubicar(indice, 0, 50, 0)).toMatchObject({ cvegeo: '01001', distancia: 0 });
+    expect(ubicar(indice, 100, 100, 0)).toMatchObject({ cvegeo: '01001', distancia: 0 });
+  });
+  it('rechaza claves repetidas en el catálogo', () => {
+    const repetidos = atributos.map((a) => ({ ...a, CVEGEO: '01001', CVE_MUN: '001' }));
+    expect(() => crearIndice(leerShp(shp), repetidos)).toThrow(/01001/);
   });
   it('rechaza atributos que no cuadran con los polígonos', () => {
     expect(() => crearIndice(leerShp(shp), atributos.slice(0, 2))).toThrow(/3.*2|2.*3/);
