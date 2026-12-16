@@ -1,0 +1,44 @@
+/* Tokens de diseño de gasofacil.mx (skill sistema-diseno). Ningún color fuera de aquí. */
+:root {
+  color-scheme: light dark;
+  --color-fondo: #f7f7f4;
+  --color-superficie: #ffffff;
+  --color-texto: #16181d;
+  --color-texto-suave: #545b66;
+  --color-borde: #dcdfe4;
+  --color-marca: #0b5fff;
+  --color-marca-texto: #ffffff;
+  /* Semáforo: solo para barato, normal y caro, siempre con icono y texto. */
+  --color-barato: #11804a;
+  --color-normal: #8a6a00;
+  --color-caro: #b3261e;
+
+  --espacio-1: 0.25rem;
+  --espacio-2: 0.5rem;
+  --espacio-3: 0.75rem;
+  --espacio-4: 1rem;
+  --espacio-6: 1.5rem;
+  --espacio-8: 2rem;
+  --radio: 0.75rem;
+  --objetivo-tactil: 44px;
+
+  --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --texto-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --texto-precio: clamp(2.25rem, 1.8rem + 2vw, 3.25rem);
+  --texto-titulo: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) {
+    --color-fondo: #0f1115;
+    --color-superficie: #171a20;
+    --color-texto: #eef0f3;
+    --color-texto-suave: #a7afba;
+    --color-borde: #2a2f38;
+    --color-marca: #6f9bff;
+    --color-marca-texto: #0f1115;
+    --color-barato: #4cc38a;
+    --color-normal: #e0b84a;
+    --color-caro: #ff8a80;
+  }
+}

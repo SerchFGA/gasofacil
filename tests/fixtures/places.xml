@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<places>
+  <place place_id="1001">
+    <name>COMBUSTIBLES DEL VALLE DE PRUEBA, S.A. DE C.V.</name>
+    <cre_id>PL/1001/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.1332</x>
+      <y>19.4326</y>
+    </location>
+  </place>
+  <place place_id="1002">
+    <name>SERVICIO EJEMPLO NORTE S.A. DE C.V.</name>
+    <cre_id>PL/1002/EXP/ES/2016</cre_id>
+    <location>
+      <x>-100.3161</x>
+      <y>25.6866</y>
+    </location>
+  </place>
+  <place place_id="1003">
+    <name>GASOLINERA FICTICIA SUR S. DE R.L. DE C.V.</name>
+    <cre_id>PL/1003/EXP/ES/2016</cre_id>
+    <location>
+      <x>-103.3496</x>
+      <y>20.6597</y>
+    </location>
+  </place>
+  <place place_id="1004">
+    <name>ESTACION DEMOSTRACION CENTRO SA DE CV</name>
+    <cre_id>PL/1004/EXP/ES/2017</cre_id>
+    <location>
+      <x>-98.2063</x>
+      <y>19.0414</y>
+    </location>
+  </place>
+  <place place_id="1005">
+    <name>ENERGETICOS DE MUESTRA SA DE CV</name>
+    <cre_id>PL/1005/EXP/ESA/2018</cre_id>
+    <location>
+      <x>-89.5926</x>
+      <y>20.9674</y>
+    </location>
+  </place>
+  <place place_id="1006">
+    <name>SERVICIOS INVENTADOS DEL GOLFO SA DE CV</name>
+    <cre_id>PL/1006/EXP/ES/2019</cre_id>
+    <location>
+      <x>-96.1342</x>
+      <y>19.1738</y>
+    </location>
+  </place>
+  <place place_id="1007">
+    <name>OPERADORA SIN COORDENADAS DE PRUEBA SA DE CV</name>
+    <cre_id>CNE/PL/7/EXP/ES/2025</cre_id>
+    <location>
+      <x />
+      <y />
+    </location>
+  </place>
+  <place place_id="1008">
+    <name>ESTACION FUERA DE RANGO DE PRUEBA SA DE CV</name>
+    <cre_id>PL/1008/EXP/ES/2020</cre_id>
+    <location>
+      <x>-80.5</x>
+      <y>10.2</y>
+    </location>
+  </place>
+  <place place_id="1009">
+    <name>ESTACION SIN PRECIO DE PRUEBA SA DE CV</name>
+    <cre_id>PL/1009/EXP/ES/2021</cre_id>
+    <location>
+      <x>-106.0889</x>
+      <y>28.6353</y>
+    </location>
+  </place>
+</places>

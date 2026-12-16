@@ -1,0 +1,44 @@
+# Guarda de carriles (ADR-06, ADR-10). Corre con pull_request_target: este archivo y la guarda
+# se toman de la rama BASE, así que un PR no puede reescribirlos. Nunca ejecuta código del PR:
+# solo trae su rama para calcular el diff.
+#
+# Hace cumplir: si el PR tiene la etiqueta `carril-verde` (la pone el agente cuando va a
+# fusionar sin esperar al usuario) y el diff toca algo rojo, el check falla y no se puede
+# fusionar. Un PR rojo sin la etiqueta pasa este check: lo fusiona el usuario.
+name: guarda
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guarda-carril:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Traer la rama del PR (sin ejecutarla)
+        run: git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/pr/head"
+      - name: Calcular el carril
+        id: carril
+        run: node scripts/guarda-carril.mjs --base "${{ github.event.pull_request.base.sha }}" --head pr/head --solo-informar
+      - name: Hacer cumplir la etiqueta carril-verde
+        env:
+          CARRIL: ${{ steps.carril.outputs.carril }}
+          VERDE: ${{ contains(github.event.pull_request.labels.*.name, 'carril-verde') }}
+        run: |
+          echo "Carril calculado: $CARRIL (etiqueta carril-verde: $VERDE)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$VERDE" = "true" ] && [ "$CARRIL" != "verde" ]; then
+            echo "El PR tiene la etiqueta carril-verde pero toca rutas rojas: lo fusiona el usuario."
+            exit 1
+          fi

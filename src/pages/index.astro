@@ -1,0 +1,70 @@
+---
+// Inicio provisional (F0). La versión con datos llega en T-013; hasta el lanzamiento, noindex.
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  titulo="gasofacil: precio de la gasolina hoy por estación en México"
+  descripcion="Precios de gasolina y diésel por estación en todo México, con datos diarios de la CNE. Encuentra dónde cargar más barato cerca de ti."
+  indexar={false}
+>
+  <main class="portada">
+    <p class="marca">
+      gasofacil<span>.mx</span>
+    </p>
+    <h1>Dónde cargar más barato, cerca de ti</h1>
+    <p class="bajada">
+      Precios de gasolina y diésel por estación en todo México, actualizados cada día. Con el
+      historial de cada estación y cómo facturar tu carga.
+    </p>
+    <p class="pronto">Muy pronto.</p>
+    <p class="fuente">Datos: Comisión Nacional de Energía (CNE).</p>
+  </main>
+</Base>
+
+<style>
+  .portada {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: var(--espacio-8) var(--espacio-4);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--espacio-4);
+  }
+  .marca {
+    font-weight: 800;
+    font-size: 1.25rem;
+    margin: 0;
+  }
+  .marca span {
+    color: var(--color-marca);
+  }
+  h1 {
+    font-size: var(--texto-titulo);
+    line-height: 1.15;
+    margin: 0;
+  }
+  .bajada {
+    color: var(--color-texto-suave);
+    margin: 0;
+  }
+  .pronto {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    padding: 0 var(--espacio-4);
+    border-radius: var(--radio);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
+    font-weight: 700;
+    margin: 0;
+  }
+  .fuente {
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,48 @@
+# Ingesta diaria de la CNE (T-006). Inactiva hasta que exista la variable de repositorio
+# INGESTA_ACTIVA=true. Hoy valida en seco contra una base SQLite efímera: descarga, parsea,
+# fusiona, valida y revisa compuertas. La carga a R2 y D1 llega con T-007 (zona delicada).
+name: ingesta
+
+on:
+  schedule:
+    # La CNE publica a las 18:00 de la Ciudad de México (UTC-6): intentos tras las 00:00 UTC.
+    - cron: '20 0 * * *'
+    - cron: '20 1 * * *'
+    - cron: '20 3 * * *'
+    - cron: '20 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ingesta
+  cancel-in-progress: false
+
+jobs:
+  ingesta:
+    if: vars.INGESTA_ACTIVA == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Ingesta en seco (SQLite efímera)
+        # shell: bash explícito activa pipefail: si la ingesta falla, el paso falla aunque haya tee.
+        shell: bash
+        run: pnpm -s ingesta --descargar --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
+      # T-007: subir el crudo a R2 y aplicar las sentencias a D1 con un token mínimo de
+      # GitHub Secrets. Se agrega con su revisión de zona delicada.
+      - name: Abrir un issue si la ingesta falla
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Ingesta fallida $(date -u +%F)" \
+            --body "La ingesta diaria falló o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
