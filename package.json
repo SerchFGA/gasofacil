@@ -1,0 +1,49 @@
+{
+  "name": "gasofacil",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "generate-types": "cf workers types",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lhci": "lhci autorun",
+    "ingesta": "node scripts/ingesta/main.ts",
+    "guarda-carril": "node scripts/guarda-carril.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && node tools/check-dist.mjs"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "astro": "^7.5.2",
+    "cf": "^1.1.0",
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.39.5",
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.66.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-astro": "^3.2.3",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "packageManager": "pnpm@10.11.0"
+}

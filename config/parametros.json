@@ -1,0 +1,13 @@
+{
+  "$comentario": "Parámetros técnicos de la web y la ingesta. Las cifras de negocio no van en el repositorio.",
+  "TOPE_REGULAR": 24.0,
+  "TOPE_DIESEL": 27.0,
+  "LITROS_TANQUE_REFERENCIA": 40,
+  "PRECIO_MIN_VALIDO": 10.0,
+  "PRECIO_MAX_VALIDO": 40.0,
+  "SALTO_BRUSCO": 15,
+  "UMBRAL_VARIACION_CONTEO": 10,
+  "UMBRAL_CUARENTENA": 5,
+  "HORA_PUBLICACION_CNE": 18,
+  "ESTACIONES_CERCANAS": 5
+}

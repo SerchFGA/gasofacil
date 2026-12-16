@@ -1,0 +1,37 @@
+---
+import '../styles/base.css';
+import { canonicalDe } from '../lib/seo/canonical';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  indexar?: boolean;
+}
+
+const { titulo, descripcion, indexar = true } = Astro.props;
+const canonical = canonicalDe(Astro.url.pathname, Astro.site ?? 'https://gasofacil.mx');
+---
+
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={indexar ? 'index,follow' : 'noindex,follow'} />
+    <meta name="theme-color" content="#0b5fff" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:site_name" content="gasofacil" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={canonical} />
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

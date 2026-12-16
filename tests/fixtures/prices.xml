@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<places>
+  <place place_id="1001">
+    <gas_price type="regular">22.95</gas_price>
+    <gas_price type="premium">27.9</gas_price>
+    <gas_price type="diesel">26.99</gas_price>
+  </place>
+  <place place_id="1002">
+    <gas_price type="regular">23.69</gas_price>
+  </place>
+  <place place_id="1002">
+    <gas_price type="premium">27.79</gas_price>
+  </place>
+  <place place_id="1002">
+    <gas_price type="diesel">27</gas_price>
+  </place>
+  <place place_id="1003">
+    <gas_price type="regular">23.5</gas_price>
+  </place>
+  <place place_id="1003">
+    <gas_price type="regular">23.5</gas_price>
+    <gas_price type="premium">28.1</gas_price>
+  </place>
+  <place place_id="1004">
+    <gas_price type="regular">23.99</gas_price>
+    <gas_price type="premium">29.64</gas_price>
+    <gas_price type="diesel">27</gas_price>
+  </place>
+  <place place_id="1004">
+    <gas_price type="diesel">21.02</gas_price>
+  </place>
+  <place place_id="1005">
+    <gas_price type="regular">24.5</gas_price>
+    <gas_price type="premium">23.9</gas_price>
+  </place>
+  <place place_id="1006">
+    <gas_price type="regular">22.89</gas_price>
+    <gas_price type="premium">26.69</gas_price>
+    <gas_price type="diesel">0.01</gas_price>
+  </place>
+  <place place_id="1007">
+    <gas_price type="regular">23.1</gas_price>
+  </place>
+  <place place_id="1008">
+    <gas_price type="regular">23.2</gas_price>
+  </place>
+  <place place_id="1010">
+    <gas_price type="regular">23.3</gas_price>
+  </place>
+</places>

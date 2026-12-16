@@ -1,0 +1,86 @@
+# Ingesta diaria de la CNE. Corre si existe la variable de repositorio INGESTA_ACTIVA=true.
+#
+# Hoy: guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y valida en seco
+# contra una base SQLite efímera (parseo, fusión, banderas y compuertas). La carga a D1 llega
+# con T-007 (zona delicada).
+name: ingesta
+
+on:
+  schedule:
+    # La CNE publica a las 18:00 de la Ciudad de México (UTC-6): intentos tras las 00:00 UTC.
+    - cron: '20 0 * * *'
+    - cron: '20 1 * * *'
+    - cron: '20 3 * * *'
+    - cron: '20 12 * * *'
+  # Corrida manual: escribe en R2 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ingesta
+  cancel-in-progress: false
+
+jobs:
+  ingesta:
+    if: vars.INGESTA_ACTIVA == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # El crudo primero. Con --huella cada contenido tiene su propia llave
+      # (crudo/AAAA/MM/DD/prices.<huella>.xml.gz): un reintento idéntico cae en la misma llave y
+      # uno distinto en otra, así que en R2 nunca se pisa una copia.
+      - name: Descargar y guardar el crudo del día
+        shell: bash
+        run: pnpm -s ingesta --descargar --crudo "$RUNNER_TEMP/r2" --huella
+
+      - name: Subir el crudo a R2
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd "$RUNNER_TEMP/r2"
+          subidos=0
+          while IFS= read -r -d '' llave; do
+            # < /dev/null: nada dentro del bucle puede comerse la lista de archivos.
+            pnpm --dir "$GITHUB_WORKSPACE" exec cf r2 objects put "$llave" \
+              --bucket-name gasofacil-crudo --file "$RUNNER_TEMP/r2/$llave" \
+              --content-type application/gzip > /dev/null < /dev/null
+            echo "subido: $llave" | tee -a "$GITHUB_STEP_SUMMARY"
+            subidos=$((subidos + 1))
+          done < <(find crudo -name '*.xml.gz' -print0)
+          if [ "$subidos" -ne 2 ]; then
+            echo "Se esperaban 2 archivos (prices y places) y se subieron $subidos."
+            exit 1
+          fi
+
+      # Se valida el MISMO crudo que se archivó (no una segunda descarga, que podría ser otra).
+      - name: Validar en seco el crudo archivado (SQLite efímera)
+        shell: bash
+        run: |
+          precios=$(find "$RUNNER_TEMP/r2/crudo" -name 'prices.*.xml.gz')
+          lugares=$(find "$RUNNER_TEMP/r2/crudo" -name 'places.*.xml.gz')
+          fecha=$(echo "$precios" | sed -E 's#.*/crudo/([0-9]{4})/([0-9]{2})/([0-9]{2})/.*#\1-\2-\3#')
+          gunzip -c "$precios" > "$RUNNER_TEMP/prices.xml"
+          gunzip -c "$lugares" > "$RUNNER_TEMP/places.xml"
+          pnpm -s ingesta --prices "$RUNNER_TEMP/prices.xml" --places "$RUNNER_TEMP/places.xml" \
+            --fecha "$fecha" --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
+
+      - name: Abrir un issue si la ingesta falla
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Ingesta fallida $(date -u +%F)" \
+            --body "La ingesta diaria falló o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
