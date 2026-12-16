@@ -12,6 +12,7 @@ on:
     - cron: '20 1 * * *'
     - cron: '20 3 * * *'
     - cron: '20 12 * * *'
+  # Corrida manual: escribe en R2 aunque INGESTA_ACTIVA no exista (sirve para probar a mano).
   workflow_dispatch:
 
 permissions:
@@ -50,17 +51,31 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           cd "$RUNNER_TEMP/r2"
-          find crudo -name '*.xml.gz' -print0 | while IFS= read -r -d '' llave; do
+          subidos=0
+          while IFS= read -r -d '' llave; do
+            # < /dev/null: nada dentro del bucle puede comerse la lista de archivos.
             pnpm --dir "$GITHUB_WORKSPACE" exec cf r2 objects put "$llave" \
               --bucket-name gasofacil-crudo --file "$RUNNER_TEMP/r2/$llave" \
-              --content-type application/gzip > /dev/null
+              --content-type application/gzip > /dev/null < /dev/null
             echo "subido: $llave" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
+            subidos=$((subidos + 1))
+          done < <(find crudo -name '*.xml.gz' -print0)
+          if [ "$subidos" -ne 2 ]; then
+            echo "Se esperaban 2 archivos (prices y places) y se subieron $subidos."
+            exit 1
+          fi
 
-      - name: Validar en seco (SQLite efímera)
-        # shell: bash explícito activa pipefail: si la ingesta falla, el paso falla aunque haya tee.
+      # Se valida el MISMO crudo que se archivó (no una segunda descarga, que podría ser otra).
+      - name: Validar en seco el crudo archivado (SQLite efímera)
         shell: bash
-        run: pnpm -s ingesta --descargar --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
+        run: |
+          precios=$(find "$RUNNER_TEMP/r2/crudo" -name 'prices.*.xml.gz')
+          lugares=$(find "$RUNNER_TEMP/r2/crudo" -name 'places.*.xml.gz')
+          fecha=$(echo "$precios" | sed -E 's#.*/crudo/([0-9]{4})/([0-9]{2})/([0-9]{2})/.*#\1-\2-\3#')
+          gunzip -c "$precios" > "$RUNNER_TEMP/prices.xml"
+          gunzip -c "$lugares" > "$RUNNER_TEMP/places.xml"
+          pnpm -s ingesta --prices "$RUNNER_TEMP/prices.xml" --places "$RUNNER_TEMP/places.xml" \
+            --fecha "$fecha" --sqlite "$RUNNER_TEMP/ingesta.db" | tee "$RUNNER_TEMP/resumen.json"
 
       - name: Abrir un issue si la ingesta falla
         if: failure()

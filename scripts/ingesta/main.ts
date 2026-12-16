@@ -1,4 +1,5 @@
-// Ingesta de la CNE desde la línea de comandos (por ahora, solo contra SQLite local).
+// Ingesta de la CNE desde la línea de comandos: guarda el crudo (--crudo, con --huella para R2)
+// y carga una base SQLite local (--sqlite).
 //
 //   pnpm ingesta -- --prices tests/fixtures/prices.xml --places tests/fixtures/places.xml --sqlite .local/ingesta.db
 //   pnpm ingesta -- --descargar --sqlite .local/ingesta.db      # la fecha la da la hora de publicación

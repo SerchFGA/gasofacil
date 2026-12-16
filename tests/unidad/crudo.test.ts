@@ -64,6 +64,9 @@ describe('crudo', () => {
     expect(a2[0]!.estado).toBe('igual');
     expect(b[1]!.ruta).toBe(a[1]!.ruta); // places idéntico: misma llave
     expect(readdirSync(join(dir, 'crudo/2026/12/15'))).toHaveLength(3);
+    expect(leer(a[0]!.ruta).equals(bytes(1))).toBe(true);
+    expect(leer(b[0]!.ruta).equals(bytes(2))).toBe(true);
+    expect(leer(a[1]!.ruta).equals(bytes(3))).toBe(true);
   });
 
   it('una copia canónica dañada no bloquea el día: la nueva se guarda aparte', () => {
