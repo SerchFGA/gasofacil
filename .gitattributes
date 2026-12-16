@@ -1,0 +1,6 @@
+# Finales de línea LF en el repositorio (Windows y CI iguales).
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.webp binary
+*.gz binary

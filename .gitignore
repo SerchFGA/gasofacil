@@ -1,0 +1,65 @@
+
+# Registro del trabajo en marcha (skill en-curso): estado de la máquina, no historia. La
+# historia va a PROGRESO.md y a EN-CURSO-historial.md, que sí se versionan.
+EN-CURSO.md
+EN-CURSO-?.md
+EN-CURSO-historial.lock
+__pycache__/
+
+# Volcados de Git Bash
+*.stackdump
+
+# Astro y dependencias
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+# environment variables
+.env
+.env.production
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+.wrangler/
+worker-configuration.d.ts
+
+# Bases y datos locales de desarrollo
+.local/
+.cloudflare/
+.lighthouseci/
+playwright-report/
+test-results/
+
+# Secretos (el repositorio es público)
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+
+# Archivos de trabajo: solo en la máquina de Sergio, nunca en el repositorio público
+# (decisión del 2026-12-15: al repo va solo lo necesario para construir y desplegar la web).
+CLAUDE.md
+INDICE.md
+PROGRESO.md
+EN-CURSO-historial.md
+planeacion/
+.claude/
+.agents/
+.githooks/
+.vscode/
+bash.exe.stackdump
