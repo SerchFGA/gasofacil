@@ -444,21 +444,41 @@ describe('correrGeografia contra SQLite', () => {
     expect(pendientes(db)).toBe(0);
   });
 
-  it('coordenadas que pasan a NULL o a (0, 0) dejan el municipio vacío', async () => {
+  // Decisión de Sergio (2026-12-16): una estación no se muda por un dato vacío.
+  it('coordenadas que pasan a NULL, a (0, 0) o fuera de México conservan el municipio que tenía', async () => {
     const db = baseConFixture();
     await correr(db);
     db.prepare('UPDATE estaciones SET lat = NULL, lon = NULL WHERE place_id = 1002').run();
     db.prepare('UPDATE estaciones SET lat = 0, lon = 0 WHERE place_id = 1003').run();
-    const r = await correr(db);
-    expect(r).toMatchObject({ estado: 'asignada', pendientes: 2, sinCoordenadas: 2 });
+    db.prepare('UPDATE estaciones SET lat = 10.2, lon = -80.5 WHERE place_id = 1004').run();
+    // 6 de 10 quedan sin coordenadas útiles: el freno del fixture se abre para este caso.
+    const r = await correr(db, preparar(), { ...UMBRALES, maxSinMunicipioPct: 70 });
+    expect(r).toMatchObject({ estado: 'asignada', pendientes: 3, sinCoordenadas: 3 });
     expect(estacion(db, 1002)).toMatchObject({
-      cve_ent: null,
-      cve_mun: null,
+      cve_ent: '19',
+      cve_mun: '039',
       geo_lat: null,
+      geo_distancia: 0,
       geo_marco: 'prueba',
     });
-    expect(estacion(db, 1003)).toMatchObject({ cve_ent: null, geo_lat: 0, geo_lon: 0 });
+    expect(estacion(db, 1003)).toMatchObject({ cve_ent: '14', cve_mun: '039', geo_lat: 0 });
+    expect(estacion(db, 1004)).toMatchObject({ cve_ent: '21', cve_mun: '114', geo_lat: 10.2 });
     expect(pendientes(db)).toBe(0);
+    expect(huerfanas(db)).toBe(0);
+
+    // Cuando vuelven coordenadas útiles, se evalúa de nuevo con ellas.
+    db.prepare('UPDATE estaciones SET lat = 19.4326, lon = -99.1332 WHERE place_id = 1002').run();
+    await correr(db);
+    expect(estacion(db, 1002)).toMatchObject({ cve_ent: '09', cve_mun: '015', geo_lat: 19.4326 });
+  });
+
+  it('una estación que nunca tuvo coordenadas útiles sigue sin municipio', async () => {
+    const db = baseConFixture();
+    await correr(db);
+    expect(estacion(db, 1008)).toMatchObject({ cve_ent: null, cve_mun: null });
+    db.prepare('UPDATE estaciones SET lat = 0, lon = 0 WHERE place_id = 1008').run();
+    await correr(db);
+    expect(estacion(db, 1008)).toMatchObject({ cve_ent: null, cve_mun: null, geo_lat: 0 });
   });
 
   it('una estación que queda fuera de todo polígono pierde el municipio que tenía', async () => {

@@ -2,9 +2,12 @@
 // después de la ingesta: casi todos los días no hay estaciones pendientes y termina leyendo dos
 // consultas, sin bajar la capa ni escribir.
 //
-// Invariante: cve_ent, cve_mun y geo_distancia corresponden a geo_lat, geo_lon y geo_marco. Una
-// estación está pendiente si sus coordenadas actuales o el Marco vigente son otros; las dadas de
-// baja también cuentan, porque su redirección necesita el municipio.
+// Invariante: geo_lat, geo_lon y geo_marco son las coordenadas y el Marco con que se evaluó la
+// estación; cve_ent, cve_mun y geo_distancia salen de esa evaluación. Una estación está pendiente
+// si sus coordenadas actuales o el Marco vigente son otros; las dadas de baja también cuentan,
+// porque su redirección necesita el municipio. Si las coordenadas nuevas no sirven (nulas, (0, 0)
+// o fuera de la caja de México), conserva el municipio que tenía: una estación no se muda por un
+// dato vacío (decisión de Sergio, 2026-12-16). La bandera SIN_COORDENADAS de la ingesta avisa.
 //
 // Orden de escritura: catálogo, estaciones y al final la fila de capas_geo. Un corte a la mitad
 // nunca deja una estación con un municipio que no está en el catálogo, y sin la fila de capas_geo
@@ -75,9 +78,10 @@ export interface ResumenGeo {
   dentro: number; // dentro de un polígono
   cerca: number; // fuera de todo polígono, a menos de la tolerancia de uno
   sinMunicipio: number; // con coordenadas en México, pero lejos de todo municipio
-  sinCoordenadas: number; // nulas, (0, 0) o fuera de la caja de México
+  sinCoordenadas: number; // nulas, (0, 0) o fuera de la caja de México: conservan su municipio
   catalogo: { entidades: number; municipios: number }; // filas nuevas o con nombre cambiado
-  sinMunicipioPct: number; // de todas las estaciones, como quedarían tras la corrida
+  /** Estaciones sin municipio o con coordenadas que no sirven, sobre todas, tras la corrida. */
+  sinMunicipioPct: number;
   filasEstimadas: number;
   filasEscritas: number;
   motivos: string[];
@@ -88,13 +92,17 @@ const COLUMNAS_GEO = ['geo_lat', 'geo_lon', 'geo_distancia', 'geo_marco'];
 
 // Una estación está al día si se evaluó con sus coordenadas actuales y con el Marco vigente.
 const AL_DIA = '(geo_marco IS ? AND geo_lat IS lat AND geo_lon IS lon)';
+// Coordenadas que sirven: dentro de la caja de México (lon y lat con sus límites).
+const UTILES =
+  '(lat IS NOT NULL AND lon IS NOT NULL AND lon BETWEEN ? AND ? AND lat BETWEEN ? AND ?)';
 
 export const CONSULTAS_GEO = {
   esquema: `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN (${TABLAS.map(() => '?').join(', ')})`,
   estado: `SELECT (SELECT huella FROM capas_geo WHERE marco = ?) AS huella,
     count(*) AS estaciones,
     coalesce(sum(CASE WHEN ${AL_DIA} THEN 0 ELSE 1 END), 0) AS pendientes,
-    coalesce(sum(CASE WHEN ${AL_DIA} AND cve_mun IS NULL THEN 1 ELSE 0 END), 0) AS sin_municipio
+    coalesce(sum(CASE WHEN ${AL_DIA} AND (cve_mun IS NULL OR NOT ${UTILES}) THEN 1 ELSE 0 END), 0)
+      AS sin_ubicar
     FROM estaciones`,
   pendientes: `SELECT place_id, lat, lon FROM estaciones
     WHERE NOT ${AL_DIA} AND place_id > ? ORDER BY place_id LIMIT ?`,
@@ -112,10 +120,14 @@ WHERE municipios.nombre IS NOT excluded.nombre`;
 // Un UPDATE agrupado (medido en D1 el 2026-12-16: una fila escrita por estación). Las
 // coordenadas se copian en SQL; la guarda no pisa una estación que cambió entre la lectura y la
 // escritura, y repetir el mismo lote no escribe nada.
+// Con `conservar` = 1 (coordenadas que no sirven) el municipio y la distancia se quedan como estaban.
 const CABEZA_ESTACION =
-  'WITH v (place_id, lat, lon, cve_ent, cve_mun, distancia, marco) AS (VALUES';
-const COLA_ESTACION = `) UPDATE estaciones SET cve_ent = v.cve_ent, cve_mun = v.cve_mun,
-  geo_distancia = v.distancia, geo_lat = estaciones.lat, geo_lon = estaciones.lon, geo_marco = v.marco
+  'WITH v (place_id, lat, lon, cve_ent, cve_mun, distancia, conservar, marco) AS (VALUES';
+const COLA_ESTACION = `) UPDATE estaciones SET
+  cve_ent = CASE WHEN v.conservar = 1 THEN estaciones.cve_ent ELSE v.cve_ent END,
+  cve_mun = CASE WHEN v.conservar = 1 THEN estaciones.cve_mun ELSE v.cve_mun END,
+  geo_distancia = CASE WHEN v.conservar = 1 THEN estaciones.geo_distancia ELSE v.distancia END,
+  geo_lat = estaciones.lat, geo_lon = estaciones.lon, geo_marco = v.marco
 FROM v WHERE estaciones.place_id = v.place_id AND estaciones.lat IS v.lat AND estaciones.lon IS v.lon
   AND NOT (estaciones.geo_marco IS v.marco AND estaciones.geo_lat IS estaciones.lat
            AND estaciones.geo_lon IS estaciones.lon)`;
@@ -147,16 +159,26 @@ interface Estado {
   huella: string | null;
   estaciones: number;
   pendientes: number;
-  sinMunicipio: number;
+  /** Al día y sin municipio o con coordenadas que no sirven. */
+  sinUbicar: number;
 }
 
-async function leerEstado(base: BaseGeo, marco: string): Promise<Estado> {
-  const [f] = await base.leer(CONSULTAS_GEO.estado, [marco, marco, marco]);
+async function leerEstado(base: BaseGeo, marco: string, u: UmbralesGeo): Promise<Estado> {
+  const { lonMin, lonMax, latMin, latMax } = u.mexico;
+  const [f] = await base.leer(CONSULTAS_GEO.estado, [
+    marco,
+    marco,
+    marco,
+    lonMin,
+    lonMax,
+    latMin,
+    latMax,
+  ]);
   return {
     huella: f?.huella === null || f?.huella === undefined ? null : String(f.huella),
     estaciones: Number(f?.estaciones ?? 0),
     pendientes: Number(f?.pendientes ?? 0),
-    sinMunicipio: Number(f?.sin_municipio ?? 0),
+    sinUbicar: Number(f?.sin_ubicar ?? 0),
   };
 }
 
@@ -225,7 +247,7 @@ export async function correrGeografia(e: {
   const marco = config.marco;
   const huella = huellaDe(config);
   await revisarEsquema(base);
-  const estado = await leerEstado(base, marco);
+  const estado = await leerEstado(base, marco, u);
   if (estado.huella !== null && estado.huella !== huella)
     throw new Error(
       `El Marco ${marco} ya se cargó con otra huella: unos archivos distintos van con otro marco, en un PR propio.`,
@@ -241,7 +263,7 @@ export async function correrGeografia(e: {
     sinCoordenadas: 0,
     catalogo: { entidades: 0, municipios: 0 },
     // Sin pendientes es el valor real de hoy; si hay, se recalcula abajo con lo que quedaría.
-    sinMunicipioPct: pct(estado.sinMunicipio, estado.estaciones),
+    sinMunicipioPct: pct(estado.sinUbicar, estado.estaciones),
     filasEstimadas: 0,
     filasEscritas: 0,
     motivos: [],
@@ -265,7 +287,9 @@ export async function correrGeografia(e: {
     const lat = numeroONulo(f.lat);
     const lon = numeroONulo(f.lon);
     let r: Ubicado | null = null;
-    // Fuera de la caja de México (incluye (0, 0) y x e y invertidos) no se proyecta.
+    let conservar = 0;
+    // Fuera de la caja de México (incluye (0, 0) y x e y invertidos) no se proyecta y la
+    // estación conserva el municipio que tenía.
     if (
       lat === null ||
       lon === null ||
@@ -273,9 +297,10 @@ export async function correrGeografia(e: {
       lon > lonMax ||
       lat < latMin ||
       lat > latMax
-    )
+    ) {
       resumen.sinCoordenadas++;
-    else {
+      conservar = 1;
+    } else {
       const [x, y] = proyectarLcc(lon, lat, capa.prj);
       r = ubicar(capa.indice, x, y, u.toleranciaM);
       if (!r) resumen.sinMunicipio++;
@@ -287,7 +312,16 @@ export async function correrGeografia(e: {
       fila(
         CABEZA_ESTACION,
         COLA_ESTACION,
-        [Number(f.place_id), lat, lon, r?.cveEnt ?? null, r?.cveMun ?? null, distancia, marco],
+        [
+          Number(f.place_id),
+          lat,
+          lon,
+          r?.cveEnt ?? null,
+          r?.cveMun ?? null,
+          distancia,
+          conservar,
+          marco,
+        ],
         1,
       ),
     );
@@ -308,11 +342,13 @@ export async function correrGeografia(e: {
   resumen.filasEstimadas = sentencias.reduce((n, s) => n + s.filas, 0);
 
   // Compuertas antes de escribir.
-  const sinMunicipio = estado.sinMunicipio + resumen.sinMunicipio + resumen.sinCoordenadas;
-  resumen.sinMunicipioPct = pct(sinMunicipio, estado.estaciones);
+  // Un día con x e y invertidas deja casi todas sin coordenadas útiles: se detiene aunque ya no
+  // borraría municipios, porque el dato del día está mal.
+  const sinUbicar = estado.sinUbicar + resumen.sinMunicipio + resumen.sinCoordenadas;
+  resumen.sinMunicipioPct = pct(sinUbicar, estado.estaciones);
   if (resumen.sinMunicipioPct > u.maxSinMunicipioPct)
     resumen.motivos.push(
-      `Quedarían ${sinMunicipio} de ${estado.estaciones} estaciones sin municipio (${resumen.sinMunicipioPct}%); el límite es ${u.maxSinMunicipioPct}%.`,
+      `Quedarían ${sinUbicar} de ${estado.estaciones} estaciones sin municipio o sin coordenadas útiles (${resumen.sinMunicipioPct}%); el límite es ${u.maxSinMunicipioPct}%.`,
     );
   const yaHoy = Number(hoy?.n ?? 0);
   if (resumen.filasEstimadas + yaHoy > u.limiteEscriturasDia)
@@ -322,7 +358,7 @@ export async function correrGeografia(e: {
   if (resumen.motivos.length > 0) return { ...resumen, estado: 'abortada' };
 
   resumen.filasEscritas = await base.escribir(sentencias);
-  const despues = await leerEstado(base, marco);
+  const despues = await leerEstado(base, marco, u);
   if (despues.pendientes > 0 || despues.huella !== huella)
     throw new Error(
       `Tras escribir quedan ${despues.pendientes} estaciones pendientes: la siguiente corrida las retoma.`,
