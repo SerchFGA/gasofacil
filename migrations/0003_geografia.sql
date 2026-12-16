@@ -20,8 +20,9 @@ CREATE TABLE municipios (
   CHECK (cvegeo = cve_ent || cve_mun)
 ) WITHOUT ROWID;
 
--- Una fila por capa cargada completa. Se escribe al final de la corrida: sin ella, la siguiente
--- no termina temprano y reanuda lo que un corte dejó a medias.
+-- Una fila por capa cuyo catálogo ya se escribió. Va al final de la corrida: sin ella, la siguiente
+-- no termina temprano y reanuda lo que un corte dejó a medias. Con ella, la siguiente termina
+-- temprano solo si además no quedan estaciones pendientes.
 CREATE TABLE capas_geo (
   marco      TEXT PRIMARY KEY,
   huella     TEXT    NOT NULL,                  -- SHA-256 de las huellas de los cuatro archivos

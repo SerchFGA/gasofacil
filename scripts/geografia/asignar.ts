@@ -128,6 +128,7 @@ function fila(cabeza: string, cola: string, params: SQLInputValue[], filas: numb
   return { sql: `${cabeza} (${marcas}) ${cola}`, params, grupo: { cabeza, cola }, filas };
 }
 
+const pct = (n: number, de: number) => (de > 0 ? Number(((100 * n) / de).toFixed(2)) : 0);
 const numeroONulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 async function revisarEsquema(base: BaseGeo) {
@@ -159,13 +160,13 @@ async function leerEstado(base: BaseGeo, marco: string): Promise<Estado> {
   };
 }
 
-async function leerPendientes(base: BaseGeo, marco: string): Promise<Fila[]> {
+async function leerPendientes(base: BaseGeo, marco: string, pagina: number): Promise<Fila[]> {
   const todas: Fila[] = [];
   let desde = -1;
   for (;;) {
-    const filas = await base.leer(CONSULTAS_GEO.pendientes, [marco, desde, PAGINA]);
+    const filas = await base.leer(CONSULTAS_GEO.pendientes, [marco, desde, pagina]);
     todas.push(...filas);
-    if (filas.length < PAGINA) return todas;
+    if (filas.length < pagina) return todas;
     desde = Number(filas[filas.length - 1]!.place_id);
   }
 }
@@ -217,6 +218,8 @@ export async function correrGeografia(e: {
   cargarCapa: () => Promise<Capa>;
   umbrales: UmbralesGeo;
   ahora: Date;
+  /** Estaciones por lectura (las pruebas la achican para cruzar páginas). */
+  pagina?: number;
 }): Promise<ResumenGeo> {
   const { base, config, umbrales: u } = e;
   const marco = config.marco;
@@ -237,7 +240,8 @@ export async function correrGeografia(e: {
     sinMunicipio: 0,
     sinCoordenadas: 0,
     catalogo: { entidades: 0, municipios: 0 },
-    sinMunicipioPct: 0,
+    // Sin pendientes es el valor real de hoy; si hay, se recalcula abajo con lo que quedaría.
+    sinMunicipioPct: pct(estado.sinMunicipio, estado.estaciones),
     filasEstimadas: 0,
     filasEscritas: 0,
     motivos: [],
@@ -248,7 +252,7 @@ export async function correrGeografia(e: {
   if (capa.marco !== marco || capa.huella !== huella)
     throw new Error('La capa cargada no es la de config/geografia.json.');
   const [pendientes, entGuardadas, munGuardados, [hoy]] = [
-    await leerPendientes(base, marco),
+    await leerPendientes(base, marco, e.pagina ?? PAGINA),
     await base.leer(CONSULTAS_GEO.entidades, []),
     await base.leer(CONSULTAS_GEO.municipios, []),
     await base.leer(CONSULTAS.escritasHoy, [e.ahora.toISOString().slice(0, 10)]),
@@ -305,8 +309,7 @@ export async function correrGeografia(e: {
 
   // Compuertas antes de escribir.
   const sinMunicipio = estado.sinMunicipio + resumen.sinMunicipio + resumen.sinCoordenadas;
-  resumen.sinMunicipioPct =
-    estado.estaciones > 0 ? Number(((100 * sinMunicipio) / estado.estaciones).toFixed(2)) : 0;
+  resumen.sinMunicipioPct = pct(sinMunicipio, estado.estaciones);
   if (resumen.sinMunicipioPct > u.maxSinMunicipioPct)
     resumen.motivos.push(
       `Quedarían ${sinMunicipio} de ${estado.estaciones} estaciones sin municipio (${resumen.sinMunicipioPct}%); el límite es ${u.maxSinMunicipioPct}%.`,

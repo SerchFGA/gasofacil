@@ -162,6 +162,7 @@ const correr = (
   p: Capa = preparar(),
   umbrales: UmbralesGeo = UMBRALES,
   base: BaseGeo = baseSqlite(db),
+  pagina?: number,
 ) =>
   correrGeografia({
     base,
@@ -169,6 +170,7 @@ const correr = (
     cargarCapa: () => cargarCapa(p.config, p.obtener),
     umbrales,
     ahora: AHORA,
+    pagina,
   });
 
 interface EstacionGeo {
@@ -407,7 +409,11 @@ describe('correrGeografia contra SQLite', () => {
       },
     ]);
     // El resumen va al registro público de Actions: nada de razones sociales (RN-03).
-    expect(JSON.stringify(r)).not.toMatch(/PRUEBA|EJEMPLO|FICTICIA/);
+    const razones = (
+      db.prepare('SELECT razon_social FROM estaciones').all() as { razon_social: string }[]
+    ).map((f) => f.razon_social);
+    expect(razones.length).toBe(n);
+    for (const razon of razones) expect(JSON.stringify(r)).not.toContain(razon);
   });
 
   it('una segunda corrida sin pendientes no baja la capa ni escribe', async () => {
@@ -417,6 +423,8 @@ describe('correrGeografia contra SQLite', () => {
     p.pedidas.length = 0;
     const r = await correr(db, p);
     expect(r).toMatchObject({ estado: 'al-dia', pendientes: 0, filasEscritas: 0 });
+    // El resumen diario da el porcentaje real, no 0: 3 de 10 estaciones sin municipio.
+    expect(r.sinMunicipioPct).toBe(Number(((100 * (total(db) - 7)) / total(db)).toFixed(2)));
     expect(p.pedidas).toEqual([]);
   });
 
@@ -649,5 +657,116 @@ describe('correrGeografia contra D1 por REST', () => {
     const r = await correr(db, preparar(), UMBRALES, cliente(d1Falso(db).fetch, 10));
     expect(r.estado).toBe('asignada');
     expect(volcar(db)).toEqual(volcar(limpia));
+  });
+
+  it('un corte entre las estaciones y capas_geo se reanuda escribiendo solo capas_geo', async () => {
+    // Con una fila por petición, capas_geo va sola en la última petición de escritura.
+    const sonda = baseConFixture();
+    const conteo = d1Falso(sonda);
+    await correr(sonda, preparar(), UMBRALES, cliente(conteo.fetch, 1));
+    const ultimaEscritura = conteo.peticiones.findLastIndex((x) =>
+      x.sentencias.some((s) => /INSERT INTO capas_geo/.test(s.sql)),
+    );
+    expect(conteo.peticiones[ultimaEscritura]!.sentencias).toHaveLength(1);
+
+    const db = baseConFixture();
+    await expect(
+      correr(
+        db,
+        preparar(),
+        UMBRALES,
+        cliente(d1Falso(db, { fallarEn: ultimaEscritura + 1 }).fetch, 1),
+      ),
+    ).rejects.toThrow(/D1 rechazó/);
+    expect(pendientes(db)).toBe(0);
+    expect(contar(db, 'SELECT count(*) AS n FROM capas_geo')).toBe(0);
+    expect(huerfanas(db)).toBe(0);
+    const r = await correr(db, preparar(), UMBRALES, cliente(d1Falso(db).fetch));
+    expect(r).toMatchObject({
+      estado: 'asignada',
+      pendientes: 0,
+      catalogo: { entidades: 0, municipios: 0 },
+      filasEstimadas: 1,
+    });
+    expect(volcar(db)).toEqual(volcar(sonda));
+  });
+
+  it('reenviar el mismo lote de estaciones no escribe nada', async () => {
+    const db = baseConFixture();
+    const falso = d1Falso(db);
+    await correr(db, preparar(), UMBRALES, cliente(falso.fetch));
+    const lotes = falso.peticiones
+      .flatMap((x) => x.sentencias)
+      .filter((s) => /UPDATE estaciones/.test(s.sql));
+    expect(lotes.length).toBeGreaterThan(0);
+    const reescritas = lotes.reduce(
+      (n, s) => n + Number(db.prepare(s.sql).run(...s.params).changes),
+      0,
+    );
+    expect(reescritas).toBe(0);
+  });
+
+  it('muchas estaciones cruzan páginas de lectura y lotes de 100 parámetros', async () => {
+    const db = baseConFixture();
+    const insertar = db.prepare(
+      "INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, alta, actualizada) VALUES (?, ?, 'X', ?, ?, '2026-12-16', '2026-12-16')",
+    );
+    for (let i = 0; i < 40; i++) insertar.run(3000 + i, `PL/${3000 + i}`, 19.4 + i * 0.001, -99.13);
+    const falso = d1Falso(db);
+    const r = await correr(db, preparar(), UMBRALES, cliente(falso.fetch), 7);
+    expect(r).toMatchObject({ estado: 'asignada', pendientes: total(db) });
+    expect(
+      contar(db, "SELECT count(*) AS n FROM estaciones WHERE place_id >= 3000 AND cve_mun = '015'"),
+    ).toBe(40);
+    const lecturas = falso.peticiones
+      .flatMap((x) => x.sentencias)
+      .filter((s) => /FROM estaciones\s+WHERE NOT/.test(s.sql));
+    expect(lecturas.length).toBeGreaterThan(total(db) / 7);
+    const updates = falso.peticiones
+      .flatMap((x) => x.sentencias)
+      .filter((s) => /UPDATE estaciones/.test(s.sql));
+    expect(updates.length).toBeGreaterThan(1);
+    expect(Math.max(...updates.map((s) => s.params.length))).toBeLessThanOrEqual(100);
+    expect(pendientes(db)).toBe(0);
+  });
+});
+
+describe('ingesta y geografía en días seguidos', () => {
+  const ingerir = (db: DatabaseSync, fecha: string, precios: string, ubicaciones: string) =>
+    correrIngesta({
+      db,
+      preciosXml: precios,
+      ubicacionesXml: ubicaciones,
+      fechaCne: fecha,
+      umbrales: UMBRALES_INGESTA,
+      ahora: new Date(`${fecha}T00:30:00Z`),
+    });
+
+  it('la ingesta no toca el municipio y una estación movida en places queda pendiente sola', async () => {
+    const db = nuevaBase();
+    expect(ingerir(db, '2026-12-15', PRECIOS, UBICACIONES).estado).toBe('cargada');
+    await correr(db);
+    const antes = volcar(db);
+
+    // Día 2: cambia un precio, las ubicaciones son las mismas.
+    expect(ingerir(db, '2026-12-16', PRECIOS.replace('22.95', '22.49'), UBICACIONES).estado).toBe(
+      'cargada',
+    );
+    expect(volcar(db)).toEqual(antes);
+    expect((await correr(db)).estado).toBe('al-dia');
+
+    // Día 3: la CNE mueve 1001 a Puebla.
+    const movida = UBICACIONES.replace(
+      /(<place place_id="1001">[\s\S]*?<x>)-99\.1332(<\/x>\s*<y>)19\.4326/,
+      '$1-98.2063$219.0414',
+    );
+    expect(movida).not.toBe(UBICACIONES);
+    expect(ingerir(db, '2026-12-17', PRECIOS.replace('22.95', '23.10'), movida).estado).toBe(
+      'cargada',
+    );
+    expect(pendientes(db)).toBe(1);
+    const r = await correr(db);
+    expect(r).toMatchObject({ estado: 'asignada', pendientes: 1, filasEstimadas: 1 });
+    expect(estacion(db, 1001)).toMatchObject({ cve_ent: '21', cve_mun: '114' });
   });
 });

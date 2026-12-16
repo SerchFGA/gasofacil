@@ -1,22 +1,30 @@
 // Mide cuántas estaciones de un `places` quedan en un municipio del Marco Geoestadístico. Solo
 // imprime conteos: nunca razones sociales. Corre en local, sin tocar D1:
 //   node scripts/geografia/medir.ts <places.xml> <carpeta con 00mun.shp, .dbf, .prj y .cpg> [tolerancia m]
+// Sin tolerancia usa TOLERANCIA_MUNICIPIO_M de config/parametros.json.
 // Fuente de la capa: INEGI, Marco Geoestadístico Integrado 2025 (mg_2025_integrado.zip).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { leerParametros, numero } from '../ingesta/parametros.ts';
 import { parsearUbicaciones } from '../ingesta/parsear.ts';
 import { leerPrj, proyectarLcc } from './lcc.ts';
 import { crearIndice, ubicar } from './municipios.ts';
 import { codificacionDeCpg, leerDbf, leerShp } from './shp.ts';
 
-const [places, capa, tol = '200'] = process.argv.slice(2);
+const [places, capa, tol] = process.argv.slice(2);
 if (!places || !capa) {
   console.error(
     'Uso: node scripts/geografia/medir.ts <places.xml> <carpeta de la capa> [tolerancia]',
   );
   process.exit(2);
 }
-const tolerancia = Number(tol);
+const tolerancia =
+  tol !== undefined
+    ? Number(tol)
+    : numero(
+        leerParametros(readFileSync('config/parametros.json', 'utf8')),
+        'TOLERANCIA_MUNICIPIO_M',
+      );
 const indice = crearIndice(
   leerShp(readFileSync(join(capa, '00mun.shp'))),
   leerDbf(
