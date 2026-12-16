@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -36,9 +36,30 @@ describe('crudo', () => {
 
   it('un segundo intento idéntico no reescribe nada', () => {
     nuevoDir();
-    guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
+    const primero = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
+    const antes = readFileSync(primero[0]!.ruta);
     const r = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
     expect(r.map((x) => x.estado)).toEqual(['igual', 'igual']);
+    expect(readFileSync(primero[0]!.ruta).equals(antes)).toBe(true);
+  });
+
+  it('repetir una variante ya guardada no falla y la reconoce como igual', () => {
+    nuevoDir();
+    guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
+    const segunda = guardarCrudo(dir, '2026-12-15', bytes(9), bytes(3));
+    const tercera = guardarCrudo(dir, '2026-12-15', bytes(9), bytes(3));
+    expect(tercera.map((x) => x.estado)).toEqual(['igual', 'igual']);
+    expect(tercera[0]!.ruta).toBe(segunda[0]!.ruta);
+    expect(leer(segunda[0]!.ruta).equals(bytes(9))).toBe(true);
+  });
+
+  it('una copia canónica dañada no bloquea el día: la nueva se guarda aparte', () => {
+    nuevoDir();
+    const primero = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
+    writeFileSync(primero[0]!.ruta, Buffer.alloc(0));
+    const r = guardarCrudo(dir, '2026-12-15', bytes(1, 2), bytes(3));
+    expect(r[0]!.estado).toBe('variante');
+    expect(leer(r[0]!.ruta).equals(bytes(1, 2))).toBe(true);
   });
 
   it('un segundo intento distinto no pisa la copia buena: se guarda aparte', () => {
