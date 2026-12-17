@@ -34,6 +34,9 @@ describe('viaLegible', () => {
     expect(viaLegible('AVENIDA', 'AV JUÁREZ')).toBe('Av Juárez');
     expect(viaLegible('BOULEVARD', 'BLVD. KUKULCÁN')).toBe('Blvd. Kukulcán');
     expect(viaLegible('CALZADA', 'CALZ. DEL HUESO')).toBe('Calz. del Hueso');
+    expect(viaLegible('PROLONGACIÓN', 'PROL. REFORMA')).toBe('Prol. Reforma');
+    expect(viaLegible('PERIFÉRICO', 'PERIF. SUR')).toBe('Perif. Sur');
+    expect(viaLegible('AVENIDA', 'AVE MARÍA')).toBe('Av. Ave María');
   });
 });
 

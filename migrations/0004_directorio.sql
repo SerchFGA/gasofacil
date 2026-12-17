@@ -6,7 +6,8 @@
 -- reevalúa cada día. edicion, eval_lat, eval_lon, eval_baja y eval_mun son la edición del DENUE y el
 -- estado de la estación con que se evaluó; si alguno cambia, la estación está pendiente. distancia
 -- nula: sin unidad del DENUE a la distancia tolerada. Una baja pierde la dirección. Coordenadas que
--- no sirven (nulas, (0, 0) o fuera de México) conservan la dirección de la última evaluación.
+-- no sirven (nulas, (0, 0) o fuera de México) conservan la dirección de la última evaluación si es
+-- de la misma edición.
 -- Sin índices extra: cada uno sumaría una fila escrita por estación.
 CREATE TABLE direcciones (
   place_id   INTEGER PRIMARY KEY REFERENCES estaciones (place_id),

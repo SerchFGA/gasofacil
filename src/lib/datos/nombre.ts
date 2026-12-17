@@ -42,31 +42,31 @@ const TIPOS: Record<string, string> = {
   BOULEVARD: 'Blvd.',
   CALZADA: 'Calz.',
   PROLONGACION: 'Prol.',
-  PROLONGACIÓN: 'Prol.',
   PERIFERICO: 'Periférico',
-  PERIFÉRICO: 'Periférico',
   'EJE VIAL': 'Eje vial',
 };
 
 // Cómo aparece el tipo al inicio de la calle cuando el DENUE ya lo capturó ahí.
 const INICIOS: Record<string, string[]> = {
-  AVENIDA: ['AV', 'AVE', 'AVDA', 'AVENIDA'],
+  AVENIDA: ['AV', 'AVDA', 'AVENIDA'], // «AVE» no: «Ave María» es nombre
   BOULEVARD: ['BLVD', 'BLV', 'BULEVAR', 'BOULEVARD'],
   CALZADA: ['CALZ', 'CALZADA'],
-  PROLONGACION: ['PROL', 'PROLONGACION', 'PROLONGACIÓN'],
+  PROLONGACION: ['PROL', 'PROLONGACION'],
   CARRETERA: ['CARR', 'CARRETERA'],
-  PERIFERICO: ['PERIF', 'PERIFERICO', 'PERIFÉRICO'],
+  PERIFERICO: ['PERIF', 'PERIFERICO'],
 };
 
 const vacio = (v: string | null) => v === null || v.trim() === '';
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
 
 /** «Av. Benito Juárez», sin repetir el tipo si la calle ya lo trae. Null si no hay calle. */
 export function viaLegible(tipoVial: string | null, calle: string | null): string | null {
   if (vacio(calle)) return null;
   const nombre = nombrePropio(calle!);
   if (vacio(tipoVial)) return nombre;
-  const tipo = tipoVial!.trim().toLocaleUpperCase('es-MX');
-  const calleMay = calle!.trim().toLocaleUpperCase('es-MX');
+  // Sin acentos para buscar: el DENUE escribe «PROLONGACION» y a veces «PROLONGACIÓN».
+  const tipo = sinAcentos(tipoVial!.trim().toLocaleUpperCase('es-MX'));
+  const calleMay = sinAcentos(calle!.trim().toLocaleUpperCase('es-MX'));
   const primera = calleMay.split(/\s+/)[0]!.replace(/\.$/, '');
   if (calleMay.startsWith(tipo) || (INICIOS[tipo] ?? []).includes(primera)) return nombre;
   return `${TIPOS[tipo] ?? nombrePropio(tipo)} ${nombre}`;

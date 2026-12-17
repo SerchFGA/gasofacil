@@ -146,37 +146,65 @@ function normal(t: string): string {
 
 // Formas societarias ya normalizadas («S.A. de C.V.» queda «S A DE C V»).
 const SOCIETARIA =
-  /(^| )(S A( B| P I)?( DE C V)?|SA DE CV|SAPI|SA|S DE R L( DE C V| MI)?|S DE RL|S P R DE R ?[LI]|S C( DE R L| L| P)?|SOCIEDAD (ANONIMA|COOPERATIVA|CIVIL|DE RESPONSABILIDAD))( |$)/;
+  /(^| )(S A( B| P I)?( DE C V)?|SA DE CV|SAPI|SA|S DE R L( DE C V| MI)?|S DE RL|RL|S P R( DE R ?[LI])?|SPR( DE R[LI])?|S C( DE R L| L| P)?|SC|A C|AC|SOCIEDAD (ANONIMA|COOPERATIVA|CIVIL|DE RESPONSABILIDAD))( |$)/;
+
+// Palabras que no cuentan al comparar con un nombre: partículas, letras sueltas y genéricos del
+// giro o de la forma societaria.
+const NO_CUENTAN = new Set([
+  'DE',
+  'DEL',
+  'LA',
+  'LAS',
+  'LOS',
+  'EL',
+  'Y',
+  'E',
+  'EN',
+  'AL',
+  'A',
+  'GASOLINERA',
+  'GASOLINERIA',
+  'GASOLINERAS',
+  'SERVICIO',
+  'SERVICIOS',
+  'ESTACION',
+  'GAS',
+  'COMBUSTIBLE',
+  'COMBUSTIBLES',
+  'GRUPO',
+  'SA',
+  'CV',
+  'RL',
+  'SAPI',
+  'SPR',
+  'SC',
+  'AC',
+  'SOCIEDAD',
+]);
+
+const palabras = (t: string) =>
+  new Set(t.split(' ').filter((w) => w.length > 1 && !NO_CUENTAN.has(w)));
 
 /**
  * El DENUE trae calles y colonias capturadas con la razón social o el nombre del establecimiento
- * (revisión de privacidad del 2026-12-17: 50 casos en 14,130). Un campo que repite o contiene uno
- * de esos nombres, o que trae una forma societaria, se descarta: se pierde una dirección, nunca se
- * publica un nombre (RN-03). Un nombre que contiene la calle no basta («HIDALGO» en «SERVICIO
- * HIDALGO SA DE CV» es topónimo). Los nombres se comparan en memoria y no se copian.
+ * (revisiones de privacidad y de la punta, 2026-12-17). Se descarta el campo que trae una forma
+ * societaria, que es igual a uno de los dos nombres, o que comparte con alguno dos palabras o más
+ * (sin partículas ni genéricos): así cae aunque esté en otro orden, truncado o dentro de un texto
+ * más largo. Se pierden también topónimos que el establecimiento usa de nombre («Las Palmas»
+ * compartido con «Gasolinera Las Palmas» sí se queda: es una sola palabra); se pierde una
+ * dirección, nunca se publica un nombre (RN-03). Los nombres se comparan en memoria y no se copian.
  */
-function sinNombres(
-  campo: string | null,
-  nombres: readonly string[],
-  razonDePersona: string,
-): string | null {
+function sinNombres(campo: string | null, nombres: readonly string[]): string | null {
   if (campo === null) return null;
   const c = normal(campo);
   if (SOCIETARIA.test(c)) return null;
-  // Una razón social sin forma societaria puede ser una persona física: una calle o colonia de dos
-  // palabras o más contenida en ella se descarta, aunque sea un topónimo (54 calles y 241 colonias
-  // en mayo de 2026; decisión mía sin confirmar, a favor de RN-03).
-  if (razonDePersona !== '' && c.includes(' ') && ` ${razonDePersona} `.includes(` ${c} `))
-    return null;
+  const pc = palabras(c);
   for (const n of nombres) {
     if (n === '') continue;
-    // Contiene el nombre como palabras completas, o como texto suelto si es largo (10 o más).
-    if (
-      c === n ||
-      (n.length >= 5 && ` ${c} `.includes(` ${n} `)) ||
-      (n.length >= 10 && c.includes(n))
-    )
-      return null;
+    if (c === n) return null;
+    let comunes = 0;
+    for (const w of palabras(n)) if (pc.has(w)) comunes++;
+    if (comunes >= 2) return null;
   }
   return campo;
 }
@@ -243,16 +271,14 @@ export function crearExtractor() {
       if (lat === null || lon === null || cveEnt === null || cveMun === null) return;
       const cp = (v('cod_postal') ?? '').trim();
       const nombres = [nombreBase(v('raz_social')), nombreBase(v('nom_estab'))];
-      const razon = normal(v('raz_social') ?? '');
-      const razonDePersona = SOCIETARIA.test(razon) ? '' : razon;
       unidades.push({
         cveEnt,
         cveMun,
         tipoVial: limpio(v('tipo_vial')),
-        calle: sinNombres(limpio(v('nom_vial')), nombres, razonDePersona),
+        calle: sinNombres(limpio(v('nom_vial')), nombres),
         numero: limpio(v('numero_ext')),
         tipoAsent: limpio(v('tipo_asent')),
-        colonia: sinNombres(limpio(v('nomb_asent')), nombres, razonDePersona),
+        colonia: sinNombres(limpio(v('nomb_asent')), nombres),
         cp: /^\d{5}$/.test(cp) ? cp : null,
         lat,
         lon,

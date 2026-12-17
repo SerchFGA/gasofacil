@@ -9,7 +9,7 @@
 // - Una baja no compite y pierde la dirección; si se reactiva, vuelve a competir.
 // - Coordenadas que no sirven (nulas, (0, 0) o fuera de México) conservan la dirección que tenía:
 //   la misma regla que Sergio fijó para el municipio el 2026-12-16 (decisión mía sin confirmar
-//   para la dirección).
+//   para la dirección), solo dentro de la misma edición del extracto.
 // Nunca se lee ni se imprime la razón social (RN-03); el resumen solo trae conteos.
 import type { SQLInputValue } from 'node:sqlite';
 import type { BaseGeo } from '../geografia/asignar.ts';

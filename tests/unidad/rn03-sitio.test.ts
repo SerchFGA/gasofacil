@@ -16,9 +16,10 @@ function archivos(dir: string): string[] {
 
 // `estaciones` como tabla: después de FROM, JOIN, INTO, UPDATE o una coma (join implícito), con
 // esquema (`main.`), corchetes, comillas o paréntesis. `\b` deja pasar `estaciones_publicas`.
-const TABLA = /\b(from|join|into|update)\s*[([`"']?\s*(main\s*\.\s*)?[[`"']?estaciones\b/i;
+const TABLA =
+  /\b(from|join|into|update)\s*[([`"']?\s*([[`"']?main[\]`"']?\s*\.\s*)?[[`"']?estaciones\b/i;
 // Join con coma: dentro de un FROM, antes del punto y coma.
-const COMA = /\bfrom\b[^;]*?,\s*[[`"']?(main\s*\.\s*)?estaciones\b/i;
+const COMA = /\bfrom\s[^;]*?,\s*([[`"']?main[\]`"']?\s*\.\s*)?[[`"']?estaciones\b/i;
 
 const PROHIBIDO = [
   { patron: /raz[oó]n[\W_]*social|raz_social/i, motivo: 'menciona la razón social' },
@@ -59,6 +60,8 @@ describe('RN-03 en el sitio', () => {
       'FROM (estaciones)',
       'FROM estaciones_publicas p, estaciones e WHERE',
       'FROM ${tabla}',
+      'FROM "main"."estaciones"',
+      'FROM [main].[estaciones]',
     ])
       expect(atrapa(t), t).toBe(true);
   });
@@ -69,6 +72,7 @@ describe('RN-03 en el sitio', () => {
       'JOIN estaciones_publicas p ON p.place_id = x.place_id',
       'Las estaciones más baratas de tu municipio',
       'precio, estaciones cercanas y ahorro',
+      'Array.from(lista, estaciones)',
     ])
       expect(atrapa(t), t).toBe(false);
   });

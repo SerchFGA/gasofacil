@@ -335,30 +335,41 @@ describe('extracción del archivo masivo del INEGI', () => {
       [null, 'LA PEÑA'],
     ]);
     expect(escribirExtracto(ex.unidades)).not.toMatch(/JUAN|P[EÉ]REZ|NORTE|ROSA/i);
-    // Razón social sin forma societaria (puede ser una persona física): una calle o colonia de
-    // dos palabras o más contenida en ella se descarta, aunque sea parte del nombre.
-    const fisica = crearExtractor();
-    fisica.linea(CABEZA_INEGI);
-    fisica.linea(
-      filaInegi({
-        ...BASE,
-        raz_social: 'MARÍA LÓPEZ SOTO',
-        nom_vial: 'LÓPEZ SOTO',
-        nomb_asent: 'MARÍA LÓPEZ',
-      }),
-    );
-    fisica.linea(
-      filaInegi({
-        ...BASE,
-        raz_social: 'GASOLINERA LÓPEZ SOTO SA DE CV',
-        nom_vial: 'LÓPEZ SOTO',
-        nomb_asent: 'CENTRO',
-      }),
-    );
-    expect(fisica.unidades.map((u) => [u.calle, u.colonia])).toEqual([
+    // Revisión de la punta (2026-12-17): se compara por palabras compartidas con la razón social
+    // o con el nombre del establecimiento (el DENUE casi nunca trae la forma societaria, y 2,095
+    // unidades no traen razón social). Dos palabras o más en común, sin contar partículas ni
+    // genéricos, descartan el campo: en otro orden, truncado o dentro de un texto más largo.
+    const palabras = crearExtractor();
+    palabras.linea(CABEZA_INEGI);
+    for (const [raz, estab, calle, colonia] of [
+      ['MARÍA LÓPEZ SOTO', '', 'LÓPEZ SOTO', 'MARÍA LÓPEZ'],
+      ['', 'GASOLINERA MARIA LOPEZ SOTO', 'NIÑOS HÉROES', 'MARIA LOPEZ SOTO'],
+      ['', 'GASOLINERA MARIA LOPEZ SOTO', 'LOPEZ SOTO MARIA', 'MARIA LOPEZ S'],
+      ['GASOLINERA LÓPEZ SOTO SA DE CV', '', 'LÓPEZ SOTO', 'CENTRO'],
+      ['', 'SERVICIO LAS PALMAS', 'AV DE LAS PALMAS', 'LAS PALMAS'], // una palabra en común: se queda
+    ])
+      palabras.linea(
+        filaInegi({
+          ...BASE,
+          raz_social: raz!,
+          nom_estab: estab!,
+          nom_vial: calle!,
+          nomb_asent: colonia!,
+        }),
+      );
+    expect(palabras.unidades.map((u) => [u.calle, u.colonia])).toEqual([
       [null, null],
-      ['LÓPEZ SOTO', 'CENTRO'], // persona moral: el topónimo se queda
+      ['NIÑOS HÉROES', null],
+      [null, null],
+      [null, 'CENTRO'],
+      ['AV DE LAS PALMAS', 'LAS PALMAS'],
     ]);
+    // Formas societarias abreviadas que también descartan el campo.
+    const formas = crearExtractor();
+    formas.linea(CABEZA_INEGI);
+    for (const colonia of ['EJIDO EL ROSAL SPR DE RL', 'UNIÓN DE PRODUCTORES AC', 'EL ROBLE S.C.'])
+      formas.linea(filaInegi({ ...BASE, raz_social: '', nom_estab: '', nomb_asent: colonia }));
+    expect(formas.unidades.map((u) => u.colonia)).toEqual([null, null, null]);
     // Un topónimo común no se pierde porque se parezca a la razón social.
     const ok = crearExtractor();
     ok.linea(CABEZA_INEGI);
