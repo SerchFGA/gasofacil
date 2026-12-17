@@ -19,6 +19,7 @@
     "lhci": "lhci autorun",
     "ingesta": "node scripts/ingesta/main.ts",
     "geografia": "node scripts/geografia/main.ts",
+    "directorio": "node scripts/directorio/main.ts",
     "guarda-carril": "node scripts/guarda-carril.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && node tools/check-dist.mjs"

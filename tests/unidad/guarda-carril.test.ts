@@ -76,6 +76,10 @@ describe('carrilDe', () => {
       'scripts/geografia/asignar.ts',
       'config/parametros.json',
       'config/geografia.json',
+      // PR B: el directorio también arma el SQL que se escribe en producción.
+      'scripts/directorio/main.ts',
+      'scripts/directorio/asignar.ts',
+      'config/directorio.json',
     ]) {
       expect(carrilDe([m(ruta)], config), ruta).toBe('rojo');
     }

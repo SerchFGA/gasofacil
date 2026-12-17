@@ -50,7 +50,9 @@ describe('migración 0003 (geografía)', () => {
           "INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, alta, actualizada) VALUES (1, 'PL/1', 'PRUEBA SA DE CV', 19.43, -99.13, '2026-12-15', '2026-12-15')",
         )
         .run();
-      expect(aplicarMigraciones(vieja, 'migrations')).toEqual(['0003_geografia.sql']);
+      // Solo la 0003: las migraciones posteriores tienen su propia prueba.
+      copyFileSync(join('migrations', '0003_geografia.sql'), join(dir, '0003_geografia.sql'));
+      expect(aplicarMigraciones(vieja, dir)).toEqual(['0003_geografia.sql']);
       expect(
         vieja
           .prepare(

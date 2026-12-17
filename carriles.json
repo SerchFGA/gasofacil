@@ -16,6 +16,7 @@
     "src/panel/**",
     "scripts/ingesta/**",
     "scripts/geografia/**",
+    "scripts/directorio/**",
     "config/**",
     "planeacion/00-fundamentos.md",
     "package.json",
