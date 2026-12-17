@@ -2,7 +2,8 @@
 #
 # Guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y lo carga en D1 por
 # diferencias (T-007, zona delicada). Después asigna el municipio de las estaciones nuevas o
-# movidas con la capa del INEGI que lee de R2 (T-008). La corrida manual también escribe en D1.
+# movidas con la capa del INEGI que lee de R2 (T-008), y su dirección con el extracto del DENUE
+# (T-008 PR B). La corrida manual también escribe en D1.
 name: ingesta
 
 on:
@@ -111,10 +112,34 @@ jobs:
           fi
           exit "$estado"
 
-      - name: Abrir un issue si la ingesta o la geografía fallan
+      # Dirección de las estaciones desde el extracto del DENUE (T-008 PR B). Casi todos los días
+      # no hay pendientes y termina sin bajar el extracto ni escribir; si hay, baja de R2 el
+      # extracto (sin razón social ni contacto), verifica su huella contra config/directorio.json,
+      # empareja todo por vecino mutuo y escribe solo lo que cambia. Corre solo con la variable de
+      # repositorio DIRECTORIO_ACTIVO=true, que se enciende después de aplicar la migración 0004.
+      - name: Asignar dirección a las estaciones
+        if: vars.DIRECTORIO_ACTIVO == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_R2_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BASE_ID: f3f0170b-886b-4048-aa78-d0402a4329c2
+        run: |
+          # Igual que la geografía: el resumen (solo conteos) llega aunque una compuerta aborte.
+          estado=0
+          pnpm -s directorio --d1 > "$RUNNER_TEMP/directorio.json" || estado=$?
+          cat "$RUNNER_TEMP/directorio.json"
+          if [ -s "$RUNNER_TEMP/directorio.json" ]; then
+            jq -r '"directorio: \(.estado), pendientes: \(.pendientes), activas con dirección: \(.conDireccionPct)%, filas escritas: \(.filasEscritas)", (.motivos[] | "motivo: \(.)")' \
+              "$RUNNER_TEMP/directorio.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$estado"
+
+      - name: Abrir un issue si la ingesta, la geografía o el directorio fallan
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --title "Ingesta o geografía fallida $(date -u +%F)" \
-            --body "La ingesta diaria o la asignación de municipios falló, o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue create --title "Ingesta, geografía o directorio fallidos $(date -u +%F)" \
+            --body "La ingesta diaria, la asignación de municipios o la de direcciones falló, o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

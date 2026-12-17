@@ -1,0 +1,292 @@
+// El extracto del DENUE del INEGI: qué columnas lleva (lista cerrada), cómo se arma desde el archivo
+// masivo, dónde vive (R2, con su huella en config/directorio.json) y cómo se lee. Del archivo del
+// INEGI solo se copian la clase 468411 (gasolina y diésel al por menor) y la dirección: nunca la
+// razón social, el nombre del establecimiento ni los datos de contacto (RN-03). Un extracto con otra
+// huella detiene todo antes de escribir. Los errores citan la línea, nunca su contenido.
+// Fuente: INEGI, Directorio Estadístico Nacional de Unidades Económicas (DENUE).
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import type { Obtener } from '../geografia/capa.ts';
+
+/** Columnas del extracto, en orden. El lector exige exactamente estas. */
+export const COLUMNAS_EXTRACTO = [
+  'cve_ent',
+  'cve_mun',
+  'tipo_vial',
+  'nom_vial',
+  'numero_ext',
+  'tipo_asent',
+  'nomb_asent',
+  'cod_postal',
+  'latitud',
+  'longitud',
+] as const;
+
+/** Clase SCIAN del DENUE para gasolina y diésel al por menor. */
+const CLASE_GASOLINERAS = '468411';
+
+export interface UnidadDenue {
+  cveEnt: string;
+  cveMun: string;
+  tipoVial: string | null;
+  calle: string | null;
+  numero: string | null;
+  tipoAsent: string | null;
+  colonia: string | null;
+  cp: string | null;
+  lat: number;
+  lon: number;
+}
+
+export interface ConfigDirectorio {
+  edicion: string;
+  fuente: string;
+  bucket: string;
+  llave: string; // llave del objeto en R2, comprimido con gzip
+  sha256: string; // del contenido sin comprimir
+  filas: number; // unidades esperadas en el extracto
+}
+
+const texto = (v: unknown, nombre: string) => {
+  if (typeof v !== 'string' || v.trim() === '')
+    throw new Error(`config/directorio.json: falta ${nombre}.`);
+  return v;
+};
+
+export function leerConfigDirectorio(json: string): ConfigDirectorio {
+  const d = JSON.parse(json) as Record<string, unknown>;
+  if (typeof d !== 'object' || d === null)
+    throw new Error('config/directorio.json no es un objeto.');
+  const edicion = texto(d.edicion, 'edicion');
+  if (!/^[a-z0-9-]+$/.test(edicion))
+    throw new Error('config/directorio.json: edicion mal formada.');
+  const sha256 = texto(d.sha256, 'sha256');
+  if (!/^[0-9a-f]{64}$/.test(sha256))
+    throw new Error('config/directorio.json: sha256 no es un SHA-256.');
+  const filas = d.filas;
+  if (typeof filas !== 'number' || !Number.isInteger(filas) || filas <= 0)
+    throw new Error('config/directorio.json: filas debe ser un entero positivo.');
+  return {
+    edicion,
+    fuente: texto(d.fuente, 'fuente'),
+    bucket: texto(d.bucket, 'bucket'),
+    llave: texto(d.llave, 'llave'),
+    sha256,
+    filas,
+  };
+}
+
+/**
+ * Campos de una línea CSV (RFC 4180). Devuelve null si una comilla queda abierta (el registro sigue
+ * en la línea siguiente) y una lista vacía si la línea está mal formada: una comilla que no abre ni
+ * cierra un campo.
+ */
+function campos(linea: string): string[] | null {
+  const salida: string[] = [];
+  let actual = '';
+  let enComillas = false;
+  let citado = false; // el campo actual empezó con comilla
+  for (let i = 0; i < linea.length; i++) {
+    const c = linea[i]!;
+    if (enComillas) {
+      if (c === '"' && linea[i + 1] === '"') {
+        actual += '"';
+        i++;
+      } else if (c === '"') {
+        enComillas = false;
+        if (i + 1 < linea.length && linea[i + 1] !== ',' && linea[i + 1] !== '\r') return [];
+      } else actual += c;
+    } else if (c === '"') {
+      if (actual !== '' || citado) return [];
+      enComillas = true;
+      citado = true;
+    } else if (c === ',') {
+      salida.push(actual);
+      actual = '';
+      citado = false;
+    } else if (c !== '\r' || i !== linea.length - 1) actual += c;
+  }
+  if (enComillas) return null;
+  salida.push(actual);
+  return salida;
+}
+
+const VACIOS = new Set([
+  '',
+  'NINGUNO',
+  'NINGUNA',
+  'SN',
+  'S/N',
+  'SIN NUMERO',
+  'SIN NÚMERO',
+  'SIN NOMBRE',
+  'NA',
+  'N/A',
+  '0',
+  '.',
+  '-',
+  'OTRO(ESPECIFIQUE)',
+]);
+
+/** Texto del DENUE sin espacios de más; los valores que significan «no hay» pasan a null. */
+function limpio(v: string | undefined): string | null {
+  const t = (v ?? '').replace(/\s+/g, ' ').trim();
+  return VACIOS.has(t.toUpperCase()) ? null : t;
+}
+
+const clave = (v: string | undefined, largo: number) => {
+  const t = (v ?? '').trim();
+  return /^\d+$/.test(t) && t.length <= largo ? t.padStart(largo, '0') : null;
+};
+
+function coordenada(v: string | undefined): number | null {
+  const n = Number((v ?? '').trim());
+  return (v ?? '').trim() !== '' && Number.isFinite(n) && n !== 0 ? n : null;
+}
+
+/**
+ * Lee el archivo masivo del INEGI línea por línea (ya decodificado de latin1) y junta las unidades
+ * de la clase 468411 con su dirección saneada. La primera línea es el encabezado.
+ */
+export function crearExtractor() {
+  const unidades: UnidadDenue[] = [];
+  let indice: Map<string, number> | null = null;
+  let pendiente = '';
+  let linea = 0;
+  const USADAS = ['codigo_act', ...COLUMNAS_EXTRACTO];
+  return {
+    unidades,
+    linea(l: string) {
+      linea++;
+      const registro = pendiente === '' ? l : `${pendiente}\n${l}`;
+      const f = campos(registro);
+      if (f === null) {
+        pendiente = registro;
+        return;
+      }
+      pendiente = '';
+      if (f.length === 0)
+        throw new Error(`El archivo del INEGI está mal formado en la línea ${linea}.`);
+      if (indice === null) {
+        indice = new Map(f.map((k, i) => [k.trim(), i]));
+        for (const c of USADAS)
+          if (!indice.has(c)) throw new Error(`El archivo del INEGI no trae la columna ${c}.`);
+        return;
+      }
+      if (f.length === 1 && f[0] === '') return; // línea vacía
+      const v = (c: string) => f[indice!.get(c)!];
+      if ((v('codigo_act') ?? '').trim() !== CLASE_GASOLINERAS) return;
+      const lat = coordenada(v('latitud'));
+      const lon = coordenada(v('longitud'));
+      const cveEnt = clave(v('cve_ent'), 2);
+      const cveMun = clave(v('cve_mun'), 3);
+      if (lat === null || lon === null || cveEnt === null || cveMun === null) return;
+      const cp = (v('cod_postal') ?? '').trim();
+      unidades.push({
+        cveEnt,
+        cveMun,
+        tipoVial: limpio(v('tipo_vial')),
+        calle: limpio(v('nom_vial')),
+        numero: limpio(v('numero_ext')),
+        tipoAsent: limpio(v('tipo_asent')),
+        colonia: limpio(v('nomb_asent')),
+        cp: /^\d{5}$/.test(cp) ? cp : null,
+        lat,
+        lon,
+      });
+    },
+    /** Falla si el archivo terminó con una comilla abierta. */
+    terminar() {
+      if (pendiente !== '')
+        throw new Error(`Comillas sin cerrar desde antes de la línea ${linea}.`);
+      if (indice === null) throw new Error('El archivo del INEGI está vacío.');
+    },
+  };
+}
+
+const celda = (v: string | number | null) => {
+  const t = v === null ? '' : String(v);
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+/** El extracto como CSV en UTF-8, con el encabezado de COLUMNAS_EXTRACTO y fin de línea \n. */
+export function escribirExtracto(unidades: readonly UnidadDenue[]): string {
+  const filas = unidades.map((u) =>
+    [u.cveEnt, u.cveMun, u.tipoVial, u.calle, u.numero, u.tipoAsent, u.colonia, u.cp, u.lat, u.lon]
+      .map(celda)
+      .join(','),
+  );
+  return [COLUMNAS_EXTRACTO.join(','), ...filas].join('\n') + '\n';
+}
+
+/** Lee un extracto. Exige el encabezado exacto: una columna de más o de menos lo rechaza. */
+export function leerExtracto(t: string): UnidadDenue[] {
+  const lineas = t.split('\n');
+  if (lineas.at(-1) === '') lineas.pop();
+  if (lineas[0] !== COLUMNAS_EXTRACTO.join(','))
+    throw new Error('El extracto no tiene el encabezado esperado: no se lee.');
+  return lineas.slice(1).map((l, i) => {
+    const f = campos(l);
+    const n = i + 2;
+    if (f === null || f.length !== COLUMNAS_EXTRACTO.length)
+      throw new Error(`El extracto está mal formado en la línea ${n}.`);
+    const [cveEnt, cveMun, tipoVial, calle, numero, tipoAsent, colonia, cp, lat, lon] = f as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const la = Number(lat);
+    const lo = Number(lon);
+    if (
+      !/^\d{2}$/.test(cveEnt) ||
+      !/^\d{3}$/.test(cveMun) ||
+      (cp !== '' && !/^\d{5}$/.test(cp)) ||
+      lat === '' ||
+      lon === '' ||
+      !Number.isFinite(la) ||
+      !Number.isFinite(lo)
+    )
+      throw new Error(`El extracto trae un valor inválido en la línea ${n}.`);
+    const o = (v: string) => (v === '' ? null : v);
+    return {
+      cveEnt,
+      cveMun,
+      tipoVial: o(tipoVial),
+      calle: o(calle),
+      numero: o(numero),
+      tipoAsent: o(tipoAsent),
+      colonia: o(colonia),
+      cp: o(cp),
+      lat: la,
+      lon: lo,
+    };
+  });
+}
+
+const esGzip = (b: Uint8Array) => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
+
+/** Baja el extracto, verifica su huella y su conteo, y lo lee. */
+export async function cargarExtracto(
+  c: ConfigDirectorio,
+  obtener: Obtener,
+): Promise<UnidadDenue[]> {
+  const crudo = await obtener(c.llave);
+  const b = esGzip(crudo) ? new Uint8Array(gunzipSync(crudo)) : crudo;
+  if (createHash('sha256').update(b).digest('hex') !== c.sha256)
+    throw new Error(
+      `La huella de ${c.llave} no coincide con config/directorio.json: no se escribe nada.`,
+    );
+  const unidades = leerExtracto(new TextDecoder('utf-8', { fatal: true }).decode(b));
+  if (unidades.length !== c.filas)
+    throw new Error(
+      `El extracto trae ${unidades.length} unidades y config/directorio.json espera ${c.filas}.`,
+    );
+  return unidades;
+}

@@ -1,0 +1,67 @@
+// Nombre público de una estación (RF-004, RN-03, decisión de Sergio del 2026-12-16): nunca sale del
+// permisionario. Es «Gasolinera» más la calle de su dirección del DENUE, o más su permiso si no
+// tiene calle. Sin marca por ahora (2026-12-17): vuelve cuando llegue el padrón de la CNE. Se
+// calcula al leer, así que corregir una regla no reescribe filas en D1. Recibe solo los campos de
+// dirección y el permiso, nunca la estación completa.
+
+export interface DatosNombre {
+  tipoVial: string | null;
+  calle: string | null;
+  numero: string | null;
+  permiso: string;
+}
+
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'en', 'a', 'al']);
+const ROMANO = /^(?=[IVXL]+$)L?X{0,3}(IX|IV|V?I{0,3})$/;
+
+function palabra(p: string, primera: boolean): string {
+  if (p === '') return p;
+  if (ROMANO.test(p)) return p;
+  // Las partes de «México-Puebla» se tratan como palabras.
+  if (p.includes('-'))
+    return p
+      .split('-')
+      .map((x, i) => palabra(x, primera && i === 0))
+      .join('-');
+  const m = p.toLocaleLowerCase('es-MX');
+  if (!primera && PARTICULAS.has(m)) return m;
+  return m.charAt(0).toLocaleUpperCase('es-MX') + m.slice(1);
+}
+
+/** Pasa el texto en mayúsculas del DENUE a nombre propio en español. */
+export function nombrePropio(texto: string): string {
+  return texto
+    .trim()
+    .split(/\s+/)
+    .map((p, i) => palabra(p, i === 0))
+    .join(' ');
+}
+
+const TIPOS: Record<string, string> = {
+  AVENIDA: 'Av.',
+  BOULEVARD: 'Blvd.',
+  CALZADA: 'Calz.',
+  PROLONGACION: 'Prol.',
+  PROLONGACIÓN: 'Prol.',
+  PERIFERICO: 'Periférico',
+  PERIFÉRICO: 'Periférico',
+  'EJE VIAL': 'Eje vial',
+};
+
+const vacio = (v: string | null) => v === null || v.trim() === '';
+
+/** «Av. Benito Juárez», sin repetir el tipo si la calle ya lo trae. Null si no hay calle. */
+export function viaLegible(tipoVial: string | null, calle: string | null): string | null {
+  if (vacio(calle)) return null;
+  const nombre = nombrePropio(calle!);
+  if (vacio(tipoVial)) return nombre;
+  const tipo = tipoVial!.trim().toLocaleUpperCase('es-MX');
+  if (calle!.trim().toLocaleUpperCase('es-MX').startsWith(tipo)) return nombre;
+  return `${TIPOS[tipo] ?? nombrePropio(tipo)} ${nombre}`;
+}
+
+export function nombreMostrado(d: DatosNombre): string {
+  const via = viaLegible(d.tipoVial, d.calle);
+  if (via === null) return `Gasolinera ${d.permiso.trim()}`;
+  return vacio(d.numero) ? `Gasolinera ${via}` : `Gasolinera ${via} ${nombrePropio(d.numero!)}`;
+}
