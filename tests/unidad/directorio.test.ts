@@ -571,6 +571,43 @@ describe('correrDirectorio con SQLite', () => {
     expect(direccion(db, 1001)).toMatchObject({ calle: 'BENITO JUÁREZ', colonia: null });
     expect(direccion(db, 1009)).toMatchObject({ calle: null, colonia: 'LA PEÑA' });
     expect(JSON.stringify(r)).not.toMatch(/QUINTERO|ROSENDO/);
+    expect(r.sinNombreCne).toBe(2);
+  });
+
+  it('con la CNE, una letra de diferencia en palabras de 5 letras o más también cuenta', async () => {
+    // Erratas de captura: ninguna de estas tiene dos palabras idénticas al permisionario.
+    for (const colonia of [
+      'ROSENDO QUINTERRO',
+      'ROCENDO QUINTERO ALBARAN',
+      'QUINTERO ALBARAN',
+      'ROCENDO KINTERO ALBARAN',
+    ]) {
+      const db = baseConFixture();
+      conPersona(db);
+      await correr(db, preparar([unidad(1001, 20, { colonia })]), SIN_FRENO);
+      expect(direccion(db, 1001)!.colonia, colonia).toBeNull();
+    }
+  });
+
+  it('con la CNE, el fragmento de una razón de persona se descarta aunque sean partículas y una palabra', async () => {
+    const db = baseConFixture();
+    db.prepare(
+      "UPDATE estaciones SET razon_social = 'JULIA DE LA ROSA' WHERE place_id = 1001",
+    ).run();
+    await correr(db, preparar([unidad(1001, 20, { colonia: 'DE LA ROSA' })]), SIN_FRENO);
+    expect(direccion(db, 1001)!.colonia).toBeNull();
+  });
+
+  it('con la CNE, las palabras distintas de 5 letras o más no se confunden', async () => {
+    const db = baseConFixture();
+    conPersona(db);
+    // QUINTANA y ALBERCA están a más de una letra; ROSAS es de 5 pero no se parece a ROSENDO.
+    await correr(
+      db,
+      preparar([unidad(1001, 20, { calle: 'QUINTANA ROO', colonia: 'ALBERCA ROSAS' })]),
+      SIN_FRENO,
+    );
+    expect(direccion(db, 1001)).toMatchObject({ calle: 'QUINTANA ROO', colonia: 'ALBERCA ROSAS' });
   });
 
   it('el cruce con la razón social de una sociedad no tira un topónimo de una palabra', async () => {
@@ -751,7 +788,8 @@ describe('correrDirectorio contra el D1 falso', () => {
     for (const p of f.peticiones)
       for (const s of p.sentencias) {
         if (/razon/i.test(s.sql)) expect(s.sql).toBe(CONSULTAS_DIRECTORIO.estaciones);
-        for (const v of s.params ?? []) expect(razones).not.toContain(v);
+        for (const v of s.params ?? [])
+          if (typeof v === 'string') for (const x of razones) expect(v).not.toContain(x);
       }
     const json = JSON.stringify(r);
     for (const x of razones) expect(json).not.toContain(x);

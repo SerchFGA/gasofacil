@@ -198,6 +198,7 @@ function sinNombres(
   campo: string | null,
   nombres: readonly string[],
   razonDePersona: string,
+  difuso = false,
 ): string | null {
   if (campo === null) return null;
   const c = normal(campo);
@@ -219,21 +220,38 @@ function sinNombres(
     // Dos palabras o más en común, en cualquier orden; una palabra del campo de 3 letras o más
     // que empieza una del nombre cuenta (nombre cortado a media palabra: «MARIA LOPE»).
     const pn = [...palabras(n)];
-    const comunes = pc.filter((w) => pn.some((x) => x === w || (w.length >= 3 && x.startsWith(w))));
+    const comunes = pc.filter((w) =>
+      pn.some((x) => x === w || (w.length >= 3 && x.startsWith(w)) || (difuso && casiIgual(w, x))),
+    );
     if (comunes.length >= 2) return null;
   }
   return campo;
 }
 
+/** Una letra de diferencia (cambiada, de más o de menos) entre palabras de 5 letras o más. */
+function casiIgual(a: string, b: string): boolean {
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  // Tras la primera diferencia: una letra cambiada, una de más en `a` o una de más en `b`.
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    a.slice(i + 1) === b.slice(i) ||
+    a.slice(i) === b.slice(i + 1)
+  );
+}
+
 /**
- * Calle o colonia sin el nombre de `razonSocial`, con las mismas reglas que el extracto. Para
+ * Calle o colonia sin el nombre de `razonSocial`, con las mismas reglas que el extracto y además
+ * una letra de diferencia por palabra (erratas de captura; revisión de privacidad del 2026-12-17).
+ * Para
  * cruzarla con la razón social de la CNE de la estación emparejada (revisión del 2026-12-17): el
  * DENUE a veces no trae razón social y el nombre del permisionario llega en la colonia. La razón
  * social se compara en memoria y no se devuelve ni se copia.
  */
 export function sinRazonSocial(campo: string | null, razonSocial: string): string | null {
   const razon = normal(razonSocial);
-  return sinNombres(campo, [nombreBase(razonSocial)], SOCIETARIA.test(razon) ? '' : razon);
+  return sinNombres(campo, [nombreBase(razonSocial)], SOCIETARIA.test(razon) ? '' : razon, true);
 }
 
 /** Razón social o nombre normalizados, sin la forma societaria del final. */

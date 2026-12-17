@@ -54,6 +54,8 @@ export interface ResumenDirectorio {
   sinCoordenadas: number; // activas con coordenadas nulas, (0, 0) o fuera de México
   conservadas: number; // de esas, las que conservan una dirección anterior
   descartadasPorMunicipio: number;
+  /** Calles y colonias descartadas por traer el nombre del permisionario de la CNE. */
+  sinNombreCne: number;
   /** Activas con dirección (emparejadas o conservadas) sobre las activas, como quedarían. */
   conDireccionPct: number;
   filasEstimadas: number;
@@ -190,6 +192,7 @@ export async function correrDirectorio(e: {
     sinCoordenadas: 0,
     conservadas: 0,
     descartadasPorMunicipio: 0,
+    sinNombreCne: 0,
     conDireccionPct: pct(estado.conDireccion, estado.activas),
     filasEstimadas: 0,
     filasEscritas: 0,
@@ -260,8 +263,11 @@ export async function correrDirectorio(e: {
     }
     // Sin el nombre del permisionario de la CNE, también en una dirección conservada.
     const razon = String(f.razon_social ?? '');
-    dir[2] = sinRazonSocial(dir[2] as string | null, razon);
-    dir[5] = sinRazonSocial(dir[5] as string | null, razon);
+    for (const i of [2, 5]) {
+      const antes = dir[i] as string | null;
+      dir[i] = sinRazonSocial(antes, razon);
+      if (antes !== null && dir[i] === null) resumen.sinNombreCne++;
+    }
     if (!baja && dir[0] !== null) conDireccion++;
     if (!baja && !utiles(lat, lon) && dir[0] !== null) resumen.conservadas++;
     const nuevo: Valores = [edicion, lat, lon, baja ? 1 : 0, mun, ...dir];
