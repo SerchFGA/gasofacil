@@ -106,7 +106,7 @@ jobs:
           pnpm -s geografia --d1 > "$RUNNER_TEMP/geografia.json" || estado=$?
           cat "$RUNNER_TEMP/geografia.json"
           if [ -s "$RUNNER_TEMP/geografia.json" ]; then
-            jq -r '"geografía: \(.estado), pendientes: \(.pendientes), sin municipio: \(.sinMunicipioPct)%, filas escritas: \(.filasEscritas)", (.motivos[] | "motivo: \(.)")' \
+            jq -r '"geografía: \(.estado), pendientes: \(.pendientes), sin municipio o sin coordenadas útiles: \(.sinMunicipioPct)%, filas escritas: \(.filasEscritas)", (.motivos[] | "motivo: \(.)")' \
               "$RUNNER_TEMP/geografia.json" >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$estado"

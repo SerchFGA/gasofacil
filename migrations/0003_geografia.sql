@@ -31,8 +31,10 @@ CREATE TABLE capas_geo (
   cargada_en TEXT    NOT NULL
 ) WITHOUT ROWID;
 
--- cve_ent, cve_mun y geo_distancia corresponden siempre a geo_lat, geo_lon y geo_marco. Una
--- estación está pendiente si sus coordenadas actuales o el Marco vigente son otros.
+-- geo_lat, geo_lon y geo_marco son las coordenadas y el Marco con que se evaluó la estación; una
+-- está pendiente si sus coordenadas actuales o el Marco vigente son otros. Si esas coordenadas no
+-- sirven (nulas, (0, 0) o fuera de México), cve_ent, cve_mun y geo_distancia conservan lo de la
+-- última evaluación con coordenadas útiles.
 -- Sin índice nuevo: cada uno suma una fila escrita por estación (el de municipio llega en T-013).
 ALTER TABLE estaciones ADD COLUMN geo_lat REAL;
 ALTER TABLE estaciones ADD COLUMN geo_lon REAL;

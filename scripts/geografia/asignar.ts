@@ -120,13 +120,15 @@ WHERE municipios.nombre IS NOT excluded.nombre`;
 // Un UPDATE agrupado (medido en D1 el 2026-12-16: una fila escrita por estación). Las
 // coordenadas se copian en SQL; la guarda no pisa una estación que cambió entre la lectura y la
 // escritura, y repetir el mismo lote no escribe nada.
-// Con `conservar` = 1 (coordenadas que no sirven) el municipio y la distancia se quedan como estaban.
+// Con `conservar` no nulo (coordenadas que no sirven) el municipio y la distancia se quedan como
+// estaban. Se compara con IS NOT NULL y no con = 1: así no depende del tipo con que D1 enlace el
+// parámetro. Con un Marco nuevo, ese municipio es el del Marco anterior (el catálogo no borra filas).
 const CABEZA_ESTACION =
   'WITH v (place_id, lat, lon, cve_ent, cve_mun, distancia, conservar, marco) AS (VALUES';
 const COLA_ESTACION = `) UPDATE estaciones SET
-  cve_ent = CASE WHEN v.conservar = 1 THEN estaciones.cve_ent ELSE v.cve_ent END,
-  cve_mun = CASE WHEN v.conservar = 1 THEN estaciones.cve_mun ELSE v.cve_mun END,
-  geo_distancia = CASE WHEN v.conservar = 1 THEN estaciones.geo_distancia ELSE v.distancia END,
+  cve_ent = CASE WHEN v.conservar IS NOT NULL THEN estaciones.cve_ent ELSE v.cve_ent END,
+  cve_mun = CASE WHEN v.conservar IS NOT NULL THEN estaciones.cve_mun ELSE v.cve_mun END,
+  geo_distancia = CASE WHEN v.conservar IS NOT NULL THEN estaciones.geo_distancia ELSE v.distancia END,
   geo_lat = estaciones.lat, geo_lon = estaciones.lon, geo_marco = v.marco
 FROM v WHERE estaciones.place_id = v.place_id AND estaciones.lat IS v.lat AND estaciones.lon IS v.lon
   AND NOT (estaciones.geo_marco IS v.marco AND estaciones.geo_lat IS estaciones.lat
@@ -287,7 +289,7 @@ export async function correrGeografia(e: {
     const lat = numeroONulo(f.lat);
     const lon = numeroONulo(f.lon);
     let r: Ubicado | null = null;
-    let conservar = 0;
+    let conservar: 1 | null = null;
     // Fuera de la caja de México (incluye (0, 0) y x e y invertidos) no se proyecta y la
     // estación conserva el municipio que tenía.
     if (

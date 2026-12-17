@@ -472,6 +472,28 @@ describe('correrGeografia contra SQLite', () => {
     expect(estacion(db, 1002)).toMatchObject({ cve_ent: '09', cve_mun: '015', geo_lat: 19.4326 });
   });
 
+  it('el freno cuenta las estaciones al día que conservan un municipio sin coordenadas útiles', async () => {
+    const db = baseConFixture();
+    await correr(db);
+    const n = total(db);
+    const base = n - 7; // las que nunca tuvieron coordenadas útiles
+    const pct = (k: number) => Number(((100 * k) / n).toFixed(2));
+    const abierto = { ...UMBRALES, maxSinMunicipioPct: 90 };
+    db.prepare('UPDATE estaciones SET lat = 0, lon = 0 WHERE place_id = 1002').run();
+    expect((await correr(db, preparar(), abierto)).sinMunicipioPct).toBe(pct(base + 1));
+    // Otro día, otra más: cuenta también la de ayer, que ya está al día con su municipio.
+    db.prepare('UPDATE estaciones SET lat = 0, lon = 0 WHERE place_id = 1003').run();
+    const limite = pct(base + 2);
+    const detenida = await correr(db, preparar(), {
+      ...UMBRALES,
+      maxSinMunicipioPct: limite - 0.01,
+    });
+    expect(detenida).toMatchObject({ estado: 'abortada', sinMunicipioPct: limite });
+    expect((await correr(db, preparar(), { ...UMBRALES, maxSinMunicipioPct: limite })).estado).toBe(
+      'asignada',
+    );
+  });
+
   it('una estación que nunca tuvo coordenadas útiles sigue sin municipio', async () => {
     const db = baseConFixture();
     await correr(db);
@@ -711,6 +733,25 @@ describe('correrGeografia contra D1 por REST', () => {
     expect(volcar(db)).toEqual(volcar(sonda));
   });
 
+  it('por D1, un lote que mezcla coordenadas útiles y que no sirven conserva y reasigna bien', async () => {
+    const db = baseConFixture();
+    await correr(db);
+    db.prepare('UPDATE estaciones SET lat = NULL, lon = NULL WHERE place_id = 1002').run();
+    db.prepare('UPDATE estaciones SET lat = 0, lon = 0 WHERE place_id = 1003').run();
+    db.prepare('UPDATE estaciones SET lat = 19.0414, lon = -98.2063 WHERE place_id = 1001').run();
+    const r = await correr(
+      db,
+      preparar(),
+      { ...UMBRALES, maxSinMunicipioPct: 70 },
+      cliente(d1Falso(db).fetch),
+    );
+    expect(r).toMatchObject({ estado: 'asignada', pendientes: 3, sinCoordenadas: 2, dentro: 1 });
+    expect(estacion(db, 1001)).toMatchObject({ cve_ent: '21', cve_mun: '114' });
+    expect(estacion(db, 1002)).toMatchObject({ cve_ent: '19', cve_mun: '039', geo_lat: null });
+    expect(estacion(db, 1003)).toMatchObject({ cve_ent: '14', cve_mun: '039', geo_lat: 0 });
+    expect(pendientes(db)).toBe(0);
+  });
+
   it('reenviar el mismo lote de estaciones no escribe nada', async () => {
     const db = baseConFixture();
     const falso = d1Falso(db);
@@ -745,8 +786,9 @@ describe('correrGeografia contra D1 por REST', () => {
     const updates = falso.peticiones
       .flatMap((x) => x.sentencias)
       .filter((s) => /UPDATE estaciones/.test(s.sql));
-    expect(updates.length).toBeGreaterThan(1);
-    expect(Math.max(...updates.map((s) => s.params.length))).toBeLessThanOrEqual(100);
+    // 8 parámetros por estación: 12 por sentencia (96 parámetros), nunca sueltas.
+    expect(updates.length).toBe(Math.ceil(total(db) / 12));
+    expect(Math.max(...updates.map((s) => s.params.length))).toBe(96);
     expect(pendientes(db)).toBe(0);
   });
 });
