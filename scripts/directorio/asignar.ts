@@ -10,13 +10,18 @@
 // - Coordenadas que no sirven (nulas, (0, 0) o fuera de México) conservan la dirección que tenía:
 //   la misma regla que para el municipio, solo dentro de la misma edición del extracto (decisión
 //   de Sergio del 2026-12-17).
-// Nunca se lee ni se imprime la razón social (RN-03); el resumen solo trae conteos.
+// - La calle y la colonia se cruzan con la razón social de la CNE de la estación: si traen el
+//   nombre del permisionario se descartan (RN-03; revisión de la punta del 2026-12-17). La razón
+//   social se lee solo para eso, en memoria: nunca se escribe, ni va al resumen ni a un error.
+//   Un cambio de razón social no deja pendiente a la estación: se vuelve a cruzar en la siguiente
+//   reevaluación (edición nueva, o cambio de coordenadas, baja o municipio).
+// El resumen solo trae conteos.
 import type { SQLInputValue } from 'node:sqlite';
 import type { BaseGeo } from '../geografia/asignar.ts';
 import { CONSULTAS, PAGINA, type Fila, type Sentencia } from '../ingesta/ingesta.ts';
 import { numero, type Parametros } from '../ingesta/parametros.ts';
 import { emparejar, type EstacionPunto } from './emparejar.ts';
-import type { ConfigDirectorio, UnidadDenue } from './extracto.ts';
+import { sinRazonSocial, type ConfigDirectorio, type UnidadDenue } from './extracto.ts';
 
 export interface UmbralesDirectorio {
   toleranciaM: number;
@@ -70,8 +75,8 @@ export const CONSULTAS_DIRECTORIO = {
     coalesce(sum(CASE WHEN e.baja IS NULL AND d.distancia IS NOT NULL THEN 1 ELSE 0 END), 0)
       AS con_direccion
     FROM estaciones e LEFT JOIN direcciones d ON d.place_id = e.place_id`,
-  // Paginada por llave; nunca pide la razón social.
-  estaciones: `SELECT e.place_id, e.lat, e.lon, e.baja IS NOT NULL AS baja,
+  // Paginada por llave. La razón social solo sirve para cruzarla en memoria con la dirección.
+  estaciones: `SELECT e.place_id, e.lat, e.lon, e.baja IS NOT NULL AS baja, e.razon_social,
     e.cve_ent || e.cve_mun AS mun, d.place_id AS guardada, d.edicion, d.eval_lat, d.eval_lon,
     d.eval_baja, d.eval_mun, d.distancia, d.tipo_vial, d.calle, d.numero, d.tipo_asent, d.colonia,
     d.cp
@@ -253,6 +258,10 @@ export async function correrDirectorio(e: {
         ];
       }
     }
+    // Sin el nombre del permisionario de la CNE, también en una dirección conservada.
+    const razon = String(f.razon_social ?? '');
+    dir[2] = sinRazonSocial(dir[2] as string | null, razon);
+    dir[5] = sinRazonSocial(dir[5] as string | null, razon);
     if (!baja && dir[0] !== null) conDireccion++;
     if (!baja && !utiles(lat, lon) && dir[0] !== null) resumen.conservadas++;
     const nuevo: Valores = [edicion, lat, lon, baja ? 1 : 0, mun, ...dir];

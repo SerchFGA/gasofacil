@@ -9,6 +9,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  CONSULTAS_DIRECTORIO,
   correrDirectorio,
   filaDireccion,
   umbralesDirectorioDe,
@@ -547,6 +548,53 @@ describe('correrDirectorio con SQLite', () => {
     expect((await correr(db)).estado).toBe('al-dia');
   });
 
+  // Revisión de la punta del 2026-12-17: una unidad sin razón social y con un nombre de
+  // establecimiento que solo comparte un apellido deja pasar en la colonia el nombre del
+  // permisionario de la CNE. Se cruza contra la razón social de la estación emparejada, en memoria.
+  const PERSONA = 'ROSENDO QUINTERO ALBARRÁN'; // inventada
+  // Con una sola unidad, el freno de cobertura del fixture detendría la corrida.
+  const SIN_FRENO: UmbralesDirectorio = { ...UMBRALES, minConDireccionPct: 0 };
+  const conPersona = (db: DatabaseSync, id = 1001) =>
+    db.prepare('UPDATE estaciones SET razon_social = ? WHERE place_id = ?').run(PERSONA, id);
+
+  it('una calle o colonia con el nombre del permisionario de la CNE se descarta, aunque traiga errata', async () => {
+    const db = baseConFixture();
+    conPersona(db);
+    conPersona(db, 1009);
+    const p = preparar([
+      unidad(1001, 20, { calle: 'BENITO JUÁREZ', colonia: 'ROSENDO QUINTERO ALBARAN' }),
+      unidad(1002, 45),
+      unidad(1009, 5, { calle: 'QUINTERO ROSENDO', colonia: 'LA PEÑA' }),
+    ]);
+    const r = await correr(db, p);
+    expect(r.estado).toBe('asignada');
+    expect(direccion(db, 1001)).toMatchObject({ calle: 'BENITO JUÁREZ', colonia: null });
+    expect(direccion(db, 1009)).toMatchObject({ calle: null, colonia: 'LA PEÑA' });
+    expect(JSON.stringify(r)).not.toMatch(/QUINTERO|ROSENDO/);
+  });
+
+  it('el cruce con la razón social de una sociedad no tira un topónimo de una palabra', async () => {
+    const db = baseConFixture();
+    db.prepare(
+      "UPDATE estaciones SET razon_social = 'SERVICIO LAS PALMAS SA DE CV' WHERE place_id = 1001",
+    ).run();
+    const p = preparar([unidad(1001, 20, { calle: 'PALMAS', colonia: 'LAS PALMAS' })]);
+    expect((await correr(db, p, SIN_FRENO)).estado).toBe('asignada');
+    expect(direccion(db, 1001)).toMatchObject({ calle: 'PALMAS', colonia: 'LAS PALMAS' });
+  });
+
+  it('una dirección conservada también se cruza con la razón social de la CNE', async () => {
+    const db = baseConFixture();
+    const p = preparar([unidad(1001, 20, { colonia: 'ROSENDO QUINTERO ALBARAN' })]);
+    await correr(db, p, SIN_FRENO);
+    expect(direccion(db, 1001)!.colonia).toBe('ROSENDO QUINTERO ALBARAN');
+    conPersona(db);
+    db.prepare('UPDATE estaciones SET lat = NULL, lon = NULL WHERE place_id = 1001').run();
+    const r = await correr(db, p, SIN_FRENO);
+    expect(r.conservadas).toBe(1);
+    expect(direccion(db, 1001)).toMatchObject({ calle: 'CALLE INVENTADA 1001', colonia: null });
+  });
+
   it('un cambio de municipio deja pendiente a la estación y la reevalúa', async () => {
     const db = baseConFixture();
     await correr(db);
@@ -693,8 +741,20 @@ describe('correrDirectorio contra el D1 falso', () => {
     );
     expect(r.estado).toBe('asignada');
     expect(volcar(db)).toEqual(volcar(local));
-    // Ninguna lectura pide la razón social.
-    for (const p of f.peticiones) for (const s of p.sentencias) expect(s.sql).not.toMatch(/razon/i);
+    // La razón social solo se lee, en la consulta de estaciones, para cruzarla en memoria con la
+    // dirección: ninguna escritura la lleva, ni en el SQL ni en los parámetros, ni el resumen.
+    const razones = db
+      .prepare('SELECT DISTINCT razon_social AS r FROM estaciones')
+      .all()
+      .map((x) => String(x.r));
+    expect(razones.length).toBeGreaterThan(0);
+    for (const p of f.peticiones)
+      for (const s of p.sentencias) {
+        if (/razon/i.test(s.sql)) expect(s.sql).toBe(CONSULTAS_DIRECTORIO.estaciones);
+        for (const v of s.params ?? []) expect(razones).not.toContain(v);
+      }
+    const json = JSON.stringify(r);
+    for (const x of razones) expect(json).not.toContain(x);
   });
 
   it('un corte a la mitad se reanuda en la siguiente corrida', async () => {

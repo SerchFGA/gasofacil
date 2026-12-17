@@ -225,6 +225,17 @@ function sinNombres(
   return campo;
 }
 
+/**
+ * Calle o colonia sin el nombre de `razonSocial`, con las mismas reglas que el extracto. Para
+ * cruzarla con la razón social de la CNE de la estación emparejada (revisión del 2026-12-17): el
+ * DENUE a veces no trae razón social y el nombre del permisionario llega en la colonia. La razón
+ * social se compara en memoria y no se devuelve ni se copia.
+ */
+export function sinRazonSocial(campo: string | null, razonSocial: string): string | null {
+  const razon = normal(razonSocial);
+  return sinNombres(campo, [nombreBase(razonSocial)], SOCIETARIA.test(razon) ? '' : razon);
+}
+
 /** Razón social o nombre normalizados, sin la forma societaria del final. */
 function nombreBase(v: string | undefined): string {
   let n = normal(v ?? '');
