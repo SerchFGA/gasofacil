@@ -134,6 +134,65 @@ function limpio(v: string | undefined): string | null {
   return VACIOS.has(t.toUpperCase()) ? null : t;
 }
 
+/** Mayúsculas sin acentos ni signos, para comparar textos del DENUE entre sí. */
+function normal(t: string): string {
+  return t
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9Ñ]+/g, ' ')
+    .trim();
+}
+
+// Formas societarias ya normalizadas («S.A. de C.V.» queda «S A DE C V»).
+const SOCIETARIA =
+  /(^| )(S A( B| P I)?( DE C V)?|SA DE CV|SAPI|SA|S DE R L( DE C V| MI)?|S DE RL|S P R DE R ?[LI]|S C( DE R L| L| P)?|SOCIEDAD (ANONIMA|COOPERATIVA|CIVIL|DE RESPONSABILIDAD))( |$)/;
+
+/**
+ * El DENUE trae calles y colonias capturadas con la razón social o el nombre del establecimiento
+ * (revisión de privacidad del 2026-12-17: 50 casos en 14,130). Un campo que repite o contiene uno
+ * de esos nombres, o que trae una forma societaria, se descarta: se pierde una dirección, nunca se
+ * publica un nombre (RN-03). Un nombre que contiene la calle no basta («HIDALGO» en «SERVICIO
+ * HIDALGO SA DE CV» es topónimo). Los nombres se comparan en memoria y no se copian.
+ */
+function sinNombres(
+  campo: string | null,
+  nombres: readonly string[],
+  razonDePersona: string,
+): string | null {
+  if (campo === null) return null;
+  const c = normal(campo);
+  if (SOCIETARIA.test(c)) return null;
+  // Una razón social sin forma societaria puede ser una persona física: una calle o colonia de dos
+  // palabras o más contenida en ella se descarta, aunque sea un topónimo (54 calles y 241 colonias
+  // en mayo de 2026; decisión mía sin confirmar, a favor de RN-03).
+  if (razonDePersona !== '' && c.includes(' ') && ` ${razonDePersona} `.includes(` ${c} `))
+    return null;
+  for (const n of nombres) {
+    if (n === '') continue;
+    // Contiene el nombre como palabras completas, o como texto suelto si es largo (10 o más).
+    if (
+      c === n ||
+      (n.length >= 5 && ` ${c} `.includes(` ${n} `)) ||
+      (n.length >= 10 && c.includes(n))
+    )
+      return null;
+  }
+  return campo;
+}
+
+/** Razón social o nombre normalizados, sin la forma societaria del final. */
+function nombreBase(v: string | undefined): string {
+  let n = normal(v ?? '');
+  for (
+    let m = n.match(SOCIETARIA);
+    m && m.index !== undefined && m.index + m[0].length >= n.length;
+    m = n.match(SOCIETARIA)
+  )
+    n = n.slice(0, m.index).trim();
+  return n;
+}
+
 const clave = (v: string | undefined, largo: number) => {
   const t = (v ?? '').trim();
   return /^\d+$/.test(t) && t.length <= largo ? t.padStart(largo, '0') : null;
@@ -153,7 +212,8 @@ export function crearExtractor() {
   let indice: Map<string, number> | null = null;
   let pendiente = '';
   let linea = 0;
-  const USADAS = ['codigo_act', ...COLUMNAS_EXTRACTO];
+  // raz_social y nom_estab solo se leen para descartar calles y colonias que los repiten.
+  const USADAS = ['codigo_act', 'raz_social', 'nom_estab', ...COLUMNAS_EXTRACTO];
   return {
     unidades,
     linea(l: string) {
@@ -182,14 +242,17 @@ export function crearExtractor() {
       const cveMun = clave(v('cve_mun'), 3);
       if (lat === null || lon === null || cveEnt === null || cveMun === null) return;
       const cp = (v('cod_postal') ?? '').trim();
+      const nombres = [nombreBase(v('raz_social')), nombreBase(v('nom_estab'))];
+      const razon = normal(v('raz_social') ?? '');
+      const razonDePersona = SOCIETARIA.test(razon) ? '' : razon;
       unidades.push({
         cveEnt,
         cveMun,
         tipoVial: limpio(v('tipo_vial')),
-        calle: limpio(v('nom_vial')),
+        calle: sinNombres(limpio(v('nom_vial')), nombres, razonDePersona),
         numero: limpio(v('numero_ext')),
         tipoAsent: limpio(v('tipo_asent')),
-        colonia: limpio(v('nomb_asent')),
+        colonia: sinNombres(limpio(v('nomb_asent')), nombres, razonDePersona),
         cp: /^\d{5}$/.test(cp) ? cp : null,
         lat,
         lon,

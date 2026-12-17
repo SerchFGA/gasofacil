@@ -16,7 +16,7 @@ const ROMANO = /^(?=[IVXL]+$)L?X{0,3}(IX|IV|V?I{0,3})$/;
 
 function palabra(p: string, primera: boolean): string {
   if (p === '') return p;
-  if (ROMANO.test(p)) return p;
+  if (ROMANO.test(p) || p.toUpperCase() === 'S/N') return p.toUpperCase();
   // Las partes de «México-Puebla» se tratan como palabras.
   if (p.includes('-'))
     return p
@@ -48,6 +48,16 @@ const TIPOS: Record<string, string> = {
   'EJE VIAL': 'Eje vial',
 };
 
+// Cómo aparece el tipo al inicio de la calle cuando el DENUE ya lo capturó ahí.
+const INICIOS: Record<string, string[]> = {
+  AVENIDA: ['AV', 'AVE', 'AVDA', 'AVENIDA'],
+  BOULEVARD: ['BLVD', 'BLV', 'BULEVAR', 'BOULEVARD'],
+  CALZADA: ['CALZ', 'CALZADA'],
+  PROLONGACION: ['PROL', 'PROLONGACION', 'PROLONGACIÓN'],
+  CARRETERA: ['CARR', 'CARRETERA'],
+  PERIFERICO: ['PERIF', 'PERIFERICO', 'PERIFÉRICO'],
+};
+
 const vacio = (v: string | null) => v === null || v.trim() === '';
 
 /** «Av. Benito Juárez», sin repetir el tipo si la calle ya lo trae. Null si no hay calle. */
@@ -56,7 +66,9 @@ export function viaLegible(tipoVial: string | null, calle: string | null): strin
   const nombre = nombrePropio(calle!);
   if (vacio(tipoVial)) return nombre;
   const tipo = tipoVial!.trim().toLocaleUpperCase('es-MX');
-  if (calle!.trim().toLocaleUpperCase('es-MX').startsWith(tipo)) return nombre;
+  const calleMay = calle!.trim().toLocaleUpperCase('es-MX');
+  const primera = calleMay.split(/\s+/)[0]!.replace(/\.$/, '');
+  if (calleMay.startsWith(tipo) || (INICIOS[tipo] ?? []).includes(primera)) return nombre;
   return `${TIPOS[tipo] ?? nombrePropio(tipo)} ${nombre}`;
 }
 

@@ -305,6 +305,67 @@ describe('extracción del archivo masivo del INEGI', () => {
     }
   });
 
+  // Revisión de privacidad del 2026-12-17: en el DENUE real hay calles y colonias capturadas con
+  // la razón social o el nombre del establecimiento. Se comparan en memoria y nunca se copian.
+  it('una calle o colonia que repite la razón social o el nombre del establecimiento se descarta', () => {
+    const ex = crearExtractor();
+    for (const l of [
+      CABEZA_INEGI,
+      filaInegi({ ...BASE, nom_vial: 'JUAN PÉREZ GARCÍA' }), // igual a la razón social
+      filaInegi({ ...BASE, nomb_asent: 'Gasolinera de Juan Perez' }), // nombre, otra grafía
+      filaInegi({ ...BASE, nom_vial: 'JUAN PEREZ GARCIA ESTACION 5' }), // la contiene
+      filaInegi({
+        ...BASE,
+        raz_social: 'SERVICIOS DEL NORTE SA DE CV',
+        nomb_asent: 'SERVICIOS DEL NORTE, S.A. DE C.V.',
+      }),
+      filaInegi({
+        ...BASE,
+        raz_social: 'OTRA SA',
+        nom_estab: 'OTRA',
+        nom_vial: 'GASOLINERA LA ROSA S. DE R.L.',
+      }), // forma societaria
+    ])
+      ex.linea(l);
+    expect(ex.unidades.map((u) => [u.calle, u.colonia])).toEqual([
+      [null, 'LA PEÑA'],
+      ['ÑANDÚ, PONIENTE', null],
+      [null, 'LA PEÑA'],
+      ['ÑANDÚ, PONIENTE', null],
+      [null, 'LA PEÑA'],
+    ]);
+    expect(escribirExtracto(ex.unidades)).not.toMatch(/JUAN|P[EÉ]REZ|NORTE|ROSA/i);
+    // Razón social sin forma societaria (puede ser una persona física): una calle o colonia de
+    // dos palabras o más contenida en ella se descarta, aunque sea parte del nombre.
+    const fisica = crearExtractor();
+    fisica.linea(CABEZA_INEGI);
+    fisica.linea(
+      filaInegi({
+        ...BASE,
+        raz_social: 'MARÍA LÓPEZ SOTO',
+        nom_vial: 'LÓPEZ SOTO',
+        nomb_asent: 'MARÍA LÓPEZ',
+      }),
+    );
+    fisica.linea(
+      filaInegi({
+        ...BASE,
+        raz_social: 'GASOLINERA LÓPEZ SOTO SA DE CV',
+        nom_vial: 'LÓPEZ SOTO',
+        nomb_asent: 'CENTRO',
+      }),
+    );
+    expect(fisica.unidades.map((u) => [u.calle, u.colonia])).toEqual([
+      [null, null],
+      ['LÓPEZ SOTO', 'CENTRO'], // persona moral: el topónimo se queda
+    ]);
+    // Un topónimo común no se pierde porque se parezca a la razón social.
+    const ok = crearExtractor();
+    ok.linea(CABEZA_INEGI);
+    ok.linea(filaInegi({ ...BASE, raz_social: 'SERVICIO HIDALGO SA DE CV', nom_vial: 'HIDALGO' }));
+    expect(ok.unidades[0]!.calle).toBe('HIDALGO');
+  });
+
   it('falla si al archivo del INEGI le falta una columna que se usa', () => {
     const ex = crearExtractor();
     expect(() => ex.linea(CABEZA_INEGI.replace(',cod_postal', ''))).toThrow(/cod_postal/);
@@ -347,6 +408,17 @@ describe('emparejar (vecino mutuo)', () => {
   it('una unidad de otro municipio se descarta y se cuenta', () => {
     const r = emparejar([est(1, 19.4326, -99.1332)], [u(19.4327, -99.1332, '016')], 50);
     expect(r.pares.size).toBe(0);
+    expect(r.descartadasPorMunicipio).toBe(1);
+  });
+
+  it('una estación de otro municipio más cerca no le quita la unidad a la del municipio correcto', () => {
+    // A (otro municipio) a 10 m y B (el de la unidad) a 30 m: B se queda con la unidad.
+    const r = emparejar(
+      [est(1, 19.4326 + 10 / 111_320, -99.1332, '09016'), est(2, 19.4326 + 30 / 111_320, -99.1332)],
+      [u(19.4326 + 0 / 111_320, -99.1332)],
+      50,
+    );
+    expect([...r.pares.keys()]).toEqual([2]);
     expect(r.descartadasPorMunicipio).toBe(1);
   });
 
@@ -462,6 +534,25 @@ describe('correrDirectorio con SQLite', () => {
     expect(direccion(db, 1001)).toMatchObject({ eval_mun: '09016', calle: null });
   });
 
+  it('con una edición nueva, una estación sin coordenadas útiles no arrastra la dirección vieja', async () => {
+    // Si la conservara, la vista la publicaría con la edición nueva (RN-09 atribuiría mal).
+    const db = baseConFixture();
+    await correr(db);
+    db.prepare('UPDATE estaciones SET lat = NULL, lon = NULL WHERE place_id = 1001').run();
+    await correr(db);
+    expect(direccion(db, 1001)).toMatchObject({
+      calle: 'BENITO JUÁREZ',
+      edicion: 'prueba-2026-05',
+    });
+    const r = await correr(db, preparar(UNIDADES, 'prueba-2026-11'));
+    expect(r.conservadas).toBe(0);
+    expect(direccion(db, 1001)).toMatchObject({
+      calle: null,
+      distancia: null,
+      edicion: 'prueba-2026-11',
+    });
+  });
+
   it('una edición nueva reevalúa todo y reescribe cada fila una vez', async () => {
     const db = baseConFixture();
     await correr(db);
@@ -482,11 +573,28 @@ describe('correrDirectorio con SQLite', () => {
   });
 
   it('el límite diario de escrituras cuenta lo que la ingesta ya escribió hoy', async () => {
+    // La ingesta del fixture corre el 2026-12-16 (UTC). Un límite que alcanza para el directorio
+    // solo, pero no para el directorio más la ingesta de ese día, aborta ese día y pasa al otro.
+    const p = preparar();
+    const estimadas = (await correr(baseConFixture(), p)).filasEstimadas;
+    const limite = { ...UMBRALES, limiteEscriturasDia: estimadas + 5 };
     const db = baseConFixture();
-    const r = await correr(db, preparar(), { ...UMBRALES, limiteEscriturasDia: 5 });
-    expect(r.estado).toBe('abortada');
-    expect(r.motivos.join(' ')).toMatch(/límite de escrituras/);
+    const ingestaHoy = contar(
+      db,
+      "SELECT coalesce(sum(filas_escritas), 0) AS n FROM ingestas WHERE substr(cargada_en, 1, 10) = '2026-12-16'",
+    );
+    expect(ingestaHoy).toBeGreaterThan(5);
+    const mismoDia = await correrDirectorio({
+      base: baseSqlite(db),
+      config: p.config,
+      cargarExtracto: () => cargarExtracto(p.config, p.obtener),
+      umbrales: limite,
+      ahora: new Date('2026-12-16T05:00:00Z'),
+    });
+    expect(mismoDia.estado).toBe('abortada');
+    expect(mismoDia.motivos.join(' ')).toMatch(/límite de escrituras/);
     expect(contar(db, 'SELECT count(*) AS n FROM direcciones')).toBe(0);
+    expect((await correr(db, p, limite)).estado).toBe('asignada');
   });
 
   it('un extracto con otra huella detiene todo antes de escribir', async () => {
@@ -582,6 +690,7 @@ describe('correrDirectorio contra el D1 falso', () => {
     // Las lecturas son las primeras peticiones; la que falla es una de escritura.
     await expect(correr(db, preparar(), UMBRALES, cliente(6))).rejects.toThrow(/D1 rechazó/);
     const parcial = contar(db, 'SELECT count(*) AS n FROM direcciones');
+    expect(parcial).toBeGreaterThan(0);
     expect(parcial).toBeLessThan(contar(db, 'SELECT count(*) AS n FROM estaciones'));
     const r = await correr(db, preparar(), UMBRALES, cliente());
     expect(r.estado).toBe('asignada');

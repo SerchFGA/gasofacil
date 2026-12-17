@@ -224,8 +224,10 @@ export async function correrDirectorio(e: {
     const mun = textoONulo(f.mun);
     // Dirección: [distancia, tipo_vial, calle, numero, tipo_asent, colonia, cp].
     let dir: Valores = [null, null, null, null, null, null, null];
-    if (!baja && !utiles(lat, lon)) {
-      resumen.sinCoordenadas++;
+    // Solo se conserva una dirección de la misma edición: con una edición nueva, la vieja se
+    // publicaría con la edición nueva y la atribución (RN-09) mentiría.
+    if (!baja && !utiles(lat, lon)) resumen.sinCoordenadas++;
+    if (!baja && !utiles(lat, lon) && textoONulo(f.edicion) === edicion) {
       dir = [
         numeroONulo(f.distancia),
         textoONulo(f.tipo_vial),

@@ -1,7 +1,8 @@
 // RN-03 (T-008 PR B): el sitio nunca lee la razón social. Todo lo que publica la web sale de
 // src/, y src/ solo puede leer la vista `estaciones_publicas` (migración 0004), que no la tiene.
 // Una mención en un comentario también falla: es más barato reescribir el comentario que revisar
-// a mano si es solo un comentario.
+// a mano si es solo un comentario. Hoy src/ no tiene consultas; la guarda queda para T-013, que
+// las escribe con el nombre de la tabla literal (nunca interpolado) para que se pueda revisar.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,10 +14,22 @@ function archivos(dir: string): string[] {
   });
 }
 
+// `estaciones` como tabla: después de FROM, JOIN, INTO, UPDATE o una coma (join implícito), con
+// esquema (`main.`), corchetes, comillas o paréntesis. `\b` deja pasar `estaciones_publicas`.
+const TABLA = /\b(from|join|into|update)\s*[([`"']?\s*(main\s*\.\s*)?[[`"']?estaciones\b/i;
+// Join con coma: dentro de un FROM, antes del punto y coma.
+const COMA = /\bfrom\b[^;]*?,\s*[[`"']?(main\s*\.\s*)?estaciones\b/i;
+
 const PROHIBIDO = [
-  { patron: /raz[oó]n[_\s-]?social|razonsocial|raz_social/i, motivo: 'menciona la razón social' },
-  // La tabla `estaciones` tiene la razón social; la vista pública no.
-  { patron: /\b(from|join)\s+["'`]?estaciones\b(?!_publicas)/i, motivo: 'lee la tabla estaciones' },
+  { patron: /raz[oó]n[\W_]*social|raz_social/i, motivo: 'menciona la razón social' },
+  { patron: /nombre_mostrado/i, motivo: 'usa la columna sin uso nombre_mostrado' },
+  { patron: TABLA, motivo: 'lee la tabla estaciones' },
+  { patron: COMA, motivo: 'lee la tabla estaciones (join con coma)' },
+  // Una tabla interpolada en SQL no se puede revisar con esta guarda.
+  {
+    patron: /\b(from|join)\s+\$\{/i,
+    motivo: 'interpola el nombre de una tabla en SQL',
+  },
 ];
 
 describe('RN-03 en el sitio', () => {
@@ -28,12 +41,35 @@ describe('RN-03 en el sitio', () => {
     expect(fallas).toEqual([]);
   });
 
-  it('los patrones atrapan las formas comunes y dejan pasar la vista', () => {
-    const [razon, tabla] = PROHIBIDO;
-    for (const t of ['e.razon_social', 'razonSocial', 'Razón social', 'raz_social'])
-      expect(razon!.patron.test(t), t).toBe(true);
-    for (const t of ['SELECT * FROM estaciones', 'JOIN estaciones e', 'from "estaciones"'])
-      expect(tabla!.patron.test(t), t).toBe(true);
-    expect(tabla!.patron.test('SELECT * FROM estaciones_publicas')).toBe(false);
+  const atrapa = (t: string) => PROHIBIDO.some((p) => p.patron.test(t));
+
+  it('los patrones atrapan las formas comunes', () => {
+    for (const t of [
+      'e.razon_social',
+      'razonSocial',
+      'Razón social',
+      'RAZON  SOCIAL',
+      'raz_social',
+      'SELECT nombre_mostrado FROM estaciones_publicas',
+      'SELECT * FROM estaciones',
+      'JOIN estaciones e',
+      'from "estaciones"',
+      'FROM main.estaciones',
+      'FROM [estaciones]',
+      'FROM (estaciones)',
+      'FROM estaciones_publicas p, estaciones e WHERE',
+      'FROM ${tabla}',
+    ])
+      expect(atrapa(t), t).toBe(true);
+  });
+
+  it('deja pasar la vista y el texto que solo habla de estaciones', () => {
+    for (const t of [
+      'SELECT * FROM estaciones_publicas',
+      'JOIN estaciones_publicas p ON p.place_id = x.place_id',
+      'Las estaciones más baratas de tu municipio',
+      'precio, estaciones cercanas y ahorro',
+    ])
+      expect(atrapa(t), t).toBe(false);
   });
 });

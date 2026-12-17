@@ -1,7 +1,8 @@
 // Emparejamiento de estaciones de la CNE con unidades del DENUE por vecino mutuo: la unidad más
 // cercana a la estación, a la tolerancia o menos, y solo si esa estación es también la más cercana a
-// la unidad. Así una estación no toma la dirección de la de enfrente. Se descarta si la unidad está
-// en otro municipio que la estación (medido el 2026-12-17: 25 de 8,130 a 50 m).
+// la unidad. Así una estación no toma la dirección de la de enfrente. Solo compiten unidades y
+// estaciones del mismo municipio: una estación de otro municipio más cerca no bloquea a la correcta
+// (revisión del 2026-12-17). Se cuentan las estaciones que solo tenían unidades de otro municipio.
 // Empates: la unidad que aparece antes en el extracto, y la estación con el place_id menor.
 import type { UnidadDenue } from './extracto.ts';
 
@@ -84,16 +85,20 @@ export function emparejar(
     );
   const pares = new Map<number, Par>();
   let descartadasPorMunicipio = 0;
+  const munDe = (x: UnidadDenue) => x.cveEnt + x.cveMun;
   ordenadas.forEach((e, ie) => {
-    const u = mejor(rejUnidades.cerca(e.lat, e.lon, toleranciaM));
+    const cerca = rejUnidades.cerca(e.lat, e.lon, toleranciaM);
+    const mismas = cerca.filter((x) => munDe(unidades[x.i]!) === e.mun);
+    if (cerca.length > 0 && mismas.length === 0) descartadasPorMunicipio++;
+    const u = mejor(mismas);
     if (!u) return;
     const unidad = unidades[u.i]!;
-    const vuelta = mejor(rejEstaciones.cerca(unidad.lat, unidad.lon, toleranciaM));
+    const vuelta = mejor(
+      rejEstaciones
+        .cerca(unidad.lat, unidad.lon, toleranciaM)
+        .filter((x) => ordenadas[x.i]!.mun === munDe(unidad)),
+    );
     if (vuelta?.i !== ie) return;
-    if (e.mun !== unidad.cveEnt + unidad.cveMun) {
-      descartadasPorMunicipio++;
-      return;
-    }
     pares.set(e.placeId, { unidad, distancia: u.d });
   });
   return { pares, descartadasPorMunicipio };

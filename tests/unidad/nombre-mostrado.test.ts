@@ -17,6 +17,7 @@ describe('nombrePropio', () => {
     expect(nombrePropio('FERNANDO VII')).toBe('Fernando VII');
     expect(nombrePropio('EJE 3 SUR')).toBe('Eje 3 Sur');
     expect(nombrePropio('5 DE MAYO')).toBe('5 de Mayo');
+    expect(nombrePropio('KM 5 S/N')).toBe('Km 5 S/N');
   });
 });
 
@@ -28,6 +29,11 @@ describe('viaLegible', () => {
     expect(viaLegible('CALLE', '5 DE MAYO')).toBe('Calle 5 de Mayo');
     expect(viaLegible(null, 'INDEPENDENCIA')).toBe('Independencia');
     expect(viaLegible('AVENIDA', null)).toBeNull();
+    // Revisión del 2026-12-17: la calle ya trae el tipo abreviado («Av. Av. Juárez» no).
+    expect(viaLegible('AVENIDA', 'AV. JUÁREZ')).toBe('Av. Juárez');
+    expect(viaLegible('AVENIDA', 'AV JUÁREZ')).toBe('Av Juárez');
+    expect(viaLegible('BOULEVARD', 'BLVD. KUKULCÁN')).toBe('Blvd. Kukulcán');
+    expect(viaLegible('CALZADA', 'CALZ. DEL HUESO')).toBe('Calz. del Hueso');
   });
 });
 
