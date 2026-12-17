@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { baseHasta } from './apoyo/migraciones';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 
 const columnas = (db: DatabaseSync, tabla: string) =>
@@ -38,6 +39,8 @@ describe('migración 0004 (directorio)', () => {
   });
 
   it('desde cero crea direcciones sin índices extra y la vista pública', () => {
+    // Hasta la 0004: la 0005 (T-013) vuelve a poner índices en estaciones.
+    const db = baseHasta('0004_directorio.sql');
     expect(columnas(db, 'direcciones')).toEqual([
       'place_id',
       'edicion',
