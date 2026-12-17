@@ -19,7 +19,7 @@ function archivos(dir: string): string[] {
 const TABLA =
   /\b(from|join|into|update)\s*[([`"']?\s*([[`"']?main[\]`"']?\s*\.\s*)?[[`"']?estaciones\b/i;
 // Join con coma: dentro de un FROM, antes del punto y coma.
-const COMA = /\bfrom\s[^;]*?,\s*([[`"']?main[\]`"']?\s*\.\s*)?[[`"']?estaciones\b/i;
+const COMA = /(?<!\.)\bfrom\b[^;]*?,\s*([[`"']?main[\]`"']?\s*\.\s*)?[[`"']?estaciones\b/i;
 
 const PROHIBIDO = [
   { patron: /raz[oó]n[\W_]*social|raz_social/i, motivo: 'menciona la razón social' },
@@ -62,6 +62,7 @@ describe('RN-03 en el sitio', () => {
       'FROM ${tabla}',
       'FROM "main"."estaciones"',
       'FROM [main].[estaciones]',
+      'FROM(SELECT 1) x, estaciones e',
     ])
       expect(atrapa(t), t).toBe(true);
   });

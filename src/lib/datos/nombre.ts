@@ -28,12 +28,12 @@ function palabra(p: string, primera: boolean): string {
   return m.charAt(0).toLocaleUpperCase('es-MX') + m.slice(1);
 }
 
-/** Pasa el texto en mayúsculas del DENUE a nombre propio en español. */
-export function nombrePropio(texto: string): string {
+/** Pasa el texto en mayúsculas del DENUE a nombre propio. `siguePrefijo`: va tras «Av.» u otro. */
+export function nombrePropio(texto: string, siguePrefijo = false): string {
   return texto
     .trim()
     .split(/\s+/)
-    .map((p, i) => palabra(p, i === 0))
+    .map((p, i) => palabra(p, i === 0 && !siguePrefijo))
     .join(' ');
 }
 
@@ -69,7 +69,8 @@ export function viaLegible(tipoVial: string | null, calle: string | null): strin
   const calleMay = sinAcentos(calle!.trim().toLocaleUpperCase('es-MX'));
   const primera = calleMay.split(/\s+/)[0]!.replace(/\.$/, '');
   if (calleMay.startsWith(tipo) || (INICIOS[tipo] ?? []).includes(primera)) return nombre;
-  return `${TIPOS[tipo] ?? nombrePropio(tipo)} ${nombre}`;
+  // La llave va sin acentos; lo que se muestra conserva los del DENUE («Callejón»).
+  return `${TIPOS[tipo] ?? nombrePropio(tipoVial!.trim())} ${nombrePropio(calle!, true)}`;
 }
 
 export function nombreMostrado(d: DatosNombre): string {

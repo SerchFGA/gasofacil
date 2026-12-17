@@ -1,9 +1,9 @@
 {
-  "$comentario": "Extracto del DENUE del INEGI en R2 (T-008 PR B): solo la clase 468411 y la dirección, sin razón social, nombre del establecimiento ni contacto; una calle o colonia que comparte con ellos dos palabras o más, o trae forma societaria, se descarta (v3 del 2026-12-17; una versión nueva del extracto lleva otra edición para que todo se reevalúe). La huella es del contenido sin comprimir. Lo arma scripts/directorio/extraer.ts; una edición nueva va en un PR propio.",
-  "edicion": "denue-2026-05-v3",
+  "$comentario": "Extracto del DENUE del INEGI en R2 (T-008 PR B): solo la clase 468411 y la dirección, sin razón social, nombre del establecimiento ni contacto; una calle o colonia que los contiene, comparte con ellos dos palabras o más, es fragmento de una razón social de persona o trae forma societaria se descarta (v4 del 2026-12-17; una versión nueva del extracto lleva otra edición para que todo se reevalúe). La huella es del contenido sin comprimir. Lo arma scripts/directorio/extraer.ts; una edición nueva va en un PR propio.",
+  "edicion": "denue-2026-05-v4",
   "fuente": "INEGI, Directorio Estadístico Nacional de Unidades Económicas (DENUE), mayo de 2026 (denue_00_46591-46911_0526_csv.zip)",
   "bucket": "gasofacil-crudo",
-  "llave": "directorio/denue-2026-05-v3/denue-468411.csv.gz",
-  "sha256": "f7fbb4bbd5cae4ff2c619837b810bdfa3d250a179809357a4cacc5cb3a50301d",
+  "llave": "directorio/denue-2026-05-v4/denue-468411.csv.gz",
+  "sha256": "685510a513c095121126677622377d34f49312cef55a63dee91668282c93eb93",
   "filas": 14130
 }

@@ -346,7 +346,14 @@ describe('extracción del archivo masivo del INEGI', () => {
       ['', 'GASOLINERA MARIA LOPEZ SOTO', 'NIÑOS HÉROES', 'MARIA LOPEZ SOTO'],
       ['', 'GASOLINERA MARIA LOPEZ SOTO', 'LOPEZ SOTO MARIA', 'MARIA LOPEZ S'],
       ['GASOLINERA LÓPEZ SOTO SA DE CV', '', 'LÓPEZ SOTO', 'CENTRO'],
-      ['', 'SERVICIO LAS PALMAS', 'AV DE LAS PALMAS', 'LAS PALMAS'], // una palabra en común: se queda
+      ['', 'SERVICIO QUIMERA', 'AV DE LA QUIMERA', 'QUIMERA'], // una palabra en común: se queda
+      // Revisión de la v3: el nombre completo dentro de un texto más largo, aunque tenga una sola
+      // palabra significativa; un fragmento de una razón social de persona; y un corte a media
+      // palabra.
+      ['', 'GASOLINERA ZARAGOZI', 'CARRETERA KM 5 GASOLINERA ZARAGOZI', 'CENTRO'],
+      ['COMBUSTIBLES ZETA SA DE CV', '', 'LOCAL COMBUSTIBLES ZETA', 'CENTRO'],
+      ['JUAN DE LA QUIMERA', '', 'MORELOS', 'DE LA QUIMERA'],
+      ['MARIA LOPEZ SOTO', '', 'MARIA LOPE', 'CENTRO'],
     ])
       palabras.linea(
         filaInegi({
@@ -362,7 +369,11 @@ describe('extracción del archivo masivo del INEGI', () => {
       ['NIÑOS HÉROES', null],
       [null, null],
       [null, 'CENTRO'],
-      ['AV DE LAS PALMAS', 'LAS PALMAS'],
+      ['AV DE LA QUIMERA', 'QUIMERA'],
+      [null, 'CENTRO'],
+      [null, 'CENTRO'],
+      ['MORELOS', null],
+      [null, 'CENTRO'],
     ]);
     // Formas societarias abreviadas que también descartan el campo.
     const formas = crearExtractor();

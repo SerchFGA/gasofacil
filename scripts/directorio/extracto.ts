@@ -194,17 +194,33 @@ const palabras = (t: string) =>
  * compartido con «Gasolinera Las Palmas» sí se queda: es una sola palabra); se pierde una
  * dirección, nunca se publica un nombre (RN-03). Los nombres se comparan en memoria y no se copian.
  */
-function sinNombres(campo: string | null, nombres: readonly string[]): string | null {
+function sinNombres(
+  campo: string | null,
+  nombres: readonly string[],
+  razonDePersona: string,
+): string | null {
   if (campo === null) return null;
   const c = normal(campo);
   if (SOCIETARIA.test(c)) return null;
-  const pc = palabras(c);
+  // Fragmento de dos palabras o más de una razón social sin forma societaria (puede ser una
+  // persona física), aunque sea un topónimo («DE LA ROSA»).
+  if (razonDePersona !== '' && c.includes(' ') && ` ${razonDePersona} `.includes(` ${c} `))
+    return null;
+  const pc = [...palabras(c)];
   for (const n of nombres) {
     if (n === '') continue;
-    if (c === n) return null;
-    let comunes = 0;
-    for (const w of palabras(n)) if (pc.has(w)) comunes++;
-    if (comunes >= 2) return null;
+    // Igual, o el nombre completo dentro del campo (como palabras, o suelto si es largo).
+    if (
+      c === n ||
+      (n.length >= 5 && ` ${c} `.includes(` ${n} `)) ||
+      (n.length >= 10 && c.includes(n))
+    )
+      return null;
+    // Dos palabras o más en común, en cualquier orden; una palabra del campo de 3 letras o más
+    // que empieza una del nombre cuenta (nombre cortado a media palabra: «MARIA LOPE»).
+    const pn = [...palabras(n)];
+    const comunes = pc.filter((w) => pn.some((x) => x === w || (w.length >= 3 && x.startsWith(w))));
+    if (comunes.length >= 2) return null;
   }
   return campo;
 }
@@ -271,14 +287,16 @@ export function crearExtractor() {
       if (lat === null || lon === null || cveEnt === null || cveMun === null) return;
       const cp = (v('cod_postal') ?? '').trim();
       const nombres = [nombreBase(v('raz_social')), nombreBase(v('nom_estab'))];
+      const razon = normal(v('raz_social') ?? '');
+      const razonDePersona = SOCIETARIA.test(razon) ? '' : razon;
       unidades.push({
         cveEnt,
         cveMun,
         tipoVial: limpio(v('tipo_vial')),
-        calle: sinNombres(limpio(v('nom_vial')), nombres),
+        calle: sinNombres(limpio(v('nom_vial')), nombres, razonDePersona),
         numero: limpio(v('numero_ext')),
         tipoAsent: limpio(v('tipo_asent')),
-        colonia: sinNombres(limpio(v('nomb_asent')), nombres),
+        colonia: sinNombres(limpio(v('nomb_asent')), nombres, razonDePersona),
         cp: /^\d{5}$/.test(cp) ? cp : null,
         lat,
         lon,

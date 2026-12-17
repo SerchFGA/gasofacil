@@ -37,6 +37,7 @@ describe('viaLegible', () => {
     expect(viaLegible('PROLONGACIÓN', 'PROL. REFORMA')).toBe('Prol. Reforma');
     expect(viaLegible('PERIFÉRICO', 'PERIF. SUR')).toBe('Perif. Sur');
     expect(viaLegible('AVENIDA', 'AVE MARÍA')).toBe('Av. Ave María');
+    expect(viaLegible('CALLEJÓN', 'DEL BESO')).toBe('Callejón del Beso');
   });
 });
 
