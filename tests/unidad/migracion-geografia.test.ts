@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { baseHasta } from './apoyo/migraciones';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 
 const columnas = (db: DatabaseSync, tabla: string) =>
@@ -22,6 +23,8 @@ describe('migración 0003 (geografía)', () => {
   });
 
   it('desde cero crea el catálogo, capas_geo y las columnas geo_* sin índices en estaciones', () => {
+    // Hasta la 0003: la 0005 (T-013) vuelve a poner índices en estaciones.
+    const db = baseHasta('0003_geografia.sql');
     const tablas = (
       db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as { name: string }[]
     ).map((t) => t.name);
