@@ -69,6 +69,18 @@ describe('carrilDe', () => {
     }
   });
 
+  // T-008: la geografía escribe en la D1 de producción y config/ mueve sus frenos.
+  it('la geografía y la configuración de producción son rojas', () => {
+    for (const ruta of [
+      'scripts/geografia/main.ts',
+      'scripts/geografia/asignar.ts',
+      'config/parametros.json',
+      'config/geografia.json',
+    ]) {
+      expect(carrilDe([m(ruta)], config), ruta).toBe('rojo');
+    }
+  });
+
   it('un solo archivo rojo vuelve rojo todo el diff', () => {
     expect(carrilDe([m('src/content/a.mdx'), m('migrations/0002_x.sql')], config)).toBe('rojo');
   });

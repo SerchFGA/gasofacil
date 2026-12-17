@@ -1,7 +1,8 @@
 # Ingesta diaria de la CNE. Corre si existe la variable de repositorio INGESTA_ACTIVA=true.
 #
 # Guarda el XML crudo de cada día en R2 (fuente de verdad del historial) y lo carga en D1 por
-# diferencias (T-007, zona delicada). La corrida manual también escribe en D1.
+# diferencias (T-007, zona delicada). Después asigna el municipio de las estaciones nuevas o
+# movidas con la capa del INEGI que lee de R2 (T-008). La corrida manual también escribe en D1.
 name: ingesta
 
 on:
@@ -85,10 +86,35 @@ jobs:
           jq -r '"estado: \(.estado), cambios: \(.cambios), filas escritas: \(.filasEscritas)"' \
             "$RUNNER_TEMP/resumen.json" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Abrir un issue si la ingesta falla
+      # Municipio de las estaciones nuevas o movidas (T-008). Casi todos los días no hay
+      # pendientes y termina sin bajar la capa ni escribir; si hay, baja de R2 la capa del INEGI,
+      # verifica sus huellas contra config/geografia.json y aplica sus compuertas. Si falla, los
+      # precios ya quedaron cargados y se abre el issue. Corre solo con la variable de
+      # repositorio GEOGRAFIA_ACTIVA=true, que se enciende después de aplicar la migración 0003.
+      - name: Asignar municipio a las estaciones
+        if: vars.GEOGRAFIA_ACTIVA == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_R2_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BASE_ID: f3f0170b-886b-4048-aa78-d0402a4329c2
+        run: |
+          # Si una compuerta aborta, el resumen y sus motivos (solo conteos) llegan igual al
+          # resumen de la corrida antes de marcar el paso como fallido.
+          estado=0
+          pnpm -s geografia --d1 > "$RUNNER_TEMP/geografia.json" || estado=$?
+          cat "$RUNNER_TEMP/geografia.json"
+          if [ -s "$RUNNER_TEMP/geografia.json" ]; then
+            jq -r '"geografía: \(.estado), pendientes: \(.pendientes), sin municipio o sin coordenadas útiles: \(.sinMunicipioPct)%, filas escritas: \(.filasEscritas)", (.motivos[] | "motivo: \(.)")' \
+              "$RUNNER_TEMP/geografia.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$estado"
+
+      - name: Abrir un issue si la ingesta o la geografía fallan
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --title "Ingesta fallida $(date -u +%F)" \
-            --body "La ingesta diaria falló o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue create --title "Ingesta o geografía fallida $(date -u +%F)" \
+            --body "La ingesta diaria o la asignación de municipios falló, o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

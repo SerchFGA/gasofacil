@@ -1,0 +1,59 @@
+{
+  "$comentario": "Capa de municipios del INEGI en R2 (T-008). Las huellas son del contenido sin comprimir; los nombres de estado vienen de 00ent.dbf del mismo Marco. Un Marco nuevo se prepara en un PR propio.",
+  "marco": "mg2025",
+  "fuente": "INEGI, Marco Geoestadístico Integrado 2025 (mg_2025_integrado.zip)",
+  "bucket": "gasofacil-crudo",
+  "archivos": {
+    "shp": {
+      "llave": "geografia/mg2025/00mun.shp.gz",
+      "sha256": "ef8911aa8ab487b8b8cb3f6f7567cb88c2294fb985d254dc02d530f66aeaf20b"
+    },
+    "dbf": {
+      "llave": "geografia/mg2025/00mun.dbf.gz",
+      "sha256": "2578bf9e1e0a2f061885961c028f2d02b03c1651d9322e4789d3d9b8baeb743c"
+    },
+    "prj": {
+      "llave": "geografia/mg2025/00mun.prj.gz",
+      "sha256": "198631fa0ed03cd26b498b11f4d4a640a524c05b2d2da0ffde71f5280f8826e4"
+    },
+    "cpg": {
+      "llave": "geografia/mg2025/00mun.cpg.gz",
+      "sha256": "43e620375f123fc61beace0affca5e0d4b11f8ceff371c726bece01a1e4cef4b"
+    }
+  },
+  "municipios": 2478,
+  "entidades": {
+    "01": "Aguascalientes",
+    "02": "Baja California",
+    "03": "Baja California Sur",
+    "04": "Campeche",
+    "05": "Coahuila de Zaragoza",
+    "06": "Colima",
+    "07": "Chiapas",
+    "08": "Chihuahua",
+    "09": "Ciudad de México",
+    "10": "Durango",
+    "11": "Guanajuato",
+    "12": "Guerrero",
+    "13": "Hidalgo",
+    "14": "Jalisco",
+    "15": "México",
+    "16": "Michoacán de Ocampo",
+    "17": "Morelos",
+    "18": "Nayarit",
+    "19": "Nuevo León",
+    "20": "Oaxaca",
+    "21": "Puebla",
+    "22": "Querétaro",
+    "23": "Quintana Roo",
+    "24": "San Luis Potosí",
+    "25": "Sinaloa",
+    "26": "Sonora",
+    "27": "Tabasco",
+    "28": "Tamaulipas",
+    "29": "Tlaxcala",
+    "30": "Veracruz de Ignacio de la Llave",
+    "31": "Yucatán",
+    "32": "Zacatecas"
+  }
+}
