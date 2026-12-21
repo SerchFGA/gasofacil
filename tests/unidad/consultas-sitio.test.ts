@@ -1,5 +1,6 @@
-// T-013 (RF-004, RF-005, RN-03, RN-05): consultas de las páginas de datos. Leen solo la vista
-// `estaciones_publicas`, precios, periodos y el catálogo geográfico. Razones sociales inventadas.
+// T-013 (RF-004, RF-005, RN-03, RN-05): consultas de las páginas de datos. Leen solo las vistas
+// `estaciones_publicas` y `estaciones_ubicacion`, precios, periodos y el catálogo geográfico.
+// Razones sociales inventadas.
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
@@ -9,6 +10,7 @@ import {
   leerFicha,
   leerMunicipio,
 } from '../../src/lib/datos/consultas';
+import parametros from '../../config/parametros.json';
 import { d1Binding } from './apoyo/d1-binding';
 
 interface Est {
@@ -16,8 +18,8 @@ interface Est {
   permiso: string;
   ent: string;
   mun: string;
-  lat: number;
-  lon: number;
+  lat: number | null;
+  lon: number | null;
   regular?: number;
   premium?: number;
   diesel?: number;
@@ -25,8 +27,8 @@ interface Est {
   calle?: string;
   /** Banderas del precio regular (o de la estación si es FUERA_DE_MEXICO o SIN_COORDENADAS). */
   banderas?: string;
-  /** Producto ausente: precio vigente con `ausente_desde`. */
-  ausente?: 'regular' | 'premium' | 'diesel';
+  /** Productos ausentes: precio vigente con `ausente_desde` en esa fecha (el `desde` es 2026-12-15). */
+  ausentes?: Partial<Record<'regular' | 'premium' | 'diesel', string>>;
 }
 
 const ESTACIONES: Est[] = [
@@ -142,7 +144,7 @@ const ESTACIONES: Est[] = [
     lon: -102.6,
     regular: 2470,
     premium: 1000,
-    ausente: 'premium',
+    ausentes: { premium: '2026-12-16' },
   },
   // En (0, 0): sin cercanas, aunque haya otras en el mismo punto.
   {
@@ -184,6 +186,9 @@ const ESTACIONES: Est[] = [
     lat: 17.044,
     lon: -96.654,
     regular: 2400,
+    // Diésel que dejó de venir: en la lista sale sin precio.
+    diesel: 2700,
+    ausentes: { diesel: '2026-12-17' },
   },
   {
     id: 22,
@@ -230,6 +235,33 @@ const ESTACIONES: Est[] = [
     lon: -96.7,
     regular: 2400,
   },
+  // A 1 km de la 20: regular ausente (1500, más barata que todas) y premium ausente el mismo día que
+  // empezó (corrección del mismo día, skill datos-cne regla 7); el diésel sí es vigente.
+  {
+    id: 30,
+    permiso: 'PL/30/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.0,
+    lon: -96.69,
+    regular: 1500,
+    premium: 2900,
+    diesel: 2600,
+    ausentes: { regular: '2026-12-18', premium: '2026-12-15' },
+  },
+  // Sin precios vigentes y con historial largo: 91 periodos de regular y uno de diésel.
+  { id: 31, permiso: 'PL/31/EXP/ES/2015', ent: '14', mun: '039', lat: 21.5, lon: -104.9 },
+  // Sin coordenadas.
+  {
+    id: 32,
+    permiso: 'PL/32/EXP/ES/2015',
+    ent: '14',
+    mun: '039',
+    lat: null,
+    lon: null,
+    regular: 2500,
+    banderas: 'SIN_COORDENADAS',
+  },
 ];
 
 function poblar(db: DatabaseSync) {
@@ -273,7 +305,7 @@ function poblar(db: DatabaseSync) {
           p,
           e[p]!,
           p === 'regular' && !deEstacion ? (e.banderas ?? '') : '',
-          e.ausente === p ? '2026-12-16' : null,
+          e.ausentes?.[p] ?? null,
         );
     if (e.calle) dir.run(e.id, e.lat, e.lon, e.ent + e.mun, e.calle);
   }
@@ -284,6 +316,11 @@ function poblar(db: DatabaseSync) {
       -- Huérfano de una corrida cortada: termina después del inicio del vigente y se descarta.
       (1, 'premium', '2026-12-12', '2026-12-20', 2950);
   `);
+  // 91 periodos diarios de regular y uno de diésel para la 31: el tope es por producto.
+  const periodo = db.prepare('INSERT INTO periodos_precio VALUES (31, ?, ?, ?, ?)');
+  const dia = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+  for (let i = 0; i < 91; i++) periodo.run('regular', dia(i), dia(i + 1), 2300 + i);
+  periodo.run('diesel', dia(0), dia(1), 2600);
 }
 
 describe('consultas del sitio', () => {
@@ -356,14 +393,37 @@ describe('consultas del sitio', () => {
 
     it('en (0, 0) o sin coordenadas no hay cercanas', async () => {
       expect((await leerFicha(d1 as never, 'pl-14-exp-es-2015'))!.cercanas).toEqual([]);
+      expect((await leerFicha(d1 as never, 'pl-32-exp-es-2015'))!.cercanas).toEqual([]);
     });
 
     it('la caja de 5 km solo vale dentro de 5 km: la de 5.5 km gana a las de esquina', async () => {
       const f = (await leerFicha(d1 as never, 'pl-20-exp-es-2015'))!;
-      expect(f.cercanas[0]!.place_id).toBe(26);
+      // La 30 (a 1 km) es la única dentro de 5 km; la caja crece y la 26 va antes que las esquinas.
+      expect(f.cercanas.slice(0, 2).map((c) => c.place_id)).toEqual([30, 26]);
       expect(f.cercanas.map((c) => c.distancia_m)).toEqual(
         [...f.cercanas.map((c) => c.distancia_m)].sort((a, b) => a - b),
       );
+    });
+
+    it('una cercana con la regular ausente sale sin precio', async () => {
+      const f = (await leerFicha(d1 as never, 'pl-20-exp-es-2015'))!;
+      expect(f.cercanas[0]).toMatchObject({ place_id: 30, regular: null });
+    });
+
+    it('historial: el tramo de un producto ausente cuenta; uno retirado el mismo día no', async () => {
+      const f = (await leerFicha(d1 as never, 'pl-30-exp-es-2015'))!;
+      expect(f.precios.map((p) => p.producto)).toEqual(['diesel']);
+      expect(f.historial).toEqual([
+        { producto: 'regular', desde: '2026-12-15', hasta: '2026-12-18', centavos: 1500 },
+      ]);
+    });
+
+    it('historial: el tope de periodos es por producto', async () => {
+      const f = (await leerFicha(d1 as never, 'pl-31-exp-es-2015'))!;
+      const regular = f.historial.filter((h) => h.producto === 'regular');
+      expect(regular).toHaveLength(parametros.HISTORIAL_PERIODOS_POR_PRODUCTO);
+      expect(regular[0]!.desde).toBe('2026-04-01');
+      expect(f.historial.filter((h) => h.producto === 'diesel')).toHaveLength(1);
     });
 
     it('permiso repetido entre dos activas: gana la de menor place_id', async () => {
@@ -406,6 +466,14 @@ describe('consultas del sitio', () => {
       expect(m.estaciones[3]!.regular_banderas).toBe('FUERA_DE_RANGO');
     });
 
+    it('un producto ausente sale sin precio y no ordena primero', async () => {
+      const m = (await leerMunicipio(d1 as never, 'oaxaca', 'oaxaca-de-juarez'))!;
+      const ultima = m.estaciones.at(-1)!;
+      expect(ultima).toMatchObject({ place_id: 30, regular: null, premium: null, diesel: 2600 });
+      expect(m.estaciones[0]!.regular).toBe(2400);
+      expect(m.estaciones.find((e) => e.place_id === 21)).toMatchObject({ diesel: null });
+    });
+
     it('slug desconocido o de otro estado: null', async () => {
       expect(await leerMunicipio(d1 as never, 'aguascalientes', 'guadalajara')).toBeNull();
       expect(await leerMunicipio(d1 as never, 'nada', 'aguascalientes')).toBeNull();
@@ -433,6 +501,11 @@ describe('consultas del sitio', () => {
           regular_min: 2410,
         },
       ]);
+    });
+
+    it('una regular ausente no es el mínimo del municipio', async () => {
+      const e = (await leerEstado(d1 as never, 'oaxaca'))!;
+      expect(e.municipios[0]).toMatchObject({ slug: 'oaxaca-de-juarez', regular_min: 2400 });
     });
 
     it('slug desconocido: null', async () => {

@@ -137,15 +137,24 @@ WHERE e.lat BETWEEN ?1 AND ?2 AND e.lon BETWEEN ?3 AND ?4
 ORDER BY (e.lat - ?6) * (e.lat - ?6) + (e.lon - ?7) * (e.lon - ?7) * ?9 * ?9
 LIMIT ?8`,
 
-  // Por producto, los periodos más recientes; descarta los que terminan después del inicio del
-  // vigente (corrida cortada, skill datos-cne regla 7).
+  // Por producto, los periodos más recientes (skill datos-cne, reglas 4 y 7): los cerrados, sin
+  // los que terminan después del inicio del vigente (corrida cortada), más el tramo de un producto
+  // que dejó de venir, `[desde, ausente_desde)`, que solo vive en precios_actuales hasta que
+  // regresa. Uno retirado el mismo día que empezó (`ausente_desde = desde`) no cuenta.
   historial: `
 SELECT producto, desde, hasta, centavos FROM (
-  SELECT pp.producto, pp.desde, pp.hasta, pp.centavos,
-         ROW_NUMBER() OVER (PARTITION BY pp.producto ORDER BY pp.desde DESC) AS n
-  FROM periodos_precio pp
-  LEFT JOIN precios_actuales v ON v.place_id = pp.place_id AND v.producto = pp.producto
-  WHERE pp.place_id = ?1 AND (v.desde IS NULL OR pp.hasta <= v.desde)
+  SELECT producto, desde, hasta, centavos,
+         ROW_NUMBER() OVER (PARTITION BY producto ORDER BY desde DESC) AS n
+  FROM (
+    SELECT pp.producto, pp.desde, pp.hasta, pp.centavos
+    FROM periodos_precio pp
+    LEFT JOIN precios_actuales v ON v.place_id = pp.place_id AND v.producto = pp.producto
+    WHERE pp.place_id = ?1 AND (v.desde IS NULL OR pp.hasta <= v.desde)
+    UNION ALL
+    SELECT a.producto, a.desde, a.ausente_desde, a.centavos
+    FROM precios_actuales a
+    WHERE a.place_id = ?1 AND a.ausente_desde > a.desde
+  )
 )
 WHERE n <= ?2
 ORDER BY producto DESC, desde DESC`,
