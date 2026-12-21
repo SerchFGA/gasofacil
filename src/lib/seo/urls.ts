@@ -27,18 +27,27 @@ export function permisoDeSegmento(segmento: string): string {
 // para que un slug con «pl» no lo confunda.
 const PERMISO_AL_FINAL = /(?:^|-)((?:cne-)?pl-\d+(?:-[a-z]{2,4})+-\d{4})$/i;
 
-/** Separa el último segmento de la ficha en slug y permiso; null si no trae permiso. */
-export function separarSegmentoFicha(segmento: string): { slug: string; permiso: string } | null {
+/**
+ * Separa el último segmento de la ficha en slug y permiso; null si no trae permiso. `segmento` es
+ * la parte del permiso tal como la recibe `leerFicha`.
+ */
+export function separarSegmentoFicha(
+  segmento: string,
+): { slug: string; segmento: string; permiso: string } | null {
   const m = segmento.match(PERMISO_AL_FINAL);
   if (!m) return null;
   const slug = segmento.slice(0, m.index).replace(/-+$/, '');
-  return { slug, permiso: permisoDeSegmento(m[1]!) };
+  return { slug, segmento: m[1]!.toLowerCase(), permiso: permisoDeSegmento(m[1]!) };
 }
 
-/** Slug de la ficha desde el nombre mostrado: sin «Gasolinera» y sin repetir el permiso. */
-export function slugFicha(nombreMostrado: string): string {
-  const resto = nombreMostrado.replace(/^\s*gasolinera\s*/i, '');
-  if (resto === '' || resto.includes('/')) return 'gasolinera';
+/**
+ * Slug de la ficha desde el nombre mostrado: sin «Gasolinera» y sin repetir el permiso (el nombre
+ * de respaldo es «Gasolinera» más el permiso). Una calle con `/` («Mexicali / San Luis») se
+ * conserva.
+ */
+export function slugFicha(nombreMostrado: string, permiso: string): string {
+  const resto = nombreMostrado.replace(/^\s*gasolinera\s*/i, '').trim();
+  if (resto === '' || resto === permiso.trim()) return 'gasolinera';
   return aSlug(resto) || 'gasolinera';
 }
 
@@ -50,5 +59,5 @@ export interface DatosRutaFicha {
 }
 
 export function rutaFicha(d: DatosRutaFicha): string {
-  return `/gasolineras/${d.estado}/${d.municipio}/${slugFicha(d.nombre)}-${segmentoPermiso(d.permiso)}/`;
+  return `/gasolineras/${d.estado}/${d.municipio}/${slugFicha(d.nombre, d.permiso)}-${segmentoPermiso(d.permiso)}/`;
 }

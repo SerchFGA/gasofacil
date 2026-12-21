@@ -3,7 +3,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
-import { leerEstado, leerFicha, leerMunicipio } from '../../src/lib/datos/consultas';
+import {
+  CONSULTAS_SITIO,
+  leerEstado,
+  leerFicha,
+  leerMunicipio,
+} from '../../src/lib/datos/consultas';
 import { d1Binding } from './apoyo/d1-binding';
 
 interface Est {
@@ -18,6 +23,10 @@ interface Est {
   diesel?: number;
   baja?: string;
   calle?: string;
+  /** Banderas del precio regular (o de la estación si es FUERA_DE_MEXICO o SIN_COORDENADAS). */
+  banderas?: string;
+  /** Producto ausente: precio vigente con `ausente_desde`. */
+  ausente?: 'regular' | 'premium' | 'diesel';
 }
 
 const ESTACIONES: Est[] = [
@@ -112,22 +121,133 @@ const ESTACIONES: Est[] = [
     lon: -103.35,
     regular: 2550,
   },
+  // Precio de captura (1 centavo): se muestra con su aviso pero no cuenta en promedios ni rankings.
+  {
+    id: 12,
+    permiso: 'PL/12/EXP/ES/2015',
+    ent: '01',
+    mun: '001',
+    lat: 21.93,
+    lon: -102.31,
+    regular: 1,
+    banderas: 'FUERA_DE_RANGO',
+  },
+  // Premium que dejó de venir: no es vigente.
+  {
+    id: 13,
+    permiso: 'PL/13/EXP/ES/2015',
+    ent: '01',
+    mun: '005',
+    lat: 22.3,
+    lon: -102.6,
+    regular: 2470,
+    premium: 1000,
+    ausente: 'premium',
+  },
+  // En (0, 0): sin cercanas, aunque haya otras en el mismo punto.
+  {
+    id: 14,
+    permiso: 'PL/14/EXP/ES/2015',
+    ent: '14',
+    mun: '039',
+    lat: 0,
+    lon: 0,
+    regular: 2500,
+    banderas: 'FUERA_DE_MEXICO',
+  },
+  {
+    id: 15,
+    permiso: 'PL/15/EXP/ES/2015',
+    ent: '14',
+    mun: '039',
+    lat: 0,
+    lon: 0,
+    regular: 2500,
+    banderas: 'FUERA_DE_MEXICO',
+  },
+  // Oaxaca: cinco en las esquinas de la caja de 5 km (a unos 6.9 km) y una a 5.5 km al norte, fuera
+  // de la caja; la de 5.5 km es la más cercana y tiene que salir primero.
+  {
+    id: 20,
+    permiso: 'PL/20/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.0,
+    lon: -96.7,
+    regular: 2400,
+  },
+  {
+    id: 21,
+    permiso: 'PL/21/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.044,
+    lon: -96.654,
+    regular: 2400,
+  },
+  {
+    id: 22,
+    permiso: 'PL/22/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.044,
+    lon: -96.746,
+    regular: 2400,
+  },
+  {
+    id: 23,
+    permiso: 'PL/23/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 16.956,
+    lon: -96.654,
+    regular: 2400,
+  },
+  {
+    id: 24,
+    permiso: 'PL/24/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 16.956,
+    lon: -96.746,
+    regular: 2400,
+  },
+  {
+    id: 25,
+    permiso: 'PL/25/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.0435,
+    lon: -96.6545,
+    regular: 2400,
+  },
+  {
+    id: 26,
+    permiso: 'PL/26/EXP/ES/2015',
+    ent: '20',
+    mun: '067',
+    lat: 17.0494,
+    lon: -96.7,
+    regular: 2400,
+  },
 ];
 
 function poblar(db: DatabaseSync) {
   db.exec(`
-    INSERT INTO entidades VALUES ('01', 'Aguascalientes', 'aguascalientes'), ('14', 'Jalisco', 'jalisco');
+    INSERT INTO entidades VALUES ('01', 'Aguascalientes', 'aguascalientes'), ('14', 'Jalisco', 'jalisco'), ('20', 'Oaxaca', 'oaxaca');
     INSERT INTO municipios VALUES
       ('01001', '01', '001', 'Aguascalientes', 'aguascalientes'),
       ('01005', '01', '005', 'Jesús María', 'jesus-maria'),
-      ('14039', '14', '039', 'Guadalajara', 'guadalajara');
+      ('14039', '14', '039', 'Guadalajara', 'guadalajara'),
+      ('20067', '20', '067', 'Oaxaca de Juárez', 'oaxaca-de-juarez');
   `);
   const est = db.prepare(
-    `INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, alta, actualizada, baja)
-     VALUES (?, ?, 'EMPRESA INVENTADA SA DE CV', ?, ?, ?, ?, '2026-12-01', '2026-12-16', ?)`,
+    `INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, alta, actualizada, baja, banderas)
+     VALUES (?, ?, 'EMPRESA INVENTADA SA DE CV', ?, ?, ?, ?, '2026-12-01', '2026-12-16', ?, ?)`,
   );
   const precio = db.prepare(
-    `INSERT INTO precios_actuales (place_id, producto, centavos, desde) VALUES (?, ?, ?, '2026-12-15')`,
+    `INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas, ausente_desde)
+     VALUES (?, ?, ?, '2026-12-15', ?, ?)`,
   );
   const dir = db.prepare(
     `INSERT INTO direcciones (place_id, edicion, eval_lat, eval_lon, eval_baja, eval_mun, distancia,
@@ -135,15 +255,34 @@ function poblar(db: DatabaseSync) {
      VALUES (?, 'denue-2026-05-v4', ?, ?, 0, ?, 10, 'AVENIDA', ?, '621', 'COLONIA', 'CENTRO', '20000')`,
   );
   for (const e of ESTACIONES) {
-    est.run(e.id, e.permiso, e.lat, e.lon, e.ent, e.mun, e.baja ?? null);
+    const deEstacion = /FUERA_DE_MEXICO|SIN_COORDENADAS/.test(e.banderas ?? '');
+    est.run(
+      e.id,
+      e.permiso,
+      e.lat,
+      e.lon,
+      e.ent,
+      e.mun,
+      e.baja ?? null,
+      deEstacion ? e.banderas! : '',
+    );
     for (const p of ['regular', 'premium', 'diesel'] as const)
-      if (e[p] !== undefined) precio.run(e.id, p, e[p]!);
+      if (e[p] !== undefined)
+        precio.run(
+          e.id,
+          p,
+          e[p]!,
+          p === 'regular' && !deEstacion ? (e.banderas ?? '') : '',
+          e.ausente === p ? '2026-12-16' : null,
+        );
     if (e.calle) dir.run(e.id, e.lat, e.lon, e.ent + e.mun, e.calle);
   }
   db.exec(`
     INSERT INTO periodos_precio VALUES
       (1, 'regular', '2026-12-01', '2026-12-10', 2450),
-      (1, 'regular', '2026-12-10', '2026-12-15', 2420);
+      (1, 'regular', '2026-12-10', '2026-12-15', 2420),
+      -- Huérfano de una corrida cortada: termina después del inicio del vigente y se descarta.
+      (1, 'premium', '2026-12-12', '2026-12-20', 2950);
   `);
 }
 
@@ -171,15 +310,19 @@ describe('consultas del sitio', () => {
       ]);
       // Sin la dada de baja (2000): (2399 + 2349 + 2399) / 3.
       expect(f.promedios.municipio.regular).toBe(2382);
-      // Estado: 2399, 2349, 2399, 2450 y 2410 (la 7 está de baja; Jalisco no cuenta).
-      expect(f.promedios.estado.regular).toBe(2401);
+      // Estado: 2399, 2349, 2399, 2450, 2410 y 2470 (la 7 está de baja, la 12 es FUERA_DE_RANGO
+      // y Jalisco no cuenta): 14,477 / 6.
+      expect(f.promedios.estado.regular).toBe(2413);
       // Una más barata (2349); el empate con la 3 comparte lugar.
       expect(f.posicion).toEqual({ lugar: 2, total: 3 });
     });
 
     it('cercanas: sin ella misma ni las de baja, ordenadas por distancia y con metros', async () => {
       const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
-      expect(f.cercanas.map((c) => c.place_id)).toEqual([2, 3, 4, 8]);
+      expect(f.cercanas.map((c) => c.place_id)).toEqual([2, 3, 12, 4, 8]);
+      expect(f.cercanas[2]!.regular_banderas).toBe('FUERA_DE_RANGO');
+      expect(f.cercanas[0]!.municipio_slug).toBe('aguascalientes');
+      expect(f.cercanas[3]!.municipio_slug).toBe('jesus-maria');
       expect(f.cercanas[0]!.distancia_m).toBeGreaterThan(130);
       expect(f.cercanas[0]!.distancia_m).toBeLessThan(170);
       expect(f.cercanas[0]!.regular).toBe(2349);
@@ -187,12 +330,40 @@ describe('consultas del sitio', () => {
 
     it('historial de periodos, del más reciente al más antiguo', async () => {
       const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
-      expect(f.historial.map((h) => h.desde)).toEqual(['2026-12-10', '2026-12-01']);
+      expect(f.historial.map((h) => [h.producto, h.desde])).toEqual([
+        ['regular', '2026-12-10'],
+        ['regular', '2026-12-01'],
+      ]);
     });
 
     it('permiso repetido: la activa gana aunque la de baja tenga place_id menor', async () => {
       const f = (await leerFicha(d1 as never, 'pl-7-exp-es-2015'))!;
       expect(f.estacion.place_id).toBe(8);
+    });
+
+    it('FUERA_DE_RANGO no cuenta en promedio ni posición; un producto ausente no es vigente', async () => {
+      const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
+      expect(f.promedios.municipio.regular).toBe(2382);
+      expect(f.posicion).toEqual({ lugar: 2, total: 3 });
+      // La premium de la 13 está ausente: el promedio estatal de premium es solo la de la 1.
+      expect(f.promedios.estado.premium).toBe(2919);
+      const ausente = (await leerFicha(d1 as never, 'pl-13-exp-es-2015'))!;
+      expect(ausente.precios.map((p) => p.producto)).toEqual(['regular']);
+      const rara = (await leerFicha(d1 as never, 'pl-12-exp-es-2015'))!;
+      expect(rara.precios[0]).toMatchObject({ centavos: 1, banderas: 'FUERA_DE_RANGO' });
+      expect(rara.posicion).toBeNull();
+    });
+
+    it('en (0, 0) o sin coordenadas no hay cercanas', async () => {
+      expect((await leerFicha(d1 as never, 'pl-14-exp-es-2015'))!.cercanas).toEqual([]);
+    });
+
+    it('la caja de 5 km solo vale dentro de 5 km: la de 5.5 km gana a las de esquina', async () => {
+      const f = (await leerFicha(d1 as never, 'pl-20-exp-es-2015'))!;
+      expect(f.cercanas[0]!.place_id).toBe(26);
+      expect(f.cercanas.map((c) => c.distancia_m)).toEqual(
+        [...f.cercanas.map((c) => c.distancia_m)].sort((a, b) => a - b),
+      );
     });
 
     it('permiso repetido entre dos activas: gana la de menor place_id', async () => {
@@ -230,7 +401,9 @@ describe('consultas del sitio', () => {
         [2, 2349],
         [1, 2399],
         [3, 2399],
+        [12, 1],
       ]);
+      expect(m.estaciones[3]!.regular_banderas).toBe('FUERA_DE_RANGO');
     });
 
     it('slug desconocido o de otro estado: null', async () => {
@@ -248,14 +421,15 @@ describe('consultas del sitio', () => {
           cve: '001',
           nombre: 'Aguascalientes',
           slug: 'aguascalientes',
-          estaciones: 3,
+          // La 12 cuenta como estación, pero su precio FUERA_DE_RANGO no es el mínimo.
+          estaciones: 4,
           regular_min: 2349,
         },
         {
           cve: '005',
           nombre: 'Jesús María',
           slug: 'jesus-maria',
-          estaciones: 2,
+          estaciones: 3,
           regular_min: 2410,
         },
       ]);
@@ -264,6 +438,18 @@ describe('consultas del sitio', () => {
     it('slug desconocido: null', async () => {
       expect(await leerEstado(d1 as never, 'nada')).toBeNull();
     });
+  });
+
+  it('ninguna consulta del sitio recorre estaciones entera; los agregados no leen direcciones', () => {
+    for (const [nombre, sql] of Object.entries(CONSULTAS_SITIO)) {
+      const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
+        .map((f) => f.detail)
+        .join(' | ');
+      // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas.
+      expect(plan, nombre).not.toMatch(/SCAN (?!\(subquery)/);
+      if (/^(promedio|posicion|municipiosEstado)/.test(nombre))
+        expect(plan, nombre).not.toMatch(/direcciones|SEARCH d\b/);
+    }
   });
 
   it('ninguna consulta lee la tabla estaciones ni la razón social (RN-03)', async () => {
