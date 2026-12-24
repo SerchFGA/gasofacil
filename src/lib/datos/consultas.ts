@@ -391,3 +391,16 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
     })),
   };
 }
+
+/**
+ * Fecha del dato de la CNE que muestran las páginas (RN-01): el último día cargado. Un día
+ * `sin-cambio` cuenta, porque confirma que los precios siguen vigentes.
+ */
+export async function leerFechaDato(db: BaseDatos): Promise<string | null> {
+  const f = await db
+    .prepare(
+      `SELECT max(fecha_cne) AS fecha FROM ingestas WHERE estado IN ('cargada', 'sin-cambio')`,
+    )
+    .first<{ fecha: string | null }>();
+  return f?.fecha ?? null;
+}

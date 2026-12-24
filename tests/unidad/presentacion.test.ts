@@ -1,0 +1,95 @@
+// T-013 bloque 2: formato de precios y fechas, semáforo y textos de SEO (RF-004, RF-005, RF-009).
+import { describe, expect, it } from 'vitest';
+import { ahorro, edicionDenue, fechaLarga, pesos, semaforo } from '../../src/lib/presentacion';
+import {
+  descripcionFicha,
+  descripcionMunicipio,
+  tituloEstado,
+  tituloFicha,
+  tituloMunicipio,
+} from '../../src/lib/seo/textos';
+
+describe('formato', () => {
+  it('pesos con dos decimales y signo, desde centavos enteros', () => {
+    expect(pesos(2345)).toBe('$23.45');
+    expect(pesos(2300)).toBe('$23.00');
+    expect(pesos(5)).toBe('$0.05');
+    expect(pesos(123456)).toBe('$1,234.56');
+  });
+
+  it('fecha del dato en español de México, sin corrimiento por zona horaria', () => {
+    expect(fechaLarga('2026-12-24')).toBe('24 de diciembre de 2026');
+    expect(fechaLarga('2026-01-01')).toBe('1 de enero de 2026');
+  });
+
+  it('edición del DENUE legible', () => {
+    expect(edicionDenue('denue-2026-05-v4')).toBe('mayo de 2026');
+    expect(edicionDenue(null)).toBeNull();
+  });
+
+  it('ahorro en un tanque: diferencia por litros, nunca negativo', () => {
+    expect(ahorro(2400, 2300, 40)).toBe(4000);
+    expect(ahorro(2300, 2400, 40)).toBe(0);
+  });
+});
+
+describe('semáforo contra el promedio', () => {
+  it('barato, normal o caro según el porcentaje', () => {
+    expect(semaforo(2352, 2400, 2)).toBe('barato'); // 2% abajo
+    expect(semaforo(2353, 2400, 2)).toBe('normal');
+    expect(semaforo(2448, 2400, 2)).toBe('caro'); // 2% arriba
+    expect(semaforo(2447, 2400, 2)).toBe('normal');
+  });
+
+  it('sin promedio no hay semáforo', () => {
+    expect(semaforo(2400, null, 2)).toBeNull();
+    expect(semaforo(2400, 0, 2)).toBeNull();
+  });
+});
+
+describe('títulos y descripciones', () => {
+  it('ficha: nombre y municipio, sin pasar de 70 caracteres', () => {
+    const t = tituloFicha('Gasolinera Av. Benito Juárez 120', 'Tijuana');
+    // La plantilla larga pasa de 70: se usa la corta, que conserva «precio».
+    expect(t).toBe('Gasolinera Av. Benito Juárez 120, Tijuana: precio hoy | gasofacil');
+    expect(tituloFicha('Gasolinera Av. Juárez', 'Tecate')).toBe(
+      'Gasolinera Av. Juárez en Tecate: precio de gasolina hoy | gasofacil',
+    );
+    const largo = tituloFicha(
+      'Gasolinera Carretera Federal México-Puebla Kilómetro 120 Interior 4',
+      'San Pedro Tlaquepaque',
+    );
+    expect(largo.length).toBeLessThanOrEqual(70);
+    expect(largo.endsWith('| gasofacil')).toBe(true);
+  });
+
+  it('municipio y estado', () => {
+    expect(tituloMunicipio('Tijuana', 'Baja California')).toBe(
+      'Gasolineras en Tijuana, Baja California: precios de hoy | gasofacil',
+    );
+    expect(tituloEstado('Jalisco')).toBe('Gasolineras en Jalisco: precios de hoy | gasofacil');
+  });
+
+  it('las descripciones llevan una cifra real y la fecha del dato', () => {
+    const d = descripcionFicha({
+      nombre: 'Gasolinera Av. Juárez',
+      municipio: 'Tijuana',
+      regular: 2345,
+      fecha: '2026-12-24',
+    });
+    expect(d).toContain('$23.45');
+    expect(d).toContain('24 de diciembre de 2026');
+    expect(
+      descripcionFicha({ nombre: 'X', municipio: 'Y', regular: null, fecha: '2026-12-24' }),
+    ).not.toContain('$');
+    const m = descripcionMunicipio({
+      municipio: 'Tijuana',
+      estado: 'Baja California',
+      n: 250,
+      minimo: 2199,
+      fecha: '2026-12-24',
+    });
+    expect(m).toContain('250');
+    expect(m).toContain('$21.99');
+  });
+});

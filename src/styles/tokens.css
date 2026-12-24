@@ -22,6 +22,18 @@
   --radio: 0.75rem;
   --objetivo-tactil: 44px;
 
+  /* El letrero de precios: panel oscuro como el de la carretera, igual en claro y oscuro. */
+  --color-letrero: #15181d;
+  --color-letrero-texto: #f4f1e6;
+  --color-letrero-suave: #b5bac3;
+  --color-letrero-linea: #2c313a;
+  --color-letrero-barato: #4cc38a;
+  --color-letrero-normal: #e0b84a;
+  --color-letrero-caro: #ff8a80;
+
+  /* Cifras de precio: monoespaciada del sistema, sin archivo de fuente que retrase el LCP. */
+  --fuente-cifras:
+    ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
   --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --texto-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
   --texto-precio: clamp(2.25rem, 1.8rem + 2vw, 3.25rem);

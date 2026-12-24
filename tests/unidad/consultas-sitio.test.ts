@@ -7,6 +7,7 @@ import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite
 import {
   CONSULTAS_SITIO,
   leerEstado,
+  leerFechaDato,
   leerFicha,
   leerMunicipio,
 } from '../../src/lib/datos/consultas';
@@ -331,6 +332,18 @@ describe('consultas del sitio', () => {
     aplicarMigraciones(db, 'migrations');
     poblar(db);
     d1 = d1Binding(db);
+  });
+
+  it('fecha del dato: el último día cargado o sin cambio, nunca uno abortado', async () => {
+    expect(await leerFechaDato(d1 as never)).toBeNull();
+    const ins = db.prepare(
+      `INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada)
+       VALUES (?, 'a', 'b', ?, 1, 1, 0, 0, '2026-12-20T00:00:00Z')`,
+    );
+    ins.run('2026-12-20', 'cargada');
+    ins.run('2026-12-21', 'sin-cambio');
+    ins.run('2026-12-22', 'abortada');
+    expect(await leerFechaDato(d1 as never)).toBe('2026-12-21');
   });
 
   describe('leerFicha', () => {

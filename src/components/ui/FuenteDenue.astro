@@ -1,0 +1,23 @@
+---
+// RN-09: la dirección del DENUE lleva «Fuente: INEGI, DENUE» con su edición y el aviso de que
+// gasofacil la asoció por cercanía y la normalizó, sin sugerir que lo hizo el INEGI.
+import { edicionDenue } from '../../lib/presentacion';
+
+interface Props {
+  edicion: string | null;
+}
+const edicion = edicionDenue(Astro.props.edicion);
+---
+
+<p class="denue">
+  Dirección. Fuente: INEGI, DENUE{edicion ? `, edición de ${edicion}` : ''}. gasofacil la asoció a
+  esta estación por cercanía y ajustó su formato, así que puede no ser exacta.
+</p>
+
+<style>
+  .denue {
+    font-size: 0.8125rem;
+    color: var(--color-texto-suave);
+    margin: 0;
+  }
+</style>

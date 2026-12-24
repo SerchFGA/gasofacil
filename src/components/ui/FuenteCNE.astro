@@ -1,0 +1,22 @@
+---
+// RN-01: toda página con precios dice «Fuente: CNE» y la fecha del dato.
+import { fechaLarga } from '../../lib/presentacion';
+
+interface Props {
+  fecha: string;
+}
+const { fecha } = Astro.props;
+---
+
+<p class="fuente">
+  Fuente: Comisión Nacional de Energía (CNE), precios reportados por cada estación. Dato del
+  {fechaLarga(fecha)}. Los precios pueden cambiar durante el día.
+</p>
+
+<style>
+  .fuente {
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,82 @@
+---
+// Plantilla de las páginas de datos (T-013): cabecera, migas, JSON-LD y pie con la fuente.
+import Base from './Base.astro';
+import Migas from '../components/ui/Migas.astro';
+import { migasLd, scriptLd } from '../lib/seo/jsonld';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  indexar: boolean;
+  migas: { nombre: string; ruta: string }[];
+  ld?: unknown[];
+}
+const { titulo, descripcion, indexar, migas, ld = [] } = Astro.props;
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
+---
+
+<Base titulo={titulo} descripcion={descripcion} indexar={indexar}>
+  <Fragment slot="head">
+    {bloques.map((b) => (
+      <script type="application/ld+json" set:html={scriptLd(b)} />
+    ))}
+  </Fragment>
+  <header class="cabecera">
+    <a class="marca" href="/">
+      gasofacil<span>.mx</span>
+    </a>
+  </header>
+  <main class="contenido">
+    {migas.length > 1 && <Migas migas={migas} />}
+    <slot />
+  </main>
+  <footer class="pie">
+    <p>
+      Precios: Comisión Nacional de Energía (CNE). Direcciones: INEGI, DENUE. gasofacil no es parte
+      del gobierno ni de ninguna gasolinera.
+    </p>
+  </footer>
+</Base>
+
+<style>
+  .cabecera,
+  .contenido,
+  .pie {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding-left: var(--espacio-4);
+    padding-right: var(--espacio-4);
+  }
+  .cabecera {
+    padding-top: var(--espacio-3);
+  }
+  .marca {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 800;
+    font-size: 1.125rem;
+    color: var(--color-texto);
+    text-decoration: none;
+  }
+  .marca span {
+    color: var(--color-marca);
+  }
+  .contenido {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-6);
+    padding-bottom: var(--espacio-8);
+  }
+  .pie {
+    border-top: 1px solid var(--color-borde);
+    padding-top: var(--espacio-4);
+    padding-bottom: var(--espacio-8);
+    font-size: 0.8125rem;
+    color: var(--color-texto-suave);
+  }
+  .pie p {
+    margin: 0;
+  }
+</style>

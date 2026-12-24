@@ -1,0 +1,78 @@
+---
+// Historial del precio en SVG generado en servidor (RF-004), sin JS. Un tramo fuera del rango
+// válido no se dibuja y se dice en texto (RN-02).
+import { trazoEscalonado, type Tramo } from '../../lib/grafica';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+
+interface Props {
+  titulo: string;
+  tramos: Tramo[];
+  min: number;
+  max: number;
+}
+const { titulo, tramos, min, max } = Astro.props;
+const ANCHO = 320;
+const ALTO = 72;
+const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
+const desde = tramos.length ? tramos.map((x) => x.desde).sort()[0]! : null;
+const cambios = tramos.length - t.omitidos;
+---
+
+<figure class="historial">
+  <figcaption>
+    <strong>{titulo}</strong>
+    {t.minimo !== null && t.maximo !== null && desde && (
+      <span>
+        {cambios === 1 ? 'Sin cambios' : `${cambios} precios distintos`} desde el{' '}
+        {fechaLarga(desde)}
+        {t.minimo !== t.maximo && `: entre ${pesos(t.minimo)} y ${pesos(t.maximo)}`}.
+      </span>
+    )}
+    {t.omitidos > 0 && (
+      <span class="omitidos">
+        ⚠{' '}
+        {t.omitidos === 1
+          ? 'Se omitió un precio dudoso'
+          : `Se omitieron ${t.omitidos} precios dudosos`}{' '}
+        (fuera del rango normal).
+      </span>
+    )}
+  </figcaption>
+  {t.d && (
+    <svg viewBox={`-2 -2 ${ANCHO + 4} ${ALTO + 4}`} role="img" aria-label={`Gráfica: ${titulo}`}>
+      <path d={t.d} />
+    </svg>
+  )}
+</figure>
+
+<style>
+  .historial {
+    margin: 0;
+  }
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-1);
+    font-size: 0.9375rem;
+    margin-bottom: var(--espacio-2);
+  }
+  figcaption span {
+    color: var(--color-texto-suave);
+  }
+  .omitidos {
+    color: var(--color-normal);
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 324 / 76;
+  }
+  path {
+    fill: none;
+    stroke: var(--color-marca);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+</style>
