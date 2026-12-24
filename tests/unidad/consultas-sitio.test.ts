@@ -338,11 +338,13 @@ describe('consultas del sitio', () => {
   it('entidades del inicio, por nombre', async () => {
     const e = await leerEntidades(d1 as never);
     expect(e.length).toBeGreaterThan(0);
-    expect(e.map((x) => x.nombre)).toEqual([...e.map((x) => x.nombre)].sort((a, b) => a.localeCompare(b)));
+    expect(e.map((x) => x.nombre)).toEqual(
+      [...e.map((x) => x.nombre)].sort((a, b) => a.localeCompare(b)),
+    );
     expect(e[0]).toHaveProperty('slug');
   });
 
-  it('fecha del dato: el último día cargado o sin cambio, nunca uno abortado', async () => {
+  it('fecha del dato: el último día cargado; sin-cambio es el archivo de ayer y no cuenta', async () => {
     expect(await leerFechaDato(d1 as never)).toBeNull();
     const ins = db.prepare(
       `INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada)
@@ -351,7 +353,7 @@ describe('consultas del sitio', () => {
     ins.run('2026-12-20', 'cargada');
     ins.run('2026-12-21', 'sin-cambio');
     ins.run('2026-12-22', 'abortada');
-    expect(await leerFechaDato(d1 as never)).toBe('2026-12-21');
+    expect(await leerFechaDato(d1 as never)).toBe('2026-12-20');
   });
 
   describe('leerFicha', () => {
@@ -368,6 +370,8 @@ describe('consultas del sitio', () => {
       ]);
       // Sin la dada de baja (2000): (2399 + 2349 + 2399) / 3.
       expect(f.promedios.municipio.regular).toBe(2382);
+      // Cuántas estaciones entran al promedio (el semáforo pide un mínimo, SEMAFORO_MIN_ESTACIONES).
+      expect(f.promedios.municipioN.regular).toBe(3);
       // Estado: 2399, 2349, 2399, 2450, 2410 y 2470 (la 7 está de baja, la 12 es FUERA_DE_RANGO
       // y Jalisco no cuenta): 14,477 / 6.
       expect(f.promedios.estado.regular).toBe(2413);

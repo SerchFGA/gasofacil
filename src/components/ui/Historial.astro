@@ -16,6 +16,12 @@ const ALTO = 72;
 const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
 const desde = tramos.length ? tramos.map((x) => x.desde).sort()[0]! : null;
 const cambios = tramos.length - t.omitidos;
+// RN-02: el precio dudoso no se esconde; se dice cuál fue y cuándo.
+const dudosos = tramos
+  .filter((x) => x.centavos < min || x.centavos > max)
+  .sort((a, b) => a.desde.localeCompare(b.desde));
+const periodo = (x: Tramo) =>
+  `del ${fechaLarga(x.desde.slice(0, 10))} al ${fechaLarga(x.hasta.slice(0, 10))}`;
 ---
 
 <figure class="historial">
@@ -28,15 +34,12 @@ const cambios = tramos.length - t.omitidos;
         {t.minimo !== t.maximo && `: entre ${pesos(t.minimo)} y ${pesos(t.maximo)}`}.
       </span>
     )}
-    {t.omitidos > 0 && (
+    {dudosos.map((x) => (
       <span class="omitidos">
-        ⚠{' '}
-        {t.omitidos === 1
-          ? 'Se omitió un precio dudoso'
-          : `Se omitieron ${t.omitidos} precios dudosos`}{' '}
-        (fuera del rango normal).
+        ⚠ Precio dudoso fuera de la gráfica: {pesos(x.centavos)} {periodo(x)} (fuera del rango
+        normal, posible error de captura en el dato de la CNE).
       </span>
-    )}
+    ))}
   </figcaption>
   {t.d && (
     <svg viewBox={`-2 -2 ${ANCHO + 4} ${ALTO + 4}`} role="img" aria-label={`Gráfica: ${titulo}`}>

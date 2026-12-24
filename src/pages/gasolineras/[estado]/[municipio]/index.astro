@@ -19,6 +19,25 @@ import { rutaFicha } from '../../../../lib/seo/urls';
 
 export const prerender = false;
 
+const PRODUCTOS: Producto[] = ['regular', 'premium', 'diesel'];
+const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
+const pedido = Astro.url.searchParams.get('producto');
+const producto: Producto = PRODUCTOS.includes(pedido as Producto)
+  ? (pedido as Producto)
+  : 'regular';
+const orden = Astro.url.searchParams.get('orden') === 'nombre' ? 'nombre' : 'precio';
+const consulta = (p: Producto, o: string) => {
+  const q = new URLSearchParams();
+  if (p !== 'regular') q.set('producto', p);
+  if (o !== 'precio') q.set('orden', o);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+// Solo producto y orden con sus valores, en su forma canónica. Cualquier otra cosa (utm, fbclid,
+// un valor al azar) hace 301 antes de leer D1: cada query distinto es otra llave de la caché.
+if (Astro.url.search !== consulta(producto, orden))
+  return Astro.redirect(`${Astro.url.pathname}${consulta(producto, orden)}`, 301);
+
 const db = baseDatos();
 const [pagina, fechaDato] = await Promise.all([
   leerMunicipio(db, Astro.params.estado ?? '', Astro.params.municipio ?? ''),
@@ -27,14 +46,6 @@ const [pagina, fechaDato] = await Promise.all([
 if (!pagina) return Astro.rewrite('/404');
 const { estado, municipio } = pagina;
 cachear(Astro, [`edo:${estado.cve}`, `mun:${estado.cve}${municipio.cve}`]);
-
-const PRODUCTOS: Producto[] = ['regular', 'premium', 'diesel'];
-const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
-const pedido = Astro.url.searchParams.get('producto');
-const producto: Producto = PRODUCTOS.includes(pedido as Producto)
-  ? (pedido as Producto)
-  : 'regular';
-const orden = Astro.url.searchParams.get('orden') === 'nombre' ? 'nombre' : 'precio';
 
 const dudoso = (b: string | null) => (b ?? '').split(',').includes('FUERA_DE_RANGO');
 const precioDe = (e: EstacionLista) => e[producto];
@@ -46,6 +57,8 @@ const promedio = validos.length
   ? Math.round(validos.reduce((a, b) => a + b, 0) / validos.length)
   : null;
 const minimo = validos.length ? Math.min(...validos) : null;
+// El semáforo solo con un promedio de suficientes estaciones.
+const promSemaforo = validos.length >= parametros.SEMAFORO_MIN_ESTACIONES ? promedio : null;
 
 const filas = pagina.estaciones.map((e) => {
   const nombre = nombreMostrado({
@@ -62,7 +75,7 @@ const filas = pagina.estaciones.map((e) => {
     detalle: e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
     centavos: c,
     dudoso: malo,
-    semaforo: c === null || malo ? null : semaforo(c, promedio, parametros.SEMAFORO_PCT),
+    semaforo: c === null || malo ? null : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
   };
 });
 // Válidas por precio primero; sin precio o dudosas al final (regla del 2026-12-17).
@@ -78,13 +91,7 @@ const masBarata = filas.find((f) => f.centavos !== null && !f.dudoso && f.centav
 
 const fecha = fechaDato ?? '';
 const base = `/gasolineras/${estado.slug}/${municipio.slug}/`;
-const enlace = (p: Producto, o: string) => {
-  const q = new URLSearchParams();
-  if (p !== 'regular') q.set('producto', p);
-  if (o !== 'precio') q.set('orden', o);
-  const s = q.toString();
-  return s ? `${base}?${s}` : base;
-};
+const enlace = (p: Producto, o: string) => `${base}${consulta(p, o)}`;
 const migas = [
   { nombre: 'Inicio', ruta: '/' },
   { nombre: estado.nombre, ruta: `/gasolineras/${estado.slug}/` },

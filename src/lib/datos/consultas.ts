@@ -73,6 +73,8 @@ export interface Ficha {
   precios: PrecioFicha[];
   promedios: {
     municipio: Partial<Record<Producto, number>>;
+    /** Estaciones que entran al promedio municipal, por producto. */
+    municipioN: Partial<Record<Producto, number>>;
     estado: Partial<Record<Producto, number>>;
   };
   posicion: { lugar: number; total: number } | null;
@@ -104,7 +106,7 @@ SELECT p.producto, p.centavos, p.desde, p.banderas FROM precios_actuales p
 WHERE p.place_id = ?1 AND ${VIGENTE} ORDER BY p.producto`,
 
   promedioMunicipio: `
-SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos
+SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos, COUNT(*) AS n
 FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
 WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL AND ${VALIDO}
 GROUP BY p.producto`,
@@ -214,9 +216,9 @@ export function distanciaM(lat1: number, lon1: number, lat2: number, lon2: numbe
   return Math.round(2 * RADIO_TIERRA_M * Math.asin(Math.sqrt(a)));
 }
 
-const porProducto = (filas: unknown[]) =>
+const porProducto = (filas: unknown[], campo: 'centavos' | 'n' = 'centavos') =>
   Object.fromEntries(
-    (filas as { producto: Producto; centavos: number }[]).map((f) => [f.producto, f.centavos]),
+    (filas as Record<string, unknown>[]).map((f) => [f.producto, Number(f[campo])]),
   ) as Partial<Record<Producto, number>>;
 
 const lugar = (cve: string | null, nombre: unknown, slug: unknown): Lugar | null =>
@@ -308,7 +310,11 @@ export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha 
     estado: lugar(ent, ent_nombre, ent_slug),
     municipio: lugar(mun, mun_nombre, mun_slug),
     precios: precios!.results as PrecioFicha[],
-    promedios: { municipio: porProducto(promMun!.results), estado: porProducto(promEdo!.results) },
+    promedios: {
+      municipio: porProducto(promMun!.results),
+      municipioN: porProducto(promMun!.results, 'n'),
+      estado: porProducto(promEdo!.results),
+    },
     posicion:
       pos && pos.lugar !== null && pos.total > 0 ? { lugar: pos.lugar, total: pos.total } : null,
     cercanas,
@@ -398,14 +404,13 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
 }
 
 /**
- * Fecha del dato de la CNE que muestran las páginas (RN-01): el último día cargado. Un día
- * `sin-cambio` cuenta, porque confirma que los precios siguen vigentes.
+ * Fecha del dato de la CNE que muestran las páginas (RN-01): el último día cargado. Un intento
+ * `sin-cambio` no cuenta: es el archivo del día anterior porque la CNE aún no publica. Es la misma
+ * fecha que usan los agregados (scripts/ingesta/agregados.ts).
  */
 export async function leerFechaDato(db: BaseDatos): Promise<string | null> {
   const f = await db
-    .prepare(
-      `SELECT max(fecha_cne) AS fecha FROM ingestas WHERE estado IN ('cargada', 'sin-cambio')`,
-    )
+    .prepare("SELECT max(fecha_cne) AS fecha FROM ingestas WHERE estado = 'cargada'")
     .first<{ fecha: string | null }>();
   return f?.fecha ?? null;
 }

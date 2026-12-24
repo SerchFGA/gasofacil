@@ -10,6 +10,9 @@ import { datasetLd, sitioLd } from '../lib/seo/jsonld';
 
 export const prerender = false;
 
+// Sin parámetros: un query (utm, fbclid o uno al azar) hace 301 a la ruta limpia antes de leer D1.
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
 const db = baseDatos();
 const [entidades, fecha] = await Promise.all([leerEntidades(db), leerFechaDato(db)]);
 cachear(Astro, []);

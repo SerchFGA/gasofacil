@@ -19,6 +19,9 @@ import { rutaFicha, separarSegmentoFicha } from '../../../../lib/seo/urls';
 
 export const prerender = false;
 
+// La ficha no acepta parámetros: un query (utm, fbclid o uno al azar) hace 301 a la ruta limpia
+// antes de leer D1, para que no se vuelva una lectura por cada variante de la caché.
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 const sep = separarSegmentoFicha(Astro.params.ficha ?? '');
 if (!sep) return Astro.rewrite('/404');
 const db = baseDatos();
@@ -26,6 +29,13 @@ const [ficha, fechaDato] = await Promise.all([leerFicha(db, sep.segmento), leerF
 if (!ficha) return Astro.rewrite('/404');
 
 const e = ficha.estacion;
+// Una estación dada de baja hace 301 a su municipio (o a su estado), como pide seo-programatico.
+if (e.baja !== null && ficha.estado) {
+  const destino = ficha.municipio
+    ? `/gasolineras/${ficha.estado.slug}/${ficha.municipio.slug}/`
+    : `/gasolineras/${ficha.estado.slug}/`;
+  return Astro.redirect(destino, 301);
+}
 const nombre = nombreMostrado({
   tipoVial: e.tipo_vial,
   calle: e.calle,
@@ -57,14 +67,20 @@ const ORDEN: Producto[] = ['regular', 'premium', 'diesel'];
 const precios = [...ficha.precios].sort(
   (a, b) => ORDEN.indexOf(a.producto) - ORDEN.indexOf(b.producto),
 );
+// El semáforo compara contra el promedio municipal solo si sale de suficientes estaciones.
+const promedioMunicipal = (p: Producto) =>
+  (ficha.promedios.municipioN[p] ?? 0) >= parametros.SEMAFORO_MIN_ESTACIONES
+    ? (ficha.promedios.municipio[p] ?? null)
+    : null;
 const filas: FilaLetrero[] = precios.map((p) => {
   const prom = ficha.promedios.municipio[p.producto] ?? null;
+  const promSemaforo = promedioMunicipal(p.producto);
   const malo = dudoso(p.banderas);
   return {
     producto: p.producto,
     centavos: p.centavos,
     dudoso: malo,
-    semaforo: malo ? null : semaforo(p.centavos, prom, parametros.SEMAFORO_PCT),
+    semaforo: malo ? null : semaforo(p.centavos, promSemaforo, parametros.SEMAFORO_PCT),
     diferencia: malo || prom === null ? null : p.centavos - prom,
   };
 });
@@ -108,10 +124,11 @@ const cercanas = ficha.cercanas.map((c) => {
     detalle: `a ${km < 1 ? `${Math.round(c.distancia_m / 10) * 10} m` : `${km.toFixed(1)} km`}`,
     centavos: c.regular,
     dudoso: malo,
+    // Contra el mismo promedio municipal que el letrero: el color significa lo mismo en toda la página.
     semaforo:
-      malo || c.regular === null || !regular
+      malo || c.regular === null
         ? null
-        : semaforo(c.regular, regular.centavos, parametros.SEMAFORO_PCT),
+        : semaforo(c.regular, promedioMunicipal('regular'), parametros.SEMAFORO_PCT),
   };
 });
 const masBarata = cercanas

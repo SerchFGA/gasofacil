@@ -12,6 +12,9 @@ import { descripcionEstado, tituloEstado } from '../../../lib/seo/textos';
 
 export const prerender = false;
 
+// Sin parámetros: un query (utm, fbclid o uno al azar) hace 301 a la ruta limpia antes de leer D1.
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
 const db = baseDatos();
 const [pagina, fechaDato] = await Promise.all([
   leerEstado(db, Astro.params.estado ?? ''),
@@ -22,7 +25,7 @@ const { estado } = pagina;
 cachear(Astro, [`edo:${estado.cve}`]);
 
 const municipios = [...pagina.municipios].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
-const total = municipios.reduce((a, m) => a + m.n_activas, 0);
+const total = municipios.reduce((a, m) => a + m.estaciones, 0);
 const minimos = municipios.map((m) => m.regular_min).filter((c): c is number => c !== null);
 const minimo = minimos.length ? Math.min(...minimos) : null;
 const dondeMinimo = municipios.find((m) => m.regular_min === minimo);
@@ -83,7 +86,7 @@ const ld = fecha
         <li>
           <a href={`${ruta}${m.slug}/`}>{m.nombre}</a>
           <span class="dato">
-            {m.n_activas} {m.n_activas === 1 ? 'estación' : 'estaciones'}
+            {m.estaciones} {m.estaciones === 1 ? 'estación' : 'estaciones'}
             {m.regular_min !== null && (
               <>
                 , regular desde <span class="cifra">{pesos(m.regular_min)}</span>
