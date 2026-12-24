@@ -71,6 +71,7 @@ jobs:
       # Se carga el MISMO crudo que se archivó (no una segunda descarga, que podría ser otra).
       # Compuertas, idempotencia y límite de escrituras viven en scripts/ingesta (T-007).
       - name: Cargar el crudo archivado en D1
+        id: cargar
         shell: bash
         env:
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
@@ -93,6 +94,7 @@ jobs:
       # precios ya quedaron cargados y se abre el issue. Corre solo con la variable de
       # repositorio GEOGRAFIA_ACTIVA=true, que se enciende después de aplicar la migración 0003.
       - name: Asignar municipio a las estaciones
+        id: geografia
         if: vars.GEOGRAFIA_ACTIVA == 'true'
         shell: bash
         env:
@@ -118,6 +120,7 @@ jobs:
       # empareja todo por vecino mutuo y escribe solo lo que cambia. Corre solo con la variable de
       # repositorio DIRECTORIO_ACTIVO=true, que se enciende después de aplicar la migración 0004.
       - name: Asignar dirección a las estaciones
+        id: directorio
         if: vars.DIRECTORIO_ACTIVO == 'true'
         shell: bash
         env:
@@ -136,10 +139,44 @@ jobs:
           fi
           exit "$estado"
 
-      - name: Abrir un issue si la ingesta, la geografía o el directorio fallan
+      # Agregados diarios y versión de los datos (T-013 bloque 2). Corre aunque la geografía o el
+      # directorio fallen (los agregados no dependen de ellos), siempre que la carga haya salido
+      # bien. Escribe solo lo que cambió y mueve la versión publicada si algún paso escribió, falló
+      # o no dejó resumen, para que el cron del Worker purgue la caché de páginas. Corre solo con
+      # AGREGADOS_ACTIVO=true, que se enciende después de aplicar la migración 0006; el aviso de una
+      # versión sin purgar, con AVISO_PURGA_ACTIVO=true, después del primer despliegue del Worker.
+      - name: Agregados y versión de los datos
+        id: agregados
+        if: ${{ !cancelled() && steps.cargar.outcome == 'success' && vars.AGREGADOS_ACTIVO == 'true' }}
+        shell: bash
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BASE_ID: f3f0170b-886b-4048-aa78-d0402a4329c2
+          GEOGRAFIA_CORRIO: ${{ steps.geografia.outcome != 'skipped' }}
+          DIRECTORIO_CORRIO: ${{ steps.directorio.outcome != 'skipped' }}
+          HUBO_FALLA: ${{ steps.geografia.outcome == 'failure' || steps.directorio.outcome == 'failure' }}
+          AVISO_PURGA: ${{ vars.AVISO_PURGA_ACTIVO == 'true' }}
+        run: |
+          # Un paso que corrió y no dejó resumen cuenta como «escribió»: mueve la versión.
+          args=(--d1 --resumen "$RUNNER_TEMP/resumen.json")
+          [ "$GEOGRAFIA_CORRIO" = true ] && args+=(--resumen "$RUNNER_TEMP/geografia.json")
+          [ "$DIRECTORIO_CORRIO" = true ] && args+=(--resumen "$RUNNER_TEMP/directorio.json")
+          [ "$HUBO_FALLA" = true ] && args+=(--hubo-falla)
+          [ "$AVISO_PURGA" = true ] && args+=(--revisar-purga)
+          estado=0
+          pnpm -s agregados "${args[@]}" > "$RUNNER_TEMP/agregados.json" || estado=$?
+          cat "$RUNNER_TEMP/agregados.json"
+          if [ -s "$RUNNER_TEMP/agregados.json" ]; then
+            jq -r '"agregados: \(.estado), fecha: \(.fecha), filas escritas: \(.filasEscritas), versión publicada: \(.publicada)", (.motivos[] | "motivo: \(.)")' \
+              "$RUNNER_TEMP/agregados.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$estado"
+
+      - name: Abrir un issue si la ingesta, la geografía, el directorio o los agregados fallan
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --title "Ingesta, geografía o directorio fallidos $(date -u +%F)" \
-            --body "La ingesta diaria, la asignación de municipios o la de direcciones falló, o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue create --title "Ingesta, geografía, directorio o agregados fallidos $(date -u +%F)" \
+            --body "La ingesta diaria, la asignación de municipios, la de direcciones o los agregados fallaron, o una compuerta abortó. Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
