@@ -9,6 +9,7 @@ export default defineConfig({
     entrypoint,
     env: {
       ASSETS: bindings.assets(),
+      DB: bindings.d1({ id: 'f3f0170b-886b-4048-aa78-d0402a4329c2' }),
     },
     observability: {
       enabled: true,
