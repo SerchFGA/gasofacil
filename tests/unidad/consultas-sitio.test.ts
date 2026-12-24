@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import {
   CONSULTAS_SITIO,
+  leerEntidades,
   leerEstado,
   leerFechaDato,
   leerFicha,
@@ -332,6 +333,13 @@ describe('consultas del sitio', () => {
     aplicarMigraciones(db, 'migrations');
     poblar(db);
     d1 = d1Binding(db);
+  });
+
+  it('entidades del inicio, por nombre', async () => {
+    const e = await leerEntidades(d1 as never);
+    expect(e.length).toBeGreaterThan(0);
+    expect(e.map((x) => x.nombre)).toEqual([...e.map((x) => x.nombre)].sort((a, b) => a.localeCompare(b)));
+    expect(e[0]).toHaveProperty('slug');
   });
 
   it('fecha del dato: el último día cargado o sin cambio, nunca uno abortado', async () => {

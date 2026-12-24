@@ -1,0 +1,372 @@
+---
+// Ficha de estación (T-013, RF-004). Bajo demanda con caché de Workers; se resuelve por el
+// permiso al final de la URL y, si estado, municipio o slug no coinciden, 301 a la canónica.
+import Datos from '../../../../layouts/Datos.astro';
+import Letrero, { type FilaLetrero } from '../../../../components/ui/Letrero.astro';
+import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
+import Historial from '../../../../components/ui/Historial.astro';
+import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
+import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import parametros from '../../../../../config/parametros.json';
+import { leerFechaDato, leerFicha, type Producto } from '../../../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../../../lib/datos/entorno';
+import { esIndexable } from '../../../../lib/datos/indexacion';
+import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
+import { ahorro, pesos, semaforo } from '../../../../lib/presentacion';
+import { estacionLd } from '../../../../lib/seo/jsonld';
+import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
+import { rutaFicha, separarSegmentoFicha } from '../../../../lib/seo/urls';
+
+export const prerender = false;
+
+const sep = separarSegmentoFicha(Astro.params.ficha ?? '');
+if (!sep) return Astro.rewrite('/404');
+const db = baseDatos();
+const [ficha, fechaDato] = await Promise.all([leerFicha(db, sep.segmento), leerFechaDato(db)]);
+if (!ficha) return Astro.rewrite('/404');
+
+const e = ficha.estacion;
+const nombre = nombreMostrado({
+  tipoVial: e.tipo_vial,
+  calle: e.calle,
+  numero: e.numero,
+  permiso: e.permiso,
+});
+// Sin municipio no hay URL canónica bajo /gasolineras/: se sirve aquí sin indexar.
+const ruta =
+  ficha.estado && ficha.municipio
+    ? rutaFicha({
+        estado: ficha.estado.slug,
+        municipio: ficha.municipio.slug,
+        nombre,
+        permiso: e.permiso,
+      })
+    : null;
+if (ruta && Astro.url.pathname !== ruta) return Astro.redirect(ruta, 301);
+
+cachear(Astro, [
+  `est:${e.place_id}`,
+  ...(ficha.estado ? [`edo:${ficha.estado.cve}`] : []),
+  ...(ficha.estado && ficha.municipio ? [`mun:${ficha.estado.cve}${ficha.municipio.cve}`] : []),
+]);
+
+const MIN = Math.round(parametros.PRECIO_MIN_VALIDO * 100);
+const MAX = Math.round(parametros.PRECIO_MAX_VALIDO * 100);
+const dudoso = (banderas: string | null) => (banderas ?? '').split(',').includes('FUERA_DE_RANGO');
+const ORDEN: Producto[] = ['regular', 'premium', 'diesel'];
+const precios = [...ficha.precios].sort(
+  (a, b) => ORDEN.indexOf(a.producto) - ORDEN.indexOf(b.producto),
+);
+const filas: FilaLetrero[] = precios.map((p) => {
+  const prom = ficha.promedios.municipio[p.producto] ?? null;
+  const malo = dudoso(p.banderas);
+  return {
+    producto: p.producto,
+    centavos: p.centavos,
+    dudoso: malo,
+    semaforo: malo ? null : semaforo(p.centavos, prom, parametros.SEMAFORO_PCT),
+    diferencia: malo || prom === null ? null : p.centavos - prom,
+  };
+});
+const regular = precios.find((p) => p.producto === 'regular' && !dudoso(p.banderas)) ?? null;
+const fecha =
+  fechaDato ??
+  precios
+    .map((p) => p.desde)
+    .sort()
+    .at(-1) ??
+  '';
+const mun = ficha.municipio?.nombre ?? null;
+const edo = ficha.estado?.nombre ?? null;
+
+const indexar =
+  parametros.SITIO_INDEXABLE &&
+  ruta !== null &&
+  esIndexable({ precioVigente: precios.length > 0, cveMun: e.cve_mun, calle: e.calle });
+
+// Cercanas con su diferencia y el ahorro contra la más barata de ellas (RF-004).
+const cercanas = ficha.cercanas.map((c) => {
+  const nom = nombreMostrado({
+    tipoVial: c.tipo_vial,
+    calle: c.calle,
+    numero: c.numero,
+    permiso: c.permiso,
+  });
+  const km = c.distancia_m / 1000;
+  const malo = dudoso(c.regular_banderas);
+  return {
+    nombre: nom,
+    ruta:
+      c.estado_slug && c.municipio_slug
+        ? rutaFicha({
+            estado: c.estado_slug,
+            municipio: c.municipio_slug,
+            nombre: nom,
+            permiso: c.permiso,
+          })
+        : null,
+    detalle: `a ${km < 1 ? `${Math.round(c.distancia_m / 10) * 10} m` : `${km.toFixed(1)} km`}`,
+    centavos: c.regular,
+    dudoso: malo,
+    semaforo:
+      malo || c.regular === null || !regular
+        ? null
+        : semaforo(c.regular, regular.centavos, parametros.SEMAFORO_PCT),
+  };
+});
+const masBarata = cercanas
+  .filter((c) => c.centavos !== null && !c.dudoso)
+  .sort((a, b) => a.centavos! - b.centavos!)[0];
+const litros = parametros.LITROS_TANQUE_REFERENCIA;
+const ahorroCercana =
+  regular && masBarata ? ahorro(regular.centavos, masBarata.centavos!, litros) : 0;
+
+const tramosPor = (p: Producto) => {
+  const t = ficha.historial
+    .filter((h) => h.producto === p)
+    .map(({ desde, hasta, centavos }) => ({ desde, hasta, centavos }));
+  const vig = precios.find((x) => x.producto === p);
+  if (vig && fecha && vig.desde.slice(0, 10) <= fecha.slice(0, 10))
+    t.push({ desde: vig.desde, hasta: fecha, centavos: vig.centavos });
+  return t;
+};
+const historiales = ORDEN.map((p) => ({ p, tramos: tramosPor(p) })).filter(
+  (h) => h.tramos.length > 0,
+);
+const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
+
+const direccion = [
+  e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
+  e.cp ? `C.P. ${e.cp}` : null,
+  mun && edo ? `${mun}, ${edo}` : null,
+]
+  .filter(Boolean)
+  .join(', ');
+const destino = e.lat !== null && e.lon !== null ? `${e.lat},${e.lon}` : null;
+const tope = (p: Producto) =>
+  p === 'regular' ? parametros.TOPE_REGULAR : p === 'diesel' ? parametros.TOPE_DIESEL : null;
+
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const migas = [
+  { nombre: 'Inicio', ruta: '/' },
+  ...(ficha.estado
+    ? [{ nombre: ficha.estado.nombre, ruta: `/gasolineras/${ficha.estado.slug}/` }]
+    : []),
+  ...(ficha.estado && ficha.municipio
+    ? [
+        {
+          nombre: ficha.municipio.nombre,
+          ruta: `/gasolineras/${ficha.estado.slug}/${ficha.municipio.slug}/`,
+        },
+      ]
+    : []),
+  { nombre, ruta: ruta ?? Astro.url.pathname },
+];
+const ld = [
+  estacionLd({
+    sitio,
+    ruta: ruta ?? Astro.url.pathname,
+    nombre,
+    permiso: e.permiso,
+    lat: e.lat,
+    lon: e.lon,
+    direccion: e.calle
+      ? { calle: nombre.replace(/^Gasolinera /, ''), colonia: e.colonia, cp: e.cp }
+      : null,
+    municipio: mun,
+    estado: edo,
+    precios: precios
+      .filter((p) => !dudoso(p.banderas))
+      .map((p) => ({ producto: p.producto, centavos: p.centavos, desde: p.desde })),
+  }),
+];
+---
+
+<Datos
+  titulo={tituloFicha(nombre, mun ?? 'México')}
+  descripcion={descripcionFicha({
+    nombre,
+    municipio: mun ?? 'México',
+    regular: regular?.centavos ?? null,
+    fecha,
+  })}
+  indexar={indexar}
+  migas={migas}
+  ld={ld}
+>
+  <header class="encabezado">
+    <h1>{nombre}</h1>
+    {direccion && <p class="direccion">{direccion}</p>}
+    {e.baja && <p class="aviso">Esta estación ya no aparece en el archivo de la CNE.</p>}
+  </header>
+
+  <Letrero filas={filas} fecha={fecha} />
+
+  {destino && (
+    <nav class="ir" aria-label="Cómo llegar">
+      <a
+        class="boton"
+        href={`https://www.google.com/maps/dir/?api=1&destination=${destino}`}
+        rel="noopener"
+      >
+        Ir con Google Maps
+      </a>
+      <a
+        class="boton secundario"
+        href={`https://waze.com/ul?ll=${destino}&navigate=yes`}
+        rel="noopener"
+      >
+        Ir con Waze
+      </a>
+    </nav>
+  )}
+
+  {(regular || ficha.posicion) && (
+    <section aria-labelledby="comparacion">
+      <h2 id="comparacion">Cómo está contra la zona</h2>
+      <dl class="datos">
+        {ficha.posicion && mun && (
+          <div>
+            <dt>Lugar en {mun}</dt>
+            <dd>
+              {ficha.posicion.lugar === 1
+                ? `La regular más barata de ${ficha.posicion.total}`
+                : `${ficha.posicion.lugar} de ${ficha.posicion.total} por precio de la regular`}
+            </dd>
+          </div>
+        )}
+        {ficha.promedios.municipio.regular !== undefined && mun && (
+          <div>
+            <dt>Promedio de la regular en {mun}</dt>
+            <dd>{pesos(ficha.promedios.municipio.regular)}</dd>
+          </div>
+        )}
+        {ficha.promedios.estado.regular !== undefined && edo && (
+          <div>
+            <dt>Promedio de la regular en {edo}</dt>
+            <dd>{pesos(ficha.promedios.estado.regular)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )}
+
+  {cercanas.length > 0 && (
+    <section aria-labelledby="cercanas">
+      <h2 id="cercanas">Gasolineras cercanas</h2>
+      {regular && masBarata && (
+        <p class="ahorro">
+          {ahorroCercana > 0
+            ? `Cargando ${litros} L de regular en la más barata de estas te ahorras ${pesos(ahorroCercana)}.`
+            : `Ninguna de las cercanas tiene la regular más barata que esta.`}
+        </p>
+      )}
+      <ListaEstaciones filas={cercanas} producto="regular" />
+    </section>
+  )}
+
+  {historiales.length > 0 && (
+    <section aria-labelledby="historial" class="historiales">
+      <h2 id="historial">Historial de precios</h2>
+      {historiales.map((h) => (
+        <Historial titulo={NOMBRES[h.p]} tramos={h.tramos} min={MIN} max={MAX} />
+      ))}
+    </section>
+  )}
+
+  <section aria-labelledby="datos">
+    <h2 id="datos">Datos de la estación</h2>
+    <dl class="datos">
+      <div>
+        <dt>Permiso de la CNE</dt>
+        <dd>{e.permiso}</dd>
+      </div>
+      {precios
+        .filter((p) => tope(p.producto) !== null && !dudoso(p.banderas))
+        .map((p) => (
+          <div>
+            <dt>
+              Tope de {NOMBRES[p.producto].toLowerCase()} ({pesos(tope(p.producto)! * 100)})
+            </dt>
+            <dd>{p.centavos <= tope(p.producto)! * 100 ? 'Lo respeta' : 'Está arriba del tope'}</dd>
+          </div>
+        ))}
+    </dl>
+    {e.calle && <FuenteDenue edicion={e.dir_edicion} />}
+  </section>
+
+  <FuenteCNE fecha={fecha} />
+</Datos>
+
+<style>
+  .encabezado h1 {
+    font-size: var(--texto-titulo);
+    line-height: 1.15;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .direccion {
+    margin: var(--espacio-2) 0 0;
+    color: var(--color-texto-suave);
+  }
+  .aviso {
+    margin: var(--espacio-2) 0 0;
+    color: var(--color-caro);
+    font-weight: 600;
+  }
+  h2 {
+    font-size: 1.125rem;
+    margin: 0 0 var(--espacio-3);
+  }
+  .ir {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-3);
+  }
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 10rem;
+    min-height: var(--objetivo-tactil);
+    padding: 0 var(--espacio-4);
+    border-radius: var(--radio);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .boton.secundario {
+    background: transparent;
+    color: var(--color-marca);
+    border: 2px solid var(--color-marca);
+  }
+  .datos {
+    margin: 0;
+    display: grid;
+    gap: var(--espacio-3);
+  }
+  .datos div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--espacio-4);
+    border-bottom: 1px solid var(--color-borde);
+    padding-bottom: var(--espacio-2);
+  }
+  .datos dt {
+    color: var(--color-texto-suave);
+  }
+  .datos dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+  }
+  .ahorro {
+    margin: 0 0 var(--espacio-2);
+    font-weight: 600;
+  }
+  .historiales {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+</style>

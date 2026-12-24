@@ -1,70 +1,95 @@
 ---
-// Inicio provisional (F0). La versión con datos llega en T-013; hasta el lanzamiento, noindex.
-import Base from '../layouts/Base.astro';
+// Inicio (T-013): qué es gasofacil y los estados. El resumen nacional llega con los agregados y
+// «cerca de mí» con el bloque 3. Hasta el dominio, noindex (SITIO_INDEXABLE).
+import Datos from '../layouts/Datos.astro';
+import parametros from '../../config/parametros.json';
+import { leerEntidades, leerFechaDato } from '../lib/datos/consultas';
+import { baseDatos, cachear } from '../lib/datos/entorno';
+import { fechaLarga } from '../lib/presentacion';
+import { datasetLd, sitioLd } from '../lib/seo/jsonld';
+
+export const prerender = false;
+
+const db = baseDatos();
+const [entidades, fecha] = await Promise.all([leerEntidades(db), leerFechaDato(db)]);
+cachear(Astro, []);
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const ld = [
+  ...sitioLd(sitio),
+  ...(fecha
+    ? [datasetLd({ sitio, ruta: '/', nombre: 'Precios de gasolina en México', fecha })]
+    : []),
+];
 ---
 
-<Base
+<Datos
   titulo="gasofacil: precio de la gasolina hoy por estación en México"
-  descripcion="Precios de gasolina y diésel por estación en todo México, con datos diarios de la CNE. Encuentra dónde cargar más barato cerca de ti."
-  indexar={false}
+  descripcion="Precios de gasolina y diésel por estación en todo México, con el dato diario de la CNE. Compara con las cercanas y con el promedio de tu municipio."
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[{ nombre: 'Inicio', ruta: '/' }]}
+  ld={ld}
 >
-  <main class="portada">
-    <p class="marca">
-      gasofacil<span>.mx</span>
-    </p>
-    <h1>Dónde cargar más barato, cerca de ti</h1>
+  <header class="portada">
+    <h1>Dónde cargar más barato</h1>
     <p class="bajada">
-      Precios de gasolina y diésel por estación en todo México, actualizados cada día. Con el
-      historial de cada estación y cómo facturar tu carga.
+      El precio de la regular, la premium y el diésel en cada gasolinera de México, comparado con
+      las de al lado y con el promedio de tu municipio.
     </p>
-    <p class="pronto">Muy pronto.</p>
-    <p class="fuente">Datos: Comisión Nacional de Energía (CNE).</p>
-  </main>
-</Base>
+    {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
+  </header>
+
+  <section aria-labelledby="estados">
+    <h2 id="estados">Elige tu estado</h2>
+    <ul class="estados">
+      {entidades.map((e) => (
+        <li>
+          <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Datos>
 
 <style>
-  .portada {
-    max-width: 40rem;
-    margin: 0 auto;
-    padding: var(--espacio-8) var(--espacio-4);
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--espacio-4);
-  }
-  .marca {
-    font-weight: 800;
-    font-size: 1.25rem;
-    margin: 0;
-  }
-  .marca span {
-    color: var(--color-marca);
-  }
-  h1 {
+  .portada h1 {
     font-size: var(--texto-titulo);
-    line-height: 1.15;
+    line-height: 1.1;
     margin: 0;
   }
   .bajada {
+    margin: var(--espacio-3) 0 0;
     color: var(--color-texto-suave);
-    margin: 0;
   }
-  .pronto {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
-    padding: 0 var(--espacio-4);
-    border-radius: var(--radio);
-    background: var(--color-marca);
-    color: var(--color-marca-texto);
-    font-weight: 700;
-    margin: 0;
-  }
-  .fuente {
+  .fecha {
+    margin: var(--espacio-2) 0 0;
     font-size: 0.875rem;
     color: var(--color-texto-suave);
+  }
+  h2 {
+    font-size: 1.125rem;
+    margin: 0 0 var(--espacio-3);
+  }
+  .estados {
+    list-style: none;
     margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--espacio-2);
+  }
+  .estados a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-2) var(--espacio-3);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    color: var(--color-texto);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .estados a:hover {
+    border-color: var(--color-marca);
   }
 </style>

@@ -1,5 +1,10 @@
 ---
+// Bajo demanda para que las fichas puedan hacer `Astro.rewrite('/404')` (con la página
+// prerenderizada, la reescritura no la encuentra y responde 500).
 import Base from '../layouts/Base.astro';
+
+export const prerender = false;
+Astro.response.status = 404;
 ---
 
 <Base

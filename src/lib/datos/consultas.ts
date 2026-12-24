@@ -194,6 +194,11 @@ LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regula
 WHERE m.cve_ent = ?1
 GROUP BY m.cve_mun, m.nombre, m.slug
 ORDER BY m.nombre`,
+  // Las 32 entidades por su llave (rango del catálogo del INEGI): el inicio no recorre estaciones.
+  entidades: `
+SELECT cve_ent, nombre, slug FROM entidades
+WHERE cve_ent BETWEEN '01' AND '32'
+ORDER BY nombre`,
 } as const;
 
 const RADIO_TIERRA_M = 6371000;
@@ -403,4 +408,15 @@ export async function leerFechaDato(db: BaseDatos): Promise<string | null> {
     )
     .first<{ fecha: string | null }>();
   return f?.fecha ?? null;
+}
+
+/** Las entidades para el inicio, por nombre. */
+export async function leerEntidades(db: BaseDatos): Promise<Lugar[]> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.entidades)
+    .all<{ cve_ent: string; nombre: string; slug: string }>();
+  // SQLite ordena por bytes («Michoacán» antes de «México»); el orden de lectura es el del español.
+  return results
+    .map((e) => ({ cve: e.cve_ent, nombre: e.nombre, slug: e.slug }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
 }

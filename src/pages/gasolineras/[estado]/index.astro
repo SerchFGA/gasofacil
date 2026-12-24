@@ -1,0 +1,147 @@
+---
+// Página de estado (T-013, RF-005): sus municipios con estaciones, con la regular más barata de
+// cada uno. El promedio estatal y la gráfica de 30 días llegan con los agregados.
+import Datos from '../../../layouts/Datos.astro';
+import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
+import parametros from '../../../../config/parametros.json';
+import { leerEstado, leerFechaDato } from '../../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../../lib/datos/entorno';
+import { pesos } from '../../../lib/presentacion';
+import { datasetLd } from '../../../lib/seo/jsonld';
+import { descripcionEstado, tituloEstado } from '../../../lib/seo/textos';
+
+export const prerender = false;
+
+const db = baseDatos();
+const [pagina, fechaDato] = await Promise.all([
+  leerEstado(db, Astro.params.estado ?? ''),
+  leerFechaDato(db),
+]);
+if (!pagina) return Astro.rewrite('/404');
+const { estado } = pagina;
+cachear(Astro, [`edo:${estado.cve}`]);
+
+const municipios = [...pagina.municipios].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
+const total = municipios.reduce((a, m) => a + m.n_activas, 0);
+const minimos = municipios.map((m) => m.regular_min).filter((c): c is number => c !== null);
+const minimo = minimos.length ? Math.min(...minimos) : null;
+const dondeMinimo = municipios.find((m) => m.regular_min === minimo);
+const fecha = fechaDato ?? '';
+const ruta = `/gasolineras/${estado.slug}/`;
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const ld = fecha
+  ? [
+      datasetLd({
+        sitio,
+        ruta,
+        nombre: `Precios de gasolina en ${estado.nombre}`,
+        fecha,
+      }),
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        itemListElement: municipios.map((m, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: m.nombre,
+          url: new URL(`${ruta}${m.slug}/`, sitio).toString(),
+        })),
+      },
+    ]
+  : [];
+---
+
+<Datos
+  titulo={tituloEstado(estado.nombre)}
+  descripcion={descripcionEstado({ estado: estado.nombre, n: total, minimo, fecha })}
+  indexar={parametros.SITIO_INDEXABLE && total > 0}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: estado.nombre, ruta },
+  ]}
+  ld={ld}
+>
+  <header>
+    <h1>Gasolineras en {estado.nombre}</h1>
+    <p class="sub">
+      {total} estaciones en {municipios.length} municipios
+    </p>
+  </header>
+
+  {minimo !== null && dondeMinimo && (
+    <p class="destacado">
+      La regular más barata del estado está en{' '}
+      <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
+      <strong class="cifra">{pesos(minimo)}</strong>.
+    </p>
+  )}
+
+  <section aria-labelledby="municipios">
+    <h2 id="municipios">Municipios</h2>
+    <ul class="municipios">
+      {municipios.map((m) => (
+        <li>
+          <a href={`${ruta}${m.slug}/`}>{m.nombre}</a>
+          <span class="dato">
+            {m.n_activas} {m.n_activas === 1 ? 'estación' : 'estaciones'}
+            {m.regular_min !== null && (
+              <>
+                , regular desde <span class="cifra">{pesos(m.regular_min)}</span>
+              </>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {fecha && <FuenteCNE fecha={fecha} />}
+</Datos>
+
+<style>
+  h1 {
+    font-size: var(--texto-titulo);
+    line-height: 1.15;
+    margin: 0;
+  }
+  h2 {
+    font-size: 1.125rem;
+    margin: 0 0 var(--espacio-3);
+  }
+  .sub {
+    margin: var(--espacio-2) 0 0;
+    color: var(--color-texto-suave);
+  }
+  .destacado {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  .cifra {
+    font-family: var(--fuente-cifras);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+  .municipios {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .municipios li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-2) 0;
+    border-top: 1px solid var(--color-borde);
+  }
+  .municipios li:first-child {
+    border-top: 0;
+  }
+  .municipios a {
+    font-weight: 600;
+  }
+  .dato {
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+  }
+</style>
