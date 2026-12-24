@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { baseHasta } from './apoyo/migraciones';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import { correrIngesta } from '../../scripts/ingesta/ingesta.ts';
 import { leerParametros, umbralesDe } from '../../scripts/ingesta/parametros.ts';
@@ -81,6 +82,8 @@ describe('T-007 · carga por periodos', () => {
 
   describe('esquema (0001 + 0002 desde cero)', () => {
     it('periodos_precio reemplaza a cambios_precio y las estaciones no tienen índices extra', () => {
+      // Hasta la 0002: la 0005 (T-013) vuelve a poner índices en estaciones.
+      const db = baseHasta('0002_periodos.sql');
       const tablas = (
         db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as {
           name: string;

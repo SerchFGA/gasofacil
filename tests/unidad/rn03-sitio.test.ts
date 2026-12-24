@@ -1,8 +1,9 @@
 // RN-03 (T-008 PR B): el sitio nunca lee la razón social. Todo lo que publica la web sale de
-// src/, y src/ solo puede leer la vista `estaciones_publicas` (migración 0004), que no la tiene.
+// src/, y src/ solo puede leer las vistas `estaciones_publicas` (0004) y `estaciones_ubicacion`
+// (0005), que no la tienen.
 // Una mención en un comentario también falla: es más barato reescribir el comentario que revisar
-// a mano si es solo un comentario. Hoy src/ no tiene consultas; la guarda queda para T-013, que
-// las escribe con el nombre de la tabla literal (nunca interpolado) para que se pueda revisar.
+// a mano si es solo un comentario. Las consultas de src/lib/datos/ (T-013) llevan el nombre de la
+// tabla literal (nunca interpolado) para que se puedan revisar.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

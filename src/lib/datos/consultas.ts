@@ -1,0 +1,393 @@
+// Consultas de las páginas de datos (T-013: RF-004, RF-005). Leen solo las vistas
+// `estaciones_publicas` y `estaciones_ubicacion`, los precios, los periodos y el catálogo
+// geográfico, nunca datos del permisionario (RN-03; guarda en tests/unidad/rn03-sitio.test.ts).
+// Con los índices de la 0005 (ADR-14) cada consulta lee un municipio, un estado o una franja de
+// latitud, no la tabla entera.
+//
+// Precio vigente: `ausente_desde IS NULL` (skill datos-cne, regla 7). Un precio FUERA_DE_RANGO se
+// muestra con su aviso (RN-02) pero no cuenta en promedios, posición, mínimo ni orden (decisión de
+// Sergio, 2026-12-17).
+import parametros from '../../../config/parametros.json';
+
+/** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
+export interface BaseDatos {
+  prepare(sql: string): Sentencia;
+  batch(sentencias: Sentencia[]): Promise<{ results: unknown[] }[]>;
+}
+interface Sentencia {
+  bind(...valores: unknown[]): Sentencia;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
+}
+
+export type Producto = 'regular' | 'premium' | 'diesel';
+
+export interface Lugar {
+  cve: string;
+  nombre: string;
+  slug: string;
+}
+
+export interface EstacionFicha {
+  place_id: number;
+  permiso: string;
+  lat: number | null;
+  lon: number | null;
+  cve_ent: string | null;
+  cve_mun: string | null;
+  baja: string | null;
+  banderas: string;
+  tipo_vial: string | null;
+  calle: string | null;
+  numero: string | null;
+  tipo_asent: string | null;
+  colonia: string | null;
+  cp: string | null;
+  dir_edicion: string | null;
+}
+
+export interface PrecioFicha {
+  producto: Producto;
+  centavos: number;
+  desde: string;
+  banderas: string;
+}
+
+export interface Cercana {
+  place_id: number;
+  permiso: string;
+  tipo_vial: string | null;
+  calle: string | null;
+  numero: string | null;
+  estado_slug: string | null;
+  municipio_slug: string | null;
+  regular: number | null;
+  regular_banderas: string | null;
+  distancia_m: number;
+}
+
+export interface Ficha {
+  estacion: EstacionFicha;
+  estado: Lugar | null;
+  municipio: Lugar | null;
+  precios: PrecioFicha[];
+  promedios: {
+    municipio: Partial<Record<Producto, number>>;
+    estado: Partial<Record<Producto, number>>;
+  };
+  posicion: { lugar: number; total: number } | null;
+  cercanas: Cercana[];
+  historial: { producto: Producto; desde: string; hasta: string; centavos: number }[];
+}
+
+// Condiciones reutilizadas. `p` es el alias de precios_actuales en cada consulta.
+const VIGENTE = 'p.ausente_desde IS NULL';
+const VALIDO = `${VIGENTE} AND instr(',' || p.banderas || ',', ',FUERA_DE_RANGO,') = 0`;
+// Banderas de estación que dejan las coordenadas sin sentido (todas en (0, 0) el 2026-12-17).
+const SIN_PUNTO = /(^|,)(SIN_COORDENADAS|FUERA_DE_MEXICO)(,|$)/;
+
+/** SQL de las páginas, exportado para que las pruebas revisen su plan de consulta. */
+export const CONSULTAS_SITIO = {
+  estacion: `
+SELECT e.place_id, e.permiso, e.lat, e.lon, e.cve_ent, e.cve_mun, e.baja, e.banderas,
+       e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia, e.cp, e.dir_edicion,
+       en.nombre AS ent_nombre, en.slug AS ent_slug, m.nombre AS mun_nombre, m.slug AS mun_slug
+FROM estaciones_publicas e
+LEFT JOIN entidades en ON en.cve_ent = e.cve_ent
+LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+WHERE lower(replace(e.permiso, '/', '-')) = ?1
+ORDER BY e.baja IS NOT NULL, e.place_id
+LIMIT 1`,
+
+  precios: `
+SELECT p.producto, p.centavos, p.desde, p.banderas FROM precios_actuales p
+WHERE p.place_id = ?1 AND ${VIGENTE} ORDER BY p.producto`,
+
+  promedioMunicipio: `
+SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos
+FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
+WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL AND ${VALIDO}
+GROUP BY p.producto`,
+
+  promedioEstado: `
+SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos
+FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
+WHERE e.cve_ent = ?1 AND e.baja IS NULL AND ${VALIDO}
+GROUP BY p.producto`,
+
+  // Lugar de la regular propia entre las válidas del municipio; null si la propia no es válida.
+  posicion: `
+SELECT SUM(p.centavos < propia.centavos) + 1 AS lugar, COUNT(*) AS total
+FROM (SELECT p.centavos FROM precios_actuales p
+      WHERE p.place_id = ?3 AND p.producto = 'regular' AND ${VALIDO}) AS propia
+JOIN estaciones_ubicacion e ON e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL
+JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VALIDO}`,
+
+  // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud.
+  cercanas: `
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon,
+       en.slug AS estado_slug, m.slug AS municipio_slug,
+       p.centavos AS regular, p.banderas AS regular_banderas
+FROM estaciones_publicas e
+LEFT JOIN entidades en ON en.cve_ent = e.cve_ent
+LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
+WHERE e.lat BETWEEN ?1 AND ?2 AND e.lon BETWEEN ?3 AND ?4
+  AND e.baja IS NULL AND e.place_id <> ?5
+ORDER BY (e.lat - ?6) * (e.lat - ?6) + (e.lon - ?7) * (e.lon - ?7) * ?9 * ?9
+LIMIT ?8`,
+
+  // Por producto, los periodos más recientes (skill datos-cne, reglas 4 y 7): los cerrados, sin
+  // los que terminan después del inicio del vigente (corrida cortada), más el tramo de un producto
+  // que dejó de venir, `[desde, ausente_desde)`, que solo vive en precios_actuales hasta que
+  // regresa. Uno retirado el mismo día que empezó (`ausente_desde = desde`) no cuenta.
+  historial: `
+SELECT producto, desde, hasta, centavos FROM (
+  SELECT producto, desde, hasta, centavos,
+         ROW_NUMBER() OVER (PARTITION BY producto ORDER BY desde DESC) AS n
+  FROM (
+    SELECT pp.producto, pp.desde, pp.hasta, pp.centavos
+    FROM periodos_precio pp
+    LEFT JOIN precios_actuales v ON v.place_id = pp.place_id AND v.producto = pp.producto
+    WHERE pp.place_id = ?1 AND (v.desde IS NULL OR pp.hasta <= v.desde)
+    UNION ALL
+    SELECT a.producto, a.desde, a.ausente_desde, a.centavos
+    FROM precios_actuales a
+    WHERE a.place_id = ?1 AND a.ausente_desde > a.desde
+  )
+)
+WHERE n <= ?2
+ORDER BY producto DESC, desde DESC`,
+
+  lugarMunicipio: `
+SELECT en.cve_ent, en.nombre AS ent_nombre, en.slug AS ent_slug,
+       m.cve_mun, m.nombre AS mun_nombre, m.slug AS mun_slug
+FROM entidades en JOIN municipios m ON m.cve_ent = en.cve_ent
+WHERE en.slug = ?1 AND m.slug = ?2`,
+
+  // Las válidas primero, de la regular más barata a la más cara; sin precio o FUERA_DE_RANGO al final.
+  estacionesMunicipio: `
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.colonia,
+       p.centavos AS regular, p.banderas AS regular_banderas,
+       pp.centavos AS premium, pp.banderas AS premium_banderas,
+       pd.centavos AS diesel, pd.banderas AS diesel_banderas
+FROM estaciones_publicas e
+LEFT JOIN precios_actuales p
+  ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
+LEFT JOIN precios_actuales pp
+  ON pp.place_id = e.place_id AND pp.producto = 'premium' AND pp.ausente_desde IS NULL
+LEFT JOIN precios_actuales pd
+  ON pd.place_id = e.place_id AND pd.producto = 'diesel' AND pd.ausente_desde IS NULL
+WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL
+ORDER BY (p.centavos IS NULL OR instr(',' || p.banderas || ',', ',FUERA_DE_RANGO,') > 0),
+         p.centavos, e.place_id`,
+
+  estado: `SELECT cve_ent, nombre, slug FROM entidades WHERE slug = ?1`,
+
+  // El conteo va como `n_activas` para no nombrar la tabla en el SQL (guarda RN-03).
+  municipiosEstado: `
+SELECT m.cve_mun, m.nombre, m.slug, COUNT(e.place_id) AS n_activas,
+       MIN(CASE WHEN ${VALIDO} THEN p.centavos END) AS regular_min
+FROM municipios m
+JOIN estaciones_ubicacion e ON e.cve_ent = m.cve_ent AND e.cve_mun = m.cve_mun AND e.baja IS NULL
+LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular'
+WHERE m.cve_ent = ?1
+GROUP BY m.cve_mun, m.nombre, m.slug
+ORDER BY m.nombre`,
+} as const;
+
+const RADIO_TIERRA_M = 6371000;
+const KM_POR_GRADO = 111.32;
+
+/** Distancia en metros entre dos puntos (haversine). */
+export function distanciaM(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a =
+    Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * RADIO_TIERRA_M * Math.asin(Math.sqrt(a)));
+}
+
+const porProducto = (filas: unknown[]) =>
+  Object.fromEntries(
+    (filas as { producto: Producto; centavos: number }[]).map((f) => [f.producto, f.centavos]),
+  ) as Partial<Record<Producto, number>>;
+
+const lugar = (cve: string | null, nombre: unknown, slug: unknown): Lugar | null =>
+  cve && typeof nombre === 'string' && typeof slug === 'string' ? { cve, nombre, slug } : null;
+
+type Candidata = Omit<Cercana, 'distancia_m'> & { lat: number; lon: number };
+
+/** Sentencia de cercanas en una caja de `km` de media anchura alrededor del punto. */
+function cajaCercanas(db: BaseDatos, id: number, lat: number, lon: number, km: number) {
+  const cos = Math.cos((lat * Math.PI) / 180);
+  const dLat = km / KM_POR_GRADO;
+  const dLon = km / (KM_POR_GRADO * cos);
+  return db
+    .prepare(CONSULTAS_SITIO.cercanas)
+    .bind(
+      lat - dLat,
+      lat + dLat,
+      lon - dLon,
+      lon + dLon,
+      id,
+      lat,
+      lon,
+      parametros.CERCANAS_CANDIDATAS,
+      cos,
+    );
+}
+
+/**
+ * Ficha por el segmento de permiso de la URL (`pl-658-exp-es-2015`, sin importar mayúsculas). Si
+ * el permiso se repite, gana la activa de menor `place_id`.
+ */
+export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha | null> {
+  const fila = await db
+    .prepare(CONSULTAS_SITIO.estacion)
+    .bind(segmento.trim().toLowerCase())
+    .first<
+      EstacionFicha & Record<'ent_nombre' | 'ent_slug' | 'mun_nombre' | 'mun_slug', unknown>
+    >();
+  if (!fila) return null;
+  const { ent_nombre, ent_slug, mun_nombre, mun_slug, ...estacion } = fila;
+  const { place_id: id, cve_ent: ent, cve_mun: mun } = estacion;
+  const n = parametros.ESTACIONES_CERCANAS;
+  const cajas = parametros.CERCANAS_CAJAS_KM;
+  // Sin un punto que sirva no hay cercanas: la caja va vacía (mínimo mayor que el máximo).
+  const punto =
+    estacion.lat !== null && estacion.lon !== null && !SIN_PUNTO.test(estacion.banderas)
+      ? { lat: estacion.lat, lon: estacion.lon }
+      : null;
+  const primera = punto
+    ? cajaCercanas(db, id, punto.lat, punto.lon, cajas[0]!)
+    : db.prepare(CONSULTAS_SITIO.cercanas).bind(1, 0, 1, 0, id, 0, 0, 0, 1);
+  const [precios, promMun, promEdo, posicion, candidatas, historial] = await db.batch([
+    db.prepare(CONSULTAS_SITIO.precios).bind(id),
+    db.prepare(CONSULTAS_SITIO.promedioMunicipio).bind(ent, mun),
+    db.prepare(CONSULTAS_SITIO.promedioEstado).bind(ent),
+    db.prepare(CONSULTAS_SITIO.posicion).bind(ent, mun, id),
+    primera,
+    db.prepare(CONSULTAS_SITIO.historial).bind(id, parametros.HISTORIAL_PERIODOS_POR_PRODUCTO),
+  ]);
+
+  // Una caja cuadrada de media anchura `km` solo es completa dentro de `km` de radio: lo que
+  // queda en las esquinas puede estar más lejos que algo fuera de la caja. Se conservan las que
+  // caen en el radio y, si no alcanzan, la caja crece; en la última se aceptan todas.
+  let cercanas: Cercana[] = [];
+  if (punto) {
+    let filas = candidatas!.results as Candidata[];
+    for (let i = 0; i < cajas.length; i++) {
+      if (i > 0)
+        filas = (await cajaCercanas(db, id, punto.lat, punto.lon, cajas[i]!).all<Candidata>())
+          .results;
+      const conDistancia = filas
+        .map(({ lat, lon, ...c }) => ({
+          ...c,
+          distancia_m: distanciaM(punto.lat, punto.lon, lat, lon),
+        }))
+        .sort((a, b) => a.distancia_m - b.distancia_m || a.place_id - b.place_id);
+      const ultima = i === cajas.length - 1;
+      cercanas = ultima
+        ? conDistancia
+        : conDistancia.filter((c) => c.distancia_m <= cajas[i]! * 1000);
+      if (cercanas.length >= n) break;
+    }
+    cercanas = cercanas.slice(0, n);
+  }
+
+  const pos = posicion!.results[0] as { lugar: number | null; total: number } | undefined;
+  return {
+    estacion,
+    estado: lugar(ent, ent_nombre, ent_slug),
+    municipio: lugar(mun, mun_nombre, mun_slug),
+    precios: precios!.results as PrecioFicha[],
+    promedios: { municipio: porProducto(promMun!.results), estado: porProducto(promEdo!.results) },
+    posicion:
+      pos && pos.lugar !== null && pos.total > 0 ? { lugar: pos.lugar, total: pos.total } : null,
+    cercanas,
+    historial: historial!.results as Ficha['historial'],
+  };
+}
+
+export interface EstacionLista {
+  place_id: number;
+  permiso: string;
+  tipo_vial: string | null;
+  calle: string | null;
+  numero: string | null;
+  colonia: string | null;
+  regular: number | null;
+  regular_banderas: string | null;
+  premium: number | null;
+  premium_banderas: string | null;
+  diesel: number | null;
+  diesel_banderas: string | null;
+}
+
+export interface PaginaMunicipio {
+  estado: Lugar;
+  municipio: Lugar;
+  estaciones: EstacionLista[];
+}
+
+/** Municipio por slugs, con sus estaciones activas ordenadas por la regular. */
+export async function leerMunicipio(
+  db: BaseDatos,
+  estadoSlug: string,
+  municipioSlug: string,
+): Promise<PaginaMunicipio | null> {
+  const l = await db
+    .prepare(CONSULTAS_SITIO.lugarMunicipio)
+    .bind(estadoSlug, municipioSlug)
+    .first<
+      Record<'cve_ent' | 'ent_nombre' | 'ent_slug' | 'cve_mun' | 'mun_nombre' | 'mun_slug', string>
+    >();
+  if (!l) return null;
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.estacionesMunicipio)
+    .bind(l.cve_ent, l.cve_mun)
+    .all<EstacionLista>();
+  return {
+    estado: { cve: l.cve_ent, nombre: l.ent_nombre, slug: l.ent_slug },
+    municipio: { cve: l.cve_mun, nombre: l.mun_nombre, slug: l.mun_slug },
+    estaciones: results,
+  };
+}
+
+export interface MunicipioResumen extends Lugar {
+  estaciones: number;
+  regular_min: number | null;
+}
+
+export interface PaginaEstado {
+  estado: Lugar;
+  municipios: MunicipioResumen[];
+}
+
+/** Estado por slug, con sus municipios que tienen estaciones activas. */
+export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<PaginaEstado | null> {
+  const e = await db
+    .prepare(CONSULTAS_SITIO.estado)
+    .bind(estadoSlug)
+    .first<{ cve_ent: string; nombre: string; slug: string }>();
+  if (!e) return null;
+  const { results } = await db.prepare(CONSULTAS_SITIO.municipiosEstado).bind(e.cve_ent).all<{
+    cve_mun: string;
+    nombre: string;
+    slug: string;
+    n_activas: number;
+    regular_min: number | null;
+  }>();
+  return {
+    estado: { cve: e.cve_ent, nombre: e.nombre, slug: e.slug },
+    municipios: results.map((m) => ({
+      cve: m.cve_mun,
+      nombre: m.nombre,
+      slug: m.slug,
+      estaciones: m.n_activas,
+      regular_min: m.regular_min,
+    })),
+  };
+}
