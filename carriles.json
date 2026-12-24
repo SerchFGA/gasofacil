@@ -9,6 +9,8 @@
     "carriles.json",
     "scripts/guarda-carril.mjs",
     "cloudflare.config.ts",
+    "src/worker.ts",
+    "src/lib/purga/**",
     "migrations/**",
     "src/lib/push/**",
     "src/pages/api/**",
