@@ -1,4 +1,4 @@
-// T-013 bloque 2 (ADR-14): la purga de la caché por marcador. La ingesta mueve `publicada` en su
+// T-013 bloque 2 (ADR-15): la purga de la caché por marcador. La ingesta mueve `publicada` en su
 // último paso; el cron del Worker purga si difiere de `purgada` y guarda la versión solo si la
 // purga respondió bien. La migración 0006 solo agrega la tabla con sus dos filas.
 import { describe, expect, it } from 'vitest';
@@ -118,11 +118,11 @@ describe('purgarSiCambio (cron del Worker)', () => {
     db.exec("UPDATE version_datos SET valor = 'v2' WHERE clave = 'publicada'");
     expect(
       await purgarSiCambio(binding(db) as never, async () => ({ success: false }), ahora),
-    ).toBe('fallo');
+    ).toBe('purga-rechazada');
     expect(version(db).purgada).toBe('inicial');
     await expect(
       purgarSiCambio(binding(db) as never, async () => Promise.reject(new Error('red')), ahora),
-    ).resolves.toBe('fallo');
+    ).resolves.toBe('error');
     expect(version(db).purgada).toBe('inicial');
   });
 
@@ -152,7 +152,7 @@ describe('purgarSiCambio (cron del Worker)', () => {
       },
       ahora,
     );
-    expect(r).toBe('fallo');
+    expect(r).toBe('error');
     expect(purgas).toBe(0);
   });
 
