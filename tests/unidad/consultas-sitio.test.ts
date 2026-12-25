@@ -7,6 +7,8 @@ import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite
 import {
   CONSULTAS_SITIO,
   leerEntidades,
+  completarFicha,
+  leerEstacionFicha,
   leerEstado,
   leerFechaDato,
   leerFicha,
@@ -356,6 +358,20 @@ describe('consultas del sitio', () => {
     expect(await leerFechaDato(d1 as never)).toBe('2026-12-20');
   });
 
+  it('la ficha se decide con una sola lectura: estación y catálogo, antes de lo demás', async () => {
+    const base = (await leerEstacionFicha(d1 as never, 'pl-1-exp-es-2015'))!;
+    expect(d1.consultas).toHaveLength(1);
+    expect(base.estacion.place_id).toBe(1);
+    expect(base.municipio?.slug).toBe('aguascalientes');
+    expect(await leerEstacionFicha(d1 as never, 'pl-999-exp-es-1999')).toBeNull();
+    const completa = await completarFicha(d1 as never, base);
+    expect(completa).toEqual(await leerFicha(d1 as never, 'pl-1-exp-es-2015'));
+  });
+
+  it('la fecha del dato está entre las consultas del sitio (su plan se revisa)', () => {
+    expect(CONSULTAS_SITIO.fechaDato).toMatch(/ingestas/);
+  });
+
   describe('leerFicha', () => {
     it('trae estación, catálogo, precios, promedios y posición', async () => {
       const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
@@ -509,6 +525,8 @@ describe('consultas del sitio', () => {
     it('municipios con estaciones activas, su conteo y la regular más barata', async () => {
       const e = (await leerEstado(d1 as never, 'aguascalientes'))!;
       expect(e.estado.nombre).toBe('Aguascalientes');
+      // El mismo promedio estatal que la ficha (RF-005): 14,477 / 6.
+      expect(e.promedio.regular).toBe(2413);
       expect(e.municipios).toEqual([
         {
           cve: '001',
@@ -543,8 +561,11 @@ describe('consultas del sitio', () => {
       const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
         .map((f) => f.detail)
         .join(' | ');
-      // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas.
-      expect(plan, nombre).not.toMatch(/SCAN (?!\(subquery)/);
+      // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas. La
+      // excepción es ingestas para la fecha del dato: una fila por día (unas 365 al año).
+      const permitido =
+        nombre === 'fechaDato' ? /SCAN (?!\(subquery|ingestas\b)/ : /SCAN (?!\(subquery)/;
+      expect(plan, nombre).not.toMatch(permitido);
       if (/^(promedio|posicion|municipiosEstado)/.test(nombre))
         expect(plan, nombre).not.toMatch(/direcciones|SEARCH d\b/);
     }

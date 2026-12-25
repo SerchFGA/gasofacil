@@ -1,6 +1,6 @@
 ---
 // Lista de estaciones con su precio (municipio y cercanas de la ficha). Recibe filas ya armadas;
-// un precio dudoso lleva su aviso y no su semáforo (RN-02).
+// cada bandera lleva su aviso, y un precio fuera de rango no lleva semáforo (RF-003, RN-02).
 import { pesos, type Semaforo } from '../../lib/presentacion';
 
 export interface FilaEstacion {
@@ -10,7 +10,10 @@ export interface FilaEstacion {
   detalle: string | null;
   centavos: number | null;
   semaforo: Semaforo | null;
+  /** FUERA_DE_RANGO: sin semáforo. */
   dudoso: boolean;
+  /** Avisos cortos de sus banderas (src/lib/banderas.ts). */
+  avisos: string[];
 }
 
 interface Props {
@@ -35,15 +38,14 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
         ) : (
           <>
             <span class="precio">{pesos(f.centavos)}</span>
-            {f.dudoso ? (
-              <span class="dudoso">⚠ Dudoso</span>
-            ) : (
-              f.semaforo && (
-                <span class={`semaforo ${f.semaforo}`}>
-                  <span aria-hidden="true">{ICONO[f.semaforo]}</span> {TEXTO[f.semaforo]}
-                </span>
-              )
+            {!f.dudoso && f.semaforo && (
+              <span class={`semaforo ${f.semaforo}`}>
+                <span aria-hidden="true">{ICONO[f.semaforo]}</span> {TEXTO[f.semaforo]}
+              </span>
             )}
+            {f.avisos.map((a) => (
+              <span class="aviso">{a}</span>
+            ))}
           </>
         )}
       </div>
@@ -65,6 +67,7 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
     min-height: var(--objetivo-tactil);
     padding: var(--espacio-3) 0;
     border-top: 1px solid var(--color-borde);
+    position: relative;
   }
   .fila:first-child {
     border-top: 0;
@@ -82,6 +85,12 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
   .quien a:hover {
     text-decoration: underline;
   }
+  /* Toda la fila es el objetivo táctil del enlace, no solo el texto. */
+  .quien a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
   .detalle {
     font-size: 0.875rem;
     color: var(--color-texto-suave);
@@ -91,6 +100,8 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
     flex-direction: column;
     align-items: flex-end;
     flex-shrink: 0;
+    max-width: 55%;
+    text-align: right;
   }
   .precio {
     font-family: var(--fuente-cifras);
@@ -99,7 +110,7 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
     font-variant-numeric: tabular-nums;
   }
   .semaforo,
-  .dudoso,
+  .aviso,
   .sin {
     font-size: 0.8125rem;
   }
@@ -112,8 +123,9 @@ const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
   .semaforo.caro {
     color: var(--color-caro);
   }
-  .dudoso {
-    color: var(--color-normal);
+  /* Los avisos no usan los colores del semáforo: esos solo dicen barato, normal o caro. */
+  .aviso {
+    color: var(--color-texto);
     font-weight: 600;
   }
   .sin {

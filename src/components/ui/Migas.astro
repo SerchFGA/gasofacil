@@ -40,7 +40,9 @@ const { migas } = Astro.props;
     color: var(--color-texto-suave);
     /* Objetivo táctil sin mover la línea: el área crece hacia arriba y abajo. */
     display: inline-block;
+    min-height: var(--objetivo-tactil);
     padding: var(--espacio-2) 0;
+    box-sizing: border-box;
   }
   .migas span {
     color: var(--color-texto);

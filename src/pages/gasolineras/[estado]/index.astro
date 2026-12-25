@@ -1,6 +1,7 @@
 ---
-// Página de estado (T-013, RF-005): sus municipios con estaciones, con la regular más barata de
-// cada uno. El promedio estatal y la gráfica de 30 días llegan con los agregados.
+// Página de estado (T-013, RF-005): la más barata y el promedio estatal arriba, y sus municipios
+// con estaciones y la regular más barata de cada uno. La gráfica de 30 días se lee de los
+// agregados diarios en un PR siguiente, cuando haya días escritos en producción.
 import Datos from '../../../layouts/Datos.astro';
 import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
 import parametros from '../../../../config/parametros.json';
@@ -76,6 +77,13 @@ const ld = fecha
       La regular más barata del estado está en{' '}
       <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
       <strong class="cifra">{pesos(minimo)}</strong>.
+      {pagina.promedio.regular !== undefined && (
+        <>
+          {' '}
+          El promedio de la regular en {estado.nombre} es de{' '}
+          <strong class="cifra">{pesos(pagina.promedio.regular)}</strong>.
+        </>
+      )}
     </p>
   )}
 
@@ -98,7 +106,7 @@ const ld = fecha
     </ul>
   </section>
 
-  {fecha && <FuenteCNE fecha={fecha} />}
+  <FuenteCNE fecha={fecha} />
 </Datos>
 
 <style>
@@ -136,12 +144,19 @@ const ld = fecha
     min-height: var(--objetivo-tactil);
     padding: var(--espacio-2) 0;
     border-top: 1px solid var(--color-borde);
+    position: relative;
   }
   .municipios li:first-child {
     border-top: 0;
   }
   .municipios a {
     font-weight: 600;
+  }
+  /* Toda la fila es el objetivo táctil del enlace, no solo el texto. */
+  .municipios a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   .dato {
     font-size: 0.875rem;

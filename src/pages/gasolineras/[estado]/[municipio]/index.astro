@@ -12,6 +12,8 @@ import {
   type Producto,
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
+import { avisosPrecio, fueraDeRango } from '../../../../lib/banderas';
+import { edicionDenue } from '../../../../lib/presentacion';
 import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
 import { pesos, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
@@ -47,12 +49,11 @@ if (!pagina) return Astro.rewrite('/404');
 const { estado, municipio } = pagina;
 cachear(Astro, [`edo:${estado.cve}`, `mun:${estado.cve}${municipio.cve}`]);
 
-const dudoso = (b: string | null) => (b ?? '').split(',').includes('FUERA_DE_RANGO');
 const precioDe = (e: EstacionLista) => e[producto];
 const banderasDe = (e: EstacionLista) => e[`${producto}_banderas`];
 const validos = pagina.estaciones
   .map(precioDe)
-  .filter((c, i): c is number => c !== null && !dudoso(banderasDe(pagina.estaciones[i]!)));
+  .filter((c, i): c is number => c !== null && !fueraDeRango(banderasDe(pagina.estaciones[i]!)));
 const promedio = validos.length
   ? Math.round(validos.reduce((a, b) => a + b, 0) / validos.length)
   : null;
@@ -68,13 +69,14 @@ const filas = pagina.estaciones.map((e) => {
     permiso: e.permiso,
   });
   const c = precioDe(e);
-  const malo = dudoso(banderasDe(e));
+  const malo = fueraDeRango(banderasDe(e));
   return {
     nombre,
     ruta: rutaFicha({ estado: estado.slug, municipio: municipio.slug, nombre, permiso: e.permiso }),
     detalle: e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
     centavos: c,
     dudoso: malo,
+    avisos: avisosPrecio(producto, banderasDe(e), e.estacion_banderas).map((a) => a.corto),
     semaforo: c === null || malo ? null : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
   };
 });
@@ -90,6 +92,14 @@ filas.sort((a, b) =>
 const masBarata = filas.find((f) => f.centavos !== null && !f.dudoso && f.centavos === minimo);
 
 const fecha = fechaDato ?? '';
+// RN-09: las colonias de la lista vienen del DENUE; la edición más reciente entre las estaciones.
+const conColonia = pagina.estaciones.filter((e) => e.colonia);
+const edicion = edicionDenue(
+  conColonia
+    .map((e) => e.dir_edicion)
+    .sort()
+    .at(-1) ?? null,
+);
 const base = `/gasolineras/${estado.slug}/${municipio.slug}/`;
 const enlace = (p: Producto, o: string) => `${base}${consulta(p, o)}`;
 const migas = [
@@ -165,16 +175,27 @@ const indexar =
       </ul>
     </nav>
     <ListaEstaciones filas={filas} producto={NOMBRES[producto].toLowerCase()} />
+    {conColonia.length > 0 && (
+      <p class="denue">
+        Colonias. Fuente: INEGI, DENUE{edicion ? `, edición de ${edicion}` : ''}. gasofacil las
+        asoció a cada estación por cercanía y ajustó su formato, así que pueden no ser exactas.
+      </p>
+    )}
   </section>
 
   <p class="volver">
     <a href={`/gasolineras/${estado.slug}/`}>Otros municipios de {estado.nombre}</a>
   </p>
 
-  {fecha && <FuenteCNE fecha={fecha} />}
+  <FuenteCNE fecha={fecha} />
 </Datos>
 
 <style>
+  .denue {
+    font-size: 0.8125rem;
+    color: var(--color-texto-suave);
+    margin: var(--espacio-3) 0 0;
+  }
   h1 {
     font-size: var(--texto-titulo);
     line-height: 1.15;

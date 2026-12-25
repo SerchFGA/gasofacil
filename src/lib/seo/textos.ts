@@ -18,12 +18,27 @@ export function tituloFicha(nombre: string, municipio: string): string {
   return `${recortar(nombre, MAX_TITULO - MARCA.length)}${MARCA}`;
 }
 
+/** La primera plantilla que cabe en MAX_TITULO; si ninguna, la última recortada. */
+function primeraQueCabe(plantillas: string[]): string {
+  const cabe = plantillas.find((t) => t.length + MARCA.length <= MAX_TITULO);
+  return `${cabe ?? recortar(plantillas.at(-1)!, MAX_TITULO - MARCA.length)}${MARCA}`;
+}
+
 export function tituloMunicipio(municipio: string, estado: string): string {
-  return `Gasolineras en ${municipio}, ${estado}: precios de hoy${MARCA}`;
+  return primeraQueCabe([
+    `Gasolineras en ${municipio}, ${estado}: precios de hoy`,
+    `Gasolineras en ${municipio}: precios de hoy`,
+    `Gasolineras en ${municipio}`,
+  ]);
 }
 
 export function tituloEstado(estado: string): string {
-  return `Gasolineras en ${estado}: precios de hoy${MARCA}`;
+  return primeraQueCabe([`Gasolineras en ${estado}: precios de hoy`, `Gasolineras en ${estado}`]);
+}
+
+/** « Dato de la CNE del 23 de diciembre de 2026.», o nada si todavía no hay carga. */
+function delDato(fecha: string, cola = '.'): string {
+  return fecha ? ` Dato de la CNE del ${fechaLarga(fecha)}${cola}` : '';
 }
 
 export function descripcionFicha(d: {
@@ -33,7 +48,7 @@ export function descripcionFicha(d: {
   fecha: string;
 }): string {
   const precio = d.regular === null ? '' : ` Regular a ${pesos(d.regular)}.`;
-  return `Precio de gasolina y diésel en ${d.nombre}, ${d.municipio}.${precio} Dato de la CNE del ${fechaLarga(d.fecha)}, comparado con las cercanas.`;
+  return `Precio de gasolina y diésel en ${d.nombre}, ${d.municipio}.${precio}${delDato(d.fecha, ', comparado con las cercanas.')}`;
 }
 
 export function descripcionMunicipio(d: {
@@ -44,7 +59,7 @@ export function descripcionMunicipio(d: {
   fecha: string;
 }): string {
   const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `${d.n} gasolineras en ${d.municipio}, ${d.estado}, ordenadas por precio.${min} Dato de la CNE del ${fechaLarga(d.fecha)}.`;
+  return `${d.n} gasolineras en ${d.municipio}, ${d.estado}, ordenadas por precio.${min}${delDato(d.fecha)}`;
 }
 
 export function descripcionEstado(d: {
@@ -54,5 +69,5 @@ export function descripcionEstado(d: {
   fecha: string;
 }): string {
   const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `Precios de gasolina en ${d.n} gasolineras de ${d.estado}, por municipio.${min} Dato de la CNE del ${fechaLarga(d.fecha)}.`;
+  return `Precios de gasolina en ${d.n} gasolineras de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
 }

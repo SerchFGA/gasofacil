@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 const FICHA = '/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/';
 const MUNICIPIO = '/gasolineras/baja-california/tijuana/';
 const ESTADO = '/gasolineras/baja-california/';
+const TECATE = '/gasolineras/baja-california/tecate/';
 
 async function sinViolaciones(page: Page) {
   const axe = await new AxeBuilder({ page }).analyze();
@@ -39,16 +40,60 @@ test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ pa
   await expect(page.getByText(/Fuente: INEGI, DENUE/)).toBeVisible();
   // RN-02: el precio de captura del historial se dice con su valor, no se esconde.
   await expect(page.getByText(/Precio dudoso fuera de la gráfica: \$0\.03/)).toBeVisible();
-  // RN-03: nunca la razón social.
-  await expect(page.locator('body')).not.toContainText('Combustibles Inventados');
+  // RN-03: nunca la razón social, ni en el cuerpo ni en el JSON-LD ni en las metas.
+  expect(await page.content()).not.toContain('Combustibles Inventados');
   const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(ld.join(' ')).toContain('"@type":"GasStation"');
   await sinViolaciones(page);
 });
 
-test('un precio FUERA_DE_RANGO se muestra con su aviso', async ({ page }) => {
+test('un precio FUERA_DE_RANGO lleva su aviso en el letrero y en la lista, sin semáforo', async ({
+  page,
+}) => {
   await page.goto('/gasolineras/baja-california/tijuana/calle-constitucion-8-pl-9015-exp-es-2016/');
-  await expect(page.getByText(/Precio dudoso/).first()).toBeVisible();
+  const regular = page
+    .locator('.letrero .fila')
+    .filter({ has: page.locator('dt', { hasText: /^Regular$/ }) });
+  await expect(regular).toContainText('Precio dudoso: fuera del rango normal');
+  await expect(regular.locator('.semaforo')).toHaveCount(0);
+  await page.goto(MUNICIPIO);
+  const fila = page.locator('ol.lista li').filter({ hasText: 'Constitucion 8' });
+  await expect(fila).toContainText('⚠ Dudoso');
+  await expect(fila.locator('.semaforo')).toHaveCount(0);
+  // Fuera de orden: va al final aunque sea el número más bajo.
+  await expect(page.locator('ol.lista li').last()).toContainText('Constitucion 8');
+});
+
+test('cambio brusco, premium menor que regular y arriba del tope llevan su aviso (RF-003)', async ({
+  page,
+}) => {
+  await page.goto('/gasolineras/baja-california/tecate/calle-hidalgo-12-pl-9017-exp-es-2016/');
+  // Por el nombre del producto en su <dt>: el texto de un aviso puede nombrar otro producto.
+  const fila = (p: string) =>
+    page
+      .locator('.letrero .fila')
+      .filter({ has: page.locator('dt', { hasText: new RegExp(`^${p}$`) }) });
+  await expect(fila('Regular')).toContainText('Cambio brusco');
+  await expect(fila('Regular')).toContainText('premium sale más barata que la regular');
+  await expect(fila('Regular')).toContainText('Arriba del tope');
+  // Un cambio brusco no sale del promedio: conserva su semáforo.
+  await expect(fila('Regular').locator('.semaforo')).toHaveCount(1);
+  await expect(fila('Premium')).toContainText('premium sale más barata que la regular');
+  await expect(fila('Diésel')).toContainText('Arriba del tope');
+  await expect(fila('Diésel')).not.toContainText('premium');
+  await page.goto(TECATE);
+  const lista = page.locator('ol.lista li').filter({ hasText: 'Hidalgo 12' });
+  await expect(lista).toContainText('⚠ Cambio brusco');
+  await expect(lista).toContainText('Arriba del tope');
+  await sinViolaciones(page);
+});
+
+test('una dirección sin calle también lleva su fuente del DENUE (RN-09)', async ({ page }) => {
+  await page.goto('/gasolineras/baja-california/tecate/gasolinera-pl-9018-exp-es-2016/');
+  await expect(page.getByText('Col. El Pedregal')).toBeVisible();
+  await expect(page.getByText(/Fuente: INEGI, DENUE/)).toBeVisible();
+  await page.goto(TECATE);
+  await expect(page.getByText(/asoció a cada estación por cercanía/)).toBeVisible();
 });
 
 test('la URL vieja, un query y una estación de baja responden 301; un permiso inexistente 404', async ({
@@ -75,6 +120,14 @@ test('la URL vieja, un query y una estación de baja responden 301; un permiso i
     sin,
   );
   expect(nada.status()).toBe(404);
+  // Sin municipio no hay URL canónica: 404 en cualquier ruta, no una página por cada variante.
+  for (const r of [
+    '/gasolineras/baja-california/tijuana/gasolinera-pl-9014-exp-es-2016/',
+    '/gasolineras/a1/b1/x-pl-9014-exp-es-2016/',
+  ])
+    expect((await request.get(r, sin)).status(), r).toBe(404);
+  expect((await request.get('/gasolineras/baja-california/no-existe/', sin)).status()).toBe(404);
+  expect((await request.get('/gasolineras/no-existe/', sin)).status()).toBe(404);
 });
 
 test('el municipio ordena por precio o nombre sin JS y pasa axe', async ({ page }) => {

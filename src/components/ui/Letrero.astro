@@ -1,7 +1,8 @@
 ---
 // El letrero de precios de la ficha (RF-004): una fila por producto, como el panel de la
 // carretera. El precio es el LCP y va en el HTML. Cada precio lleva su semáforo contra el
-// promedio del municipio (color, icono y texto) y, si es dudoso, su aviso (RN-02).
+// promedio del municipio (color, icono y texto) y el aviso de cada bandera (RF-003, RN-02). Un
+// precio fuera de rango no lleva semáforo.
 import { fechaLarga, pesos, type Semaforo } from '../../lib/presentacion';
 
 export interface FilaLetrero {
@@ -10,7 +11,10 @@ export interface FilaLetrero {
   semaforo: Semaforo | null;
   /** Diferencia contra el promedio del municipio, en centavos (negativa si es más barato). */
   diferencia: number | null;
+  /** FUERA_DE_RANGO: sin semáforo ni diferencia. */
   dudoso: boolean;
+  /** Avisos largos de sus banderas (src/lib/banderas.ts). */
+  avisos: string[];
 }
 
 interface Props {
@@ -41,11 +45,7 @@ const SEMAFORO = {
           <dt>{NOMBRES[f.producto]}</dt>
           <dd class="precio">{pesos(f.centavos)}</dd>
           <dd class="nota">
-            {f.dudoso ? (
-              <span class="dudoso">
-                ⚠ Precio dudoso: fuera del rango normal, revísalo en la estación
-              </span>
-            ) : f.semaforo ? (
+            {!f.dudoso && f.semaforo && (
               <span class={`semaforo ${f.semaforo}`}>
                 <span aria-hidden="true">{SEMAFORO[f.semaforo].icono}</span>{' '}
                 {SEMAFORO[f.semaforo].texto}
@@ -57,13 +57,22 @@ const SEMAFORO = {
                   </span>
                 )}
               </span>
-            ) : null}
+            )}
+            {!f.dudoso && !f.semaforo && f.diferencia !== null && f.diferencia !== 0 && (
+              <span class="dif">
+                {f.diferencia < 0 ? '−' : '+'}
+                {pesos(Math.abs(f.diferencia))} contra el promedio del municipio
+              </span>
+            )}
+            {f.avisos.map((a) => (
+              <span class="aviso">{a}</span>
+            ))}
           </dd>
         </div>
       ))}
     </dl>
   )}
-  <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>
+  {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
 </section>
 
 <style>
@@ -126,8 +135,10 @@ const SEMAFORO = {
   .dif {
     color: var(--color-letrero-suave);
   }
-  .dudoso {
-    color: var(--color-letrero-normal);
+  /* Los avisos no usan los colores del semáforo: esos solo dicen barato, normal o caro. */
+  .aviso {
+    display: block;
+    color: var(--color-letrero-texto);
     font-weight: 600;
   }
   .vacio {

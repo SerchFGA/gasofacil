@@ -1,5 +1,6 @@
 ---
-// RN-01: toda página con precios dice «Fuente: CNE» y la fecha del dato.
+// RN-01: toda página con precios dice «Fuente: CNE» y la fecha del dato (si todavía no hay una
+// carga, la fuente igual).
 import { fechaLarga } from '../../lib/presentacion';
 
 interface Props {
@@ -9,8 +10,8 @@ const { fecha } = Astro.props;
 ---
 
 <p class="fuente">
-  Fuente: Comisión Nacional de Energía (CNE), precios reportados por cada estación. Dato del
-  {fechaLarga(fecha)}. Los precios pueden cambiar durante el día.
+  Fuente: Comisión Nacional de Energía (CNE), precios reportados por cada estación.{' '}
+  {fecha && `Dato del ${fechaLarga(fecha)}. `}Los precios pueden cambiar durante el día.
 </p>
 
 <style>

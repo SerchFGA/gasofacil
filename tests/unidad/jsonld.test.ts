@@ -34,9 +34,10 @@ describe('JSON-LD', () => {
       municipio: 'Tijuana',
       estado: 'Baja California',
       precios: [
-        { producto: 'regular', centavos: 2345, desde: '2026-12-20' },
-        { producto: 'diesel', centavos: 2599, desde: '2026-12-21' },
+        { producto: 'regular', centavos: 2345 },
+        { producto: 'diesel', centavos: 2599 },
       ],
+      fecha: '2026-12-23',
     });
     expect(ld['@type']).toBe('GasStation');
     expect(ld['@id']).toBe(
@@ -56,7 +57,8 @@ describe('JSON-LD', () => {
     expect(ld.makesOffer[0]).toMatchObject({
       '@type': 'Offer',
       name: 'Gasolina regular',
-      validFrom: '2026-12-20',
+      // validFrom es la fecha del dato de la CNE (skill seo-programatico).
+      validFrom: '2026-12-23',
       priceSpecification: {
         '@type': 'UnitPriceSpecification',
         price: '23.45',
@@ -78,13 +80,14 @@ describe('JSON-LD', () => {
       municipio: null,
       estado: null,
       precios: [],
+      fecha: '2026-12-23',
     });
     expect(ld).not.toHaveProperty('geo');
     expect(ld).not.toHaveProperty('address');
     expect(ld).not.toHaveProperty('makesOffer');
   });
 
-  it('inicio: WebSite y Organization; estado o inicio: Dataset con fuente y licencia de la CNE', () => {
+  it('inicio: WebSite y Organization; estado o inicio: Dataset con la fuente de la CNE', () => {
     const [web, org] = sitioLd(SITIO);
     expect(web['@type']).toBe('WebSite');
     expect(org['@type']).toBe('Organization');

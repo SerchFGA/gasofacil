@@ -74,5 +74,13 @@ INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VAL
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (15, 'premium', 2540, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (15, 'diesel', 2600, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada, baja) VALUES (16, 'PL/9016/EXP/ES/2016', 'Combustibles Inventados 16 SA de CV', 32.55, -117.06, '02', '004', '', '2026-12-15', '2026-12-20', '2026-12-20');
+INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (17, 'PL/9017/EXP/ES/2016', 'Combustibles Inventados 17 SA de CV', 32.572, -116.625, '02', '003', 'PREMIUM_MENOR_REGULAR', '2026-12-15', '2026-12-23');
+INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (17, 'denue-2026-05-v4', 0, 'CALLE', 'HIDALGO', '12', 'COLONIA', 'CENTRO', '21400', 12);
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (17, 'regular', 2799, '2026-12-23', 'SALTO_BRUSCO,SOBRE_TOPE');
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (17, 'premium', 2700, '2026-12-20', '');
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (17, 'diesel', 2750, '2026-12-20', 'SOBRE_TOPE');
+INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (18, 'PL/9018/EXP/ES/2016', 'Combustibles Inventados 18 SA de CV', 32.568, -116.615, '02', '003', '', '2026-12-15', '2026-12-23');
+INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (18, 'denue-2026-05-v4', 0, NULL, NULL, NULL, 'COLONIA', 'EL PEDREGAL', '21460', 30);
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (18, 'regular', 2400, '2026-12-20', '');
 INSERT INTO periodos_precio (place_id, producto, desde, hasta, centavos) VALUES (1, 'regular', '2026-12-15', '2026-12-18', 2329), (1, 'regular', '2026-12-18', '2026-12-20', 2319), (1, 'premium', '2026-12-15', '2026-12-20', 2499), (1, 'regular', '2026-12-13', '2026-12-14', 3);
 INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada, cargada_en) VALUES ('2026-12-23', 'semilla', 'semilla', 'cargada', 15, 38, 0, 0, '2026-12-23T00:30:00Z', '2026-12-23T00:31:00Z');

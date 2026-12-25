@@ -29,8 +29,10 @@ const periodo = (x: Tramo) =>
     <strong>{titulo}</strong>
     {t.minimo !== null && t.maximo !== null && desde && (
       <span>
-        {cambios === 1 ? 'Sin cambios' : `${cambios} precios distintos`} desde el{' '}
-        {fechaLarga(desde)}
+        {cambios === 1
+          ? 'Sin cambios'
+          : `${cambios - 1} ${cambios === 2 ? 'cambio' : 'cambios'} de precio`}{' '}
+        desde el {fechaLarga(desde)}
         {t.minimo !== t.maximo && `: entre ${pesos(t.minimo)} y ${pesos(t.maximo)}`}.
       </span>
     )}
@@ -62,8 +64,10 @@ const periodo = (x: Tramo) =>
   figcaption span {
     color: var(--color-texto-suave);
   }
+  /* El aviso no usa los colores del semáforo: esos solo dicen barato, normal o caro. */
   .omitidos {
-    color: var(--color-normal);
+    color: var(--color-texto);
+    font-weight: 600;
   }
   svg {
     display: block;

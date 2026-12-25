@@ -70,6 +70,14 @@ describe('títulos y descripciones', () => {
     expect(tituloEstado('Jalisco')).toBe('Gasolineras en Jalisco: precios de hoy | gasofacil');
   });
 
+  it('los títulos de municipio y estado tampoco pasan del tope con nombres largos', () => {
+    const t = tituloMunicipio('Dolores Hidalgo Cuna de la Independencia Nacional', 'Guanajuato');
+    expect(t.length).toBeLessThanOrEqual(70);
+    expect(t).toMatch(/^Gasolineras en Dolores Hidalgo/);
+    expect(t).toMatch(/\| gasofacil$/);
+    expect(tituloEstado('Coahuila de Zaragoza').length).toBeLessThanOrEqual(70);
+  });
+
   it('las descripciones llevan una cifra real y la fecha del dato', () => {
     const d = descripcionFicha({
       nombre: 'Gasolinera Av. Juárez',

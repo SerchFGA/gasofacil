@@ -8,7 +8,13 @@ import Historial from '../../../../components/ui/Historial.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
 import parametros from '../../../../../config/parametros.json';
-import { leerFechaDato, leerFicha, type Producto } from '../../../../lib/datos/consultas';
+import {
+  completarFicha,
+  leerEstacionFicha,
+  leerFechaDato,
+  type Producto,
+} from '../../../../lib/datos/consultas';
+import { avisosPrecio, fueraDeRango, tienePunto } from '../../../../lib/banderas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { esIndexable } from '../../../../lib/datos/indexacion';
 import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
@@ -25,44 +31,44 @@ if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 const sep = separarSegmentoFicha(Astro.params.ficha ?? '');
 if (!sep) return Astro.rewrite('/404');
 const db = baseDatos();
-const [ficha, fechaDato] = await Promise.all([leerFicha(db, sep.segmento), leerFechaDato(db)]);
-if (!ficha) return Astro.rewrite('/404');
+// Primero solo la estación y su catálogo: el 301 y el 404 se deciden sin leer lo demás.
+const base = await leerEstacionFicha(db, sep.segmento);
+if (!base) return Astro.rewrite('/404');
 
-const e = ficha.estacion;
+const e = base.estacion;
 // Una estación dada de baja hace 301 a su municipio (o a su estado), como pide seo-programatico.
-if (e.baja !== null && ficha.estado) {
-  const destino = ficha.municipio
-    ? `/gasolineras/${ficha.estado.slug}/${ficha.municipio.slug}/`
-    : `/gasolineras/${ficha.estado.slug}/`;
+if (e.baja !== null && base.estado) {
+  const destino = base.municipio
+    ? `/gasolineras/${base.estado.slug}/${base.municipio.slug}/`
+    : `/gasolineras/${base.estado.slug}/`;
   return Astro.redirect(destino, 301);
 }
+// Sin estado o municipio no hay URL canónica: 404 en cualquier ruta, para que no exista una página
+// (y una lectura y una llave de caché) por cada variante de la URL. Ninguna página la enlaza.
+if (!base.estado || !base.municipio) return Astro.rewrite('/404');
 const nombre = nombreMostrado({
   tipoVial: e.tipo_vial,
   calle: e.calle,
   numero: e.numero,
   permiso: e.permiso,
 });
-// Sin municipio no hay URL canónica bajo /gasolineras/: se sirve aquí sin indexar.
-const ruta =
-  ficha.estado && ficha.municipio
-    ? rutaFicha({
-        estado: ficha.estado.slug,
-        municipio: ficha.municipio.slug,
-        nombre,
-        permiso: e.permiso,
-      })
-    : null;
-if (ruta && Astro.url.pathname !== ruta) return Astro.redirect(ruta, 301);
+const ruta = rutaFicha({
+  estado: base.estado.slug,
+  municipio: base.municipio.slug,
+  nombre,
+  permiso: e.permiso,
+});
+if (Astro.url.pathname !== ruta) return Astro.redirect(ruta, 301);
+const [ficha, fechaDato] = await Promise.all([completarFicha(db, base), leerFechaDato(db)]);
 
 cachear(Astro, [
   `est:${e.place_id}`,
-  ...(ficha.estado ? [`edo:${ficha.estado.cve}`] : []),
-  ...(ficha.estado && ficha.municipio ? [`mun:${ficha.estado.cve}${ficha.municipio.cve}`] : []),
+  `edo:${base.estado.cve}`,
+  `mun:${base.estado.cve}${base.municipio.cve}`,
 ]);
 
 const MIN = Math.round(parametros.PRECIO_MIN_VALIDO * 100);
 const MAX = Math.round(parametros.PRECIO_MAX_VALIDO * 100);
-const dudoso = (banderas: string | null) => (banderas ?? '').split(',').includes('FUERA_DE_RANGO');
 const ORDEN: Producto[] = ['regular', 'premium', 'diesel'];
 const precios = [...ficha.precios].sort(
   (a, b) => ORDEN.indexOf(a.producto) - ORDEN.indexOf(b.producto),
@@ -75,16 +81,17 @@ const promedioMunicipal = (p: Producto) =>
 const filas: FilaLetrero[] = precios.map((p) => {
   const prom = ficha.promedios.municipio[p.producto] ?? null;
   const promSemaforo = promedioMunicipal(p.producto);
-  const malo = dudoso(p.banderas);
+  const malo = fueraDeRango(p.banderas);
   return {
     producto: p.producto,
     centavos: p.centavos,
     dudoso: malo,
+    avisos: avisosPrecio(p.producto, p.banderas, e.banderas).map((a) => a.largo),
     semaforo: malo ? null : semaforo(p.centavos, promSemaforo, parametros.SEMAFORO_PCT),
     diferencia: malo || prom === null ? null : p.centavos - prom,
   };
 });
-const regular = precios.find((p) => p.producto === 'regular' && !dudoso(p.banderas)) ?? null;
+const regular = precios.find((p) => p.producto === 'regular' && !fueraDeRango(p.banderas)) ?? null;
 const fecha =
   fechaDato ??
   precios
@@ -92,15 +99,15 @@ const fecha =
     .sort()
     .at(-1) ??
   '';
-const mun = ficha.municipio?.nombre ?? null;
-const edo = ficha.estado?.nombre ?? null;
+const mun = base.municipio.nombre;
+const edo = base.estado.nombre;
 
 const indexar =
   parametros.SITIO_INDEXABLE &&
-  ruta !== null &&
   esIndexable({ precioVigente: precios.length > 0, cveMun: e.cve_mun, calle: e.calle });
 
-// Cercanas con su diferencia y el ahorro contra la más barata de ellas (RF-004).
+// Cercanas con su distancia, su diferencia contra esta estación y el ahorro contra la más barata
+// de ellas (RF-004).
 const cercanas = ficha.cercanas.map((c) => {
   const nom = nombreMostrado({
     tipoVial: c.tipo_vial,
@@ -109,7 +116,9 @@ const cercanas = ficha.cercanas.map((c) => {
     permiso: c.permiso,
   });
   const km = c.distancia_m / 1000;
-  const malo = dudoso(c.regular_banderas);
+  const malo = fueraDeRango(c.regular_banderas);
+  const dif = !malo && c.regular !== null && regular ? c.regular - regular.centavos : null;
+  const distancia = `a ${km < 1 ? `${Math.round(c.distancia_m / 10) * 10} m` : `${km.toFixed(1)} km`}`;
   return {
     nombre: nom,
     ruta:
@@ -121,9 +130,13 @@ const cercanas = ficha.cercanas.map((c) => {
             permiso: c.permiso,
           })
         : null,
-    detalle: `a ${km < 1 ? `${Math.round(c.distancia_m / 10) * 10} m` : `${km.toFixed(1)} km`}`,
+    detalle:
+      dif === null || dif === 0
+        ? `${distancia}${dif === 0 ? ', mismo precio' : ''}`
+        : `${distancia}, ${pesos(Math.abs(dif))} ${dif < 0 ? 'más barata' : 'más cara'}`,
     centavos: c.regular,
     dudoso: malo,
+    avisos: avisosPrecio('regular', c.regular_banderas, c.estacion_banderas).map((a) => a.corto),
     // Contra el mismo promedio municipal que el letrero: el color significa lo mismo en toda la página.
     semaforo:
       malo || c.regular === null
@@ -155,55 +168,55 @@ const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as
 const direccion = [
   e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
   e.cp ? `C.P. ${e.cp}` : null,
-  mun && edo ? `${mun}, ${edo}` : null,
+  `${mun}, ${edo}`,
 ]
   .filter(Boolean)
   .join(', ');
-const destino = e.lat !== null && e.lon !== null ? `${e.lat},${e.lon}` : null;
+// FUERA_DE_MEXICO y SIN_COORDENADAS traen (0, 0): sin navegación ni `geo`.
+const punto = tienePunto(e);
+const destino = punto ? `${e.lat},${e.lon}` : null;
+const hayDireccion = Boolean(e.calle || e.colonia || e.cp);
+// En centavos enteros: un tope como 20.01 no debe volverse 2000.9999.
 const tope = (p: Producto) =>
-  p === 'regular' ? parametros.TOPE_REGULAR : p === 'diesel' ? parametros.TOPE_DIESEL : null;
+  p === 'regular'
+    ? Math.round(parametros.TOPE_REGULAR * 100)
+    : p === 'diesel'
+      ? Math.round(parametros.TOPE_DIESEL * 100)
+      : null;
 
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const migas = [
   { nombre: 'Inicio', ruta: '/' },
-  ...(ficha.estado
-    ? [{ nombre: ficha.estado.nombre, ruta: `/gasolineras/${ficha.estado.slug}/` }]
-    : []),
-  ...(ficha.estado && ficha.municipio
-    ? [
-        {
-          nombre: ficha.municipio.nombre,
-          ruta: `/gasolineras/${ficha.estado.slug}/${ficha.municipio.slug}/`,
-        },
-      ]
-    : []),
-  { nombre, ruta: ruta ?? Astro.url.pathname },
+  { nombre: edo, ruta: `/gasolineras/${base.estado.slug}/` },
+  { nombre: mun, ruta: `/gasolineras/${base.estado.slug}/${base.municipio.slug}/` },
+  { nombre, ruta },
 ];
 const ld = [
   estacionLd({
     sitio,
-    ruta: ruta ?? Astro.url.pathname,
+    ruta,
     nombre,
     permiso: e.permiso,
-    lat: e.lat,
-    lon: e.lon,
+    lat: punto ? e.lat : null,
+    lon: punto ? e.lon : null,
     direccion: e.calle
       ? { calle: nombre.replace(/^Gasolinera /, ''), colonia: e.colonia, cp: e.cp }
       : null,
     municipio: mun,
     estado: edo,
     precios: precios
-      .filter((p) => !dudoso(p.banderas))
-      .map((p) => ({ producto: p.producto, centavos: p.centavos, desde: p.desde })),
+      .filter((p) => !fueraDeRango(p.banderas))
+      .map((p) => ({ producto: p.producto, centavos: p.centavos })),
+    fecha,
   }),
 ];
 ---
 
 <Datos
-  titulo={tituloFicha(nombre, mun ?? 'México')}
+  titulo={tituloFicha(nombre, mun)}
   descripcion={descripcionFicha({
     nombre,
-    municipio: mun ?? 'México',
+    municipio: mun,
     regular: regular?.centavos ?? null,
     fecha,
   })}
@@ -214,7 +227,6 @@ const ld = [
   <header class="encabezado">
     <h1>{nombre}</h1>
     {direccion && <p class="direccion">{direccion}</p>}
-    {e.baja && <p class="aviso">Esta estación ya no aparece en el archivo de la CNE.</p>}
   </header>
 
   <Letrero filas={filas} fecha={fecha} />
@@ -242,7 +254,7 @@ const ld = [
     <section aria-labelledby="comparacion">
       <h2 id="comparacion">Cómo está contra la zona</h2>
       <dl class="datos">
-        {ficha.posicion && mun && (
+        {ficha.posicion && (
           <div>
             <dt>Lugar en {mun}</dt>
             <dd>
@@ -252,17 +264,26 @@ const ld = [
             </dd>
           </div>
         )}
-        {ficha.promedios.municipio.regular !== undefined && mun && (
-          <div>
-            <dt>Promedio de la regular en {mun}</dt>
-            <dd>{pesos(ficha.promedios.municipio.regular)}</dd>
-          </div>
-        )}
-        {ficha.promedios.estado.regular !== undefined && edo && (
-          <div>
-            <dt>Promedio de la regular en {edo}</dt>
-            <dd>{pesos(ficha.promedios.estado.regular)}</dd>
-          </div>
+        {[
+          { lugar: mun, promedio: ficha.promedios.municipio.regular },
+          { lugar: edo, promedio: ficha.promedios.estado.regular },
+        ].map(
+          (z) =>
+            z.promedio !== undefined && (
+              <div>
+                <dt>Promedio de la regular en {z.lugar}</dt>
+                <dd>
+                  {pesos(z.promedio)}
+                  {regular && regular.centavos !== z.promedio && (
+                    <span class="dif">
+                      {' '}
+                      (esta, {pesos(Math.abs(regular.centavos - z.promedio))}{' '}
+                      {regular.centavos < z.promedio ? 'abajo' : 'arriba'})
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ),
         )}
       </dl>
     </section>
@@ -299,17 +320,17 @@ const ld = [
         <dd>{e.permiso}</dd>
       </div>
       {precios
-        .filter((p) => tope(p.producto) !== null && !dudoso(p.banderas))
+        .filter((p) => tope(p.producto) !== null && !fueraDeRango(p.banderas))
         .map((p) => (
           <div>
             <dt>
-              Tope de {NOMBRES[p.producto].toLowerCase()} ({pesos(tope(p.producto)! * 100)})
+              Tope de {NOMBRES[p.producto].toLowerCase()} ({pesos(tope(p.producto)!)})
             </dt>
-            <dd>{p.centavos <= tope(p.producto)! * 100 ? 'Lo respeta' : 'Está arriba del tope'}</dd>
+            <dd>{p.centavos <= tope(p.producto)! ? 'Lo respeta' : 'Está arriba del tope'}</dd>
           </div>
         ))}
     </dl>
-    {e.calle && <FuenteDenue edicion={e.dir_edicion} />}
+    {hayDireccion && <FuenteDenue edicion={e.dir_edicion} />}
   </section>
 
   <FuenteCNE fecha={fecha} />
@@ -326,10 +347,9 @@ const ld = [
     margin: var(--espacio-2) 0 0;
     color: var(--color-texto-suave);
   }
-  .aviso {
-    margin: var(--espacio-2) 0 0;
-    color: var(--color-caro);
-    font-weight: 600;
+  .dif {
+    color: var(--color-texto-suave);
+    font-size: 0.875rem;
   }
   h2 {
     font-size: 1.125rem;

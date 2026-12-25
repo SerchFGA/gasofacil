@@ -34,7 +34,9 @@ export interface DatosEstacionLd {
   direccion: { calle: string | null; colonia: string | null; cp: string | null } | null;
   municipio: string | null;
   estado: string | null;
-  precios: { producto: string; centavos: number; desde: string }[];
+  precios: { producto: string; centavos: number }[];
+  /** Fecha del dato de la CNE: el `validFrom` de cada oferta. */
+  fecha: string;
 }
 
 export function estacionLd(d: DatosEstacionLd): Ld & { makesOffer: Ld[] } {
@@ -49,7 +51,7 @@ export function estacionLd(d: DatosEstacionLd): Ld & { makesOffer: Ld[] } {
     makesOffer: d.precios.map((p) => ({
       '@type': 'Offer',
       name: PRODUCTOS[p.producto] ?? p.producto,
-      validFrom: p.desde.slice(0, 10),
+      validFrom: d.fecha.slice(0, 10),
       priceSpecification: {
         '@type': 'UnitPriceSpecification',
         price: (p.centavos / 100).toFixed(2),
