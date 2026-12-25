@@ -37,7 +37,7 @@ test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ pa
   await expect(page.locator('.letrero').getByText('$23.09')).toBeVisible();
   await expect(page.getByText(/Dato de la CNE del 23 de diciembre de 2026/)).toBeVisible();
   await expect(page.getByText(/Fuente: Comisión Nacional de Energía/)).toBeVisible();
-  await expect(page.getByText(/Fuente: INEGI, DENUE/)).toBeVisible();
+  await expect(page.getByText(/Dirección\. Fuente: INEGI, DENUE/)).toBeVisible();
   // RN-02: el precio de captura del historial se dice con su valor, no se esconde.
   await expect(page.getByText(/Precio dudoso fuera de la gráfica: \$0\.03/)).toBeVisible();
   // RN-03: nunca la razón social, ni en el cuerpo ni en el JSON-LD ni en las metas.
@@ -88,12 +88,26 @@ test('cambio brusco, premium menor que regular y arriba del tope llevan su aviso
   await sinViolaciones(page);
 });
 
+test('sin ubicación válida la ficha lo dice y no ofrece cómo llegar (RF-003)', async ({ page }) => {
+  await page.goto('/gasolineras/baja-california/tecate/calle-ocampo-3-pl-9019-exp-es-2016/');
+  await expect(page.getByText(/La CNE no reporta una ubicación válida/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ir con/ })).toHaveCount(0);
+  expect(
+    (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' '),
+  ).not.toContain('GeoCoordinates');
+  // Sin calle propia, las cercanas sí muestran calles del DENUE: la fuente va igual (RN-09).
+  await page.goto('/gasolineras/baja-california/tecate/gasolinera-pl-9018-exp-es-2016/');
+  await expect(
+    page.getByText(/Calles y colonias\. Fuente: INEGI, DENUE, edición de mayo de 2026/),
+  ).toBeVisible();
+});
+
 test('una dirección sin calle también lleva su fuente del DENUE (RN-09)', async ({ page }) => {
   await page.goto('/gasolineras/baja-california/tecate/gasolinera-pl-9018-exp-es-2016/');
   await expect(page.getByText('Col. El Pedregal')).toBeVisible();
-  await expect(page.getByText(/Fuente: INEGI, DENUE/)).toBeVisible();
+  await expect(page.getByText(/Dirección\. Fuente: INEGI, DENUE/)).toBeVisible();
   await page.goto(TECATE);
-  await expect(page.getByText(/asoció a cada estación por cercanía/)).toBeVisible();
+  await expect(page.getByText(/Calles y colonias\. Fuente: INEGI, DENUE/)).toBeVisible();
 });
 
 test('la URL vieja, un query y una estación de baja responden 301; un permiso inexistente 404', async ({

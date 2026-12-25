@@ -64,6 +64,7 @@ export interface Cercana {
   municipio_slug: string | null;
   regular: number | null;
   regular_banderas: string | null;
+  dir_edicion: string | null;
   /** Banderas de la estación (PREMIUM_MENOR_REGULAR y las de ubicación). */
   estacion_banderas: string;
   distancia_m: number;
@@ -131,7 +132,7 @@ JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AN
 
   // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud.
   cercanas: `
-SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon,
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon, e.dir_edicion,
        e.banderas AS estacion_banderas, en.slug AS estado_slug, m.slug AS municipio_slug,
        p.centavos AS regular, p.banderas AS regular_banderas
 FROM estaciones_publicas e

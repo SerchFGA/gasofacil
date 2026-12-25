@@ -368,8 +368,9 @@ describe('consultas del sitio', () => {
     expect(completa).toEqual(await leerFicha(d1 as never, 'pl-1-exp-es-2015'));
   });
 
-  it('la fecha del dato está entre las consultas del sitio (su plan se revisa)', () => {
-    expect(CONSULTAS_SITIO.fechaDato).toMatch(/ingestas/);
+  it('la fecha del dato se lee con la consulta del catálogo, cuyo plan se revisa', async () => {
+    await leerFechaDato(d1 as never);
+    expect(d1.consultas).toEqual([CONSULTAS_SITIO.fechaDato]);
   });
 
   describe('leerFicha', () => {

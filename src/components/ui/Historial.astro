@@ -14,7 +14,9 @@ const { titulo, tramos, min, max } = Astro.props;
 const ANCHO = 320;
 const ALTO = 72;
 const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
-const desde = tramos.length ? tramos.map((x) => x.desde).sort()[0]! : null;
+// Desde el tramo válido más viejo: uno dudoso no entra a la gráfica ni al texto.
+const validos = tramos.filter((x) => x.centavos >= min && x.centavos <= max);
+const desde = validos.length ? validos.map((x) => x.desde).sort()[0]! : null;
 const cambios = tramos.length - t.omitidos;
 // RN-02: el precio dudoso no se esconde; se dice cuál fue y cuándo.
 const dudosos = tramos

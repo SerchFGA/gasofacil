@@ -175,7 +175,16 @@ const direccion = [
 // FUERA_DE_MEXICO y SIN_COORDENADAS traen (0, 0): sin navegación ni `geo`.
 const punto = tienePunto(e);
 const destino = punto ? `${e.lat},${e.lon}` : null;
+// Con una sola estación, el promedio y el lugar en el municipio son la estación misma.
+const conMunicipio = (ficha.promedios.municipioN.regular ?? 0) > 1;
 const hayDireccion = Boolean(e.calle || e.colonia || e.cp);
+// RN-09: los nombres de las cercanas con calle también vienen del DENUE.
+const cercanasDenue = ficha.cercanas.filter((c) => c.calle);
+const edicionCercanas =
+  cercanasDenue
+    .map((c) => c.dir_edicion)
+    .sort()
+    .at(-1) ?? null;
 // En centavos enteros: un tope como 20.01 no debe volverse 2000.9999.
 const tope = (p: Producto) =>
   p === 'regular'
@@ -231,6 +240,13 @@ const ld = [
 
   <Letrero filas={filas} fecha={fecha} />
 
+  {!punto && (
+    <p class="sin-punto">
+      La CNE no reporta una ubicación válida de esta estación, así que aquí no hay botones para
+      llegar ni gasolineras cercanas.
+    </p>
+  )}
+
   {destino && (
     <nav class="ir" aria-label="Cómo llegar">
       <a
@@ -254,7 +270,7 @@ const ld = [
     <section aria-labelledby="comparacion">
       <h2 id="comparacion">Cómo está contra la zona</h2>
       <dl class="datos">
-        {ficha.posicion && (
+        {conMunicipio && ficha.posicion && (
           <div>
             <dt>Lugar en {mun}</dt>
             <dd>
@@ -265,7 +281,7 @@ const ld = [
           </div>
         )}
         {[
-          { lugar: mun, promedio: ficha.promedios.municipio.regular },
+          { lugar: mun, promedio: conMunicipio ? ficha.promedios.municipio.regular : undefined },
           { lugar: edo, promedio: ficha.promedios.estado.regular },
         ].map(
           (z) =>
@@ -300,6 +316,7 @@ const ld = [
         </p>
       )}
       <ListaEstaciones filas={cercanas} producto="regular" />
+      {cercanasDenue.length > 0 && <FuenteDenue edicion={edicionCercanas} varias />}
     </section>
   )}
 
@@ -345,6 +362,10 @@ const ld = [
   }
   .direccion {
     margin: var(--espacio-2) 0 0;
+    color: var(--color-texto-suave);
+  }
+  .sin-punto {
+    margin: 0;
     color: var(--color-texto-suave);
   }
   .dif {

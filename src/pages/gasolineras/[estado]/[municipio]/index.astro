@@ -4,6 +4,7 @@
 import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
+import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
   leerFechaDato,
@@ -13,7 +14,6 @@ import {
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { avisosPrecio, fueraDeRango } from '../../../../lib/banderas';
-import { edicionDenue } from '../../../../lib/presentacion';
 import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
 import { pesos, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
@@ -92,14 +92,13 @@ filas.sort((a, b) =>
 const masBarata = filas.find((f) => f.centavos !== null && !f.dudoso && f.centavos === minimo);
 
 const fecha = fechaDato ?? '';
-// RN-09: las colonias de la lista vienen del DENUE; la edición más reciente entre las estaciones.
-const conColonia = pagina.estaciones.filter((e) => e.colonia);
-const edicion = edicionDenue(
-  conColonia
+// RN-09: las calles de los nombres y las colonias de la lista vienen del DENUE.
+const delDenue = pagina.estaciones.filter((e) => e.calle || e.colonia);
+const edicion =
+  delDenue
     .map((e) => e.dir_edicion)
     .sort()
-    .at(-1) ?? null,
-);
+    .at(-1) ?? null;
 const base = `/gasolineras/${estado.slug}/${municipio.slug}/`;
 const enlace = (p: Producto, o: string) => `${base}${consulta(p, o)}`;
 const migas = [
@@ -175,12 +174,7 @@ const indexar =
       </ul>
     </nav>
     <ListaEstaciones filas={filas} producto={NOMBRES[producto].toLowerCase()} />
-    {conColonia.length > 0 && (
-      <p class="denue">
-        Colonias. Fuente: INEGI, DENUE{edicion ? `, edición de ${edicion}` : ''}. gasofacil las
-        asoció a cada estación por cercanía y ajustó su formato, así que pueden no ser exactas.
-      </p>
-    )}
+    {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias />}
   </section>
 
   <p class="volver">
@@ -191,11 +185,6 @@ const indexar =
 </Datos>
 
 <style>
-  .denue {
-    font-size: 0.8125rem;
-    color: var(--color-texto-suave);
-    margin: var(--espacio-3) 0 0;
-  }
   h1 {
     font-size: var(--texto-titulo);
     line-height: 1.15;
@@ -263,5 +252,12 @@ const indexar =
   }
   .volver {
     margin: 0;
+  }
+  /* Objetivo táctil de los enlaces sueltos. */
+  .volver a,
+  .resumen a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
   }
 </style>
