@@ -1,4 +1,4 @@
-// Agregados diarios y versión de los datos (T-013 bloque 2, ADR-14). Zona delicada: escribe en
+// Agregados diarios y versión de los datos (T-013 bloque 2, ADR-15). Zona delicada: escribe en
 // producción. Es el último paso de la ingesta diaria:
 //
 // 1. Para la fecha del dato (la última ingesta `cargada`, la misma que muestran las páginas)
@@ -22,12 +22,15 @@ export interface UmbralesAgregados {
   limiteEscriturasDia: number;
   /** Tolerancia entre los precios válidos del país y los precios de la ingesta. */
   variacionConteoPct: number;
+  /** Minutos que una versión publicada puede esperar su purga antes del aviso. */
+  avisoPurgaMin: number;
 }
 
 export function umbralesAgregadosDe(params: Parametros): UmbralesAgregados {
   return {
     limiteEscriturasDia: numero(params, 'LIMITE_ESCRITURAS_DIA'),
     variacionConteoPct: numero(params, 'UMBRAL_VARIACION_CONTEO'),
+    avisoPurgaMin: numero(params, 'AVISO_PURGA_MIN'),
   };
 }
 
@@ -44,10 +47,8 @@ export interface ResumenAgregados {
 /** Lo que los pasos previos dejaron en su resumen JSON (solo se leen estos dos campos). */
 export type ResumenPaso = { estado?: unknown; filasEscritas?: unknown } | null;
 
-const AVISO_PURGA_MS = 60 * 60 * 1000;
-
 export const CONSULTAS_AGREGADOS = {
-  fecha: `SELECT fecha_cne, precios FROM ingestas WHERE estado = 'cargada'
+  fecha: `SELECT fecha_cne, precios, cargada_en FROM ingestas WHERE estado = 'cargada'
     ORDER BY fecha_cne DESC LIMIT 1`,
   // Paginada por llave. Las mismas condiciones que VIGENTE y VALIDO de las páginas.
   precios: `SELECT p.place_id, p.producto, p.centavos, e.cve_ent, e.cve_mun
@@ -56,8 +57,21 @@ export const CONSULTAS_AGREGADOS = {
       AND instr(',' || p.banderas || ',', ',FUERA_DE_RANGO,') = 0
       AND (p.place_id, p.producto) > (?, ?)
     ORDER BY p.place_id, p.producto LIMIT ?`,
-  guardados: `SELECT ambito, clave, producto, minimo, mediana, promedio, n
-    FROM agregados_diarios WHERE fecha_cne = ? AND ambito IN ('pais', 'estado', 'municipio')`,
+  // Por la llave primaria (ámbito, clave, producto, fecha) con las claves del catálogo: filtrar
+  // solo por fecha recorrería todo el historial, que crece unas 7,000 filas por día.
+  guardados: `SELECT ambito, clave, producto, minimo, mediana, promedio, n FROM agregados_diarios
+    WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel') AND fecha_cne = ?1
+  UNION ALL
+  SELECT ambito, clave, producto, minimo, mediana, promedio, n FROM agregados_diarios
+    WHERE ambito = 'estado' AND clave IN (SELECT cve_ent FROM entidades)
+      AND producto IN ('regular', 'premium', 'diesel') AND fecha_cne = ?1
+  UNION ALL
+  SELECT ambito, clave, producto, minimo, mediana, promedio, n FROM agregados_diarios
+    WHERE ambito = 'municipio' AND clave IN (SELECT cvegeo FROM municipios)
+      AND producto IN ('regular', 'premium', 'diesel') AND fecha_cne = ?1`,
+  // ¿Ya hay agregados de esa fecha? Una fila por la llave primaria.
+  hayDeLaFecha: `SELECT 1 AS hay FROM agregados_diarios
+    WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel') AND fecha_cne = ? LIMIT 1`,
   version: 'SELECT clave, valor, actualizada FROM version_datos',
 } as const;
 
@@ -160,12 +174,13 @@ export async function correrAgregados(e: {
   if (
     e.revisarPurga &&
     pub.valor !== pur.valor &&
-    e.ahora.getTime() - Date.parse(String(pub.actualizada)) > AVISO_PURGA_MS
+    e.ahora.getTime() - Date.parse(String(pub.actualizada)) > u.avisoPurgaMin * 60_000
   )
     resumen.motivos.push(
-      `La versión publicada el ${String(pub.actualizada)} lleva más de una hora sin purgarse: revisa el cron del Worker.`,
+      `La versión publicada el ${String(pub.actualizada)} lleva más de ${u.avisoPurgaMin} minutos sin purgarse: revisa el cron del Worker.`,
     );
 
+  let pendiente = false;
   const [ingesta] = await base.leer(CONSULTAS_AGREGADOS.fecha, []);
   let sentencias: Sentencia[] = [];
   if (!ingesta) {
@@ -173,6 +188,20 @@ export async function correrAgregados(e: {
   } else {
     const fecha = String(ingesta.fecha_cne);
     resumen.fecha = fecha;
+    // Una carga posterior a la última publicación: la corrida anterior se cortó después de escribir
+    // y antes de publicar. Se publica aunque esta no escriba nada.
+    const cargada =
+      ingesta.cargada_en === null || ingesta.cargada_en === undefined
+        ? null
+        : String(ingesta.cargada_en);
+    pendiente = cargada !== null && Date.parse(cargada) > Date.parse(String(pub.actualizada));
+    // Intento sin cambios (sin-cambio, ya-cargada) con los agregados de la fecha ya escritos: nada
+    // que recalcular. Ahorra leer los ~37,000 precios en tres de los cuatro intentos del día.
+    const yaEscritos =
+      !pendiente &&
+      !debePublicar(e.resumenes, e.huboFalla, 0) &&
+      (await base.leer(CONSULTAS_AGREGADOS.hayDeLaFecha, [fecha])).length > 0;
+    if (yaEscritos) return resumen;
     const precios = await leerPrecios(base, e.pagina ?? PAGINA);
 
     const grupos = new Map<
@@ -249,23 +278,25 @@ export async function correrAgregados(e: {
     }
     resumen.filasEstimadas = sentencias.length;
 
-    // Compuertas antes de escribir.
+    // Compuertas antes de escribir. El aviso de purga va aparte: no detiene la escritura.
+    const compuertas: string[] = [];
     const enPais = PRODUCTOS.reduce(
       (a, p) => a + (grupos.get(llave('pais', 'MX', p))?.c.length ?? 0),
       0,
     );
     const esperados = Number(ingesta.precios);
     if (enPais < esperados * (1 - u.variacionConteoPct / 100))
-      resumen.motivos.push(
+      compuertas.push(
         `El país cuenta ${enPais} precios válidos y la ingesta del ${fecha} trajo ${esperados}: la diferencia pasa de ${u.variacionConteoPct}%.`,
       );
     const [hoy] = await base.leer(CONSULTAS.escritasHoy, [e.ahora.toISOString().slice(0, 10)]);
     const yaHoy = Number(hoy?.n ?? 0);
     if (resumen.filasEstimadas + 1 + yaHoy > u.limiteEscriturasDia)
-      resumen.motivos.push(
+      compuertas.push(
         `Los agregados escribirían ${resumen.filasEstimadas} filas y hoy (UTC) la ingesta ya escribió ${yaHoy}; el límite de escrituras es ${u.limiteEscriturasDia}.`,
       );
-    if (resumen.motivos.some((m) => !m.includes('purgarse'))) {
+    if (compuertas.length > 0) {
+      resumen.motivos.push(...compuertas);
       sentencias = [];
       resumen.estado = 'abortada';
     }
@@ -276,7 +307,7 @@ export async function correrAgregados(e: {
     resumen.estado = 'escrita';
   }
   // El marcador va aparte y al final: solo después de que los datos quedaron escritos.
-  if (debePublicar(e.resumenes, e.huboFalla, resumen.filasEscritas)) {
+  if (pendiente || debePublicar(e.resumenes, e.huboFalla, resumen.filasEscritas)) {
     const momento = e.ahora.toISOString();
     await base.escribir([{ sql: PUBLICAR, params: [momento, momento], filas: 1 }]);
     resumen.publicada = true;

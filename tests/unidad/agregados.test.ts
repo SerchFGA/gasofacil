@@ -15,7 +15,7 @@ import { d1Binding } from './apoyo/d1-binding';
 import { baseHasta } from './apoyo/migraciones';
 
 const AHORA = new Date('2026-12-25T00:31:00Z');
-const UMBRALES = { limiteEscriturasDia: 200_000, variacionConteoPct: 10 };
+const UMBRALES = { limiteEscriturasDia: 200_000, variacionConteoPct: 10, avisoPurgaMin: 60 };
 
 function base(): DatabaseSync {
   const db = baseHasta('0006_version_datos.sql');
@@ -171,7 +171,8 @@ describe('correrAgregados', () => {
     db.exec(
       "UPDATE precios_actuales SET centavos = 2420 WHERE place_id = 5 AND producto = 'regular'",
     );
-    const r = await correr(db);
+    // En producción un precio solo cambia con una ingesta cargada.
+    const r = await correr(db, { resumenes: [{ estado: 'cargada', filasEscritas: 1 }] });
     // Tecate, Baja California y el país (regular).
     expect(r.filasEstimadas).toBe(3);
     expect(fila(db, 'municipio', '02003', 'regular')!.promedio).toBe(2420);
@@ -181,7 +182,7 @@ describe('correrAgregados', () => {
     const db = base();
     await correr(db);
     db.exec("UPDATE precios_actuales SET ausente_desde = '2026-12-24' WHERE place_id = 6");
-    await correr(db);
+    await correr(db, { resumenes: [{ estado: 'cargada', filasEscritas: 1 }] });
     expect(fila(db, 'municipio', '14039', 'regular')).toMatchObject({
       n: 0,
       minimo: null,
@@ -244,11 +245,59 @@ describe('correrAgregados', () => {
     );
     const r = await correr(db, { revisarPurga: true });
     expect(r.motivos.join(' ')).toMatch(/purg/);
+    // El aviso no es una compuerta: los agregados igual se escriben y la versión se publica.
+    expect(r.estado).toBe('escrita');
+    expect(r.publicada).toBe(true);
     // Sin el aviso encendido, nada.
     db.exec(
       "UPDATE version_datos SET valor = 'v1', actualizada = '2026-12-24T22:00:00Z' WHERE clave = 'publicada'",
     );
     expect((await correr(db)).motivos).toEqual([]);
+  });
+
+  it('lee los agregados guardados por la llave primaria, nunca recorriendo el historial', () => {
+    const db = base();
+    const plan = (
+      db.prepare(`EXPLAIN QUERY PLAN ${CONSULTAS_AGREGADOS.guardados}`).all('2026-12-24') as {
+        detail: string;
+      }[]
+    ).map((f) => f.detail);
+    const sobreAgregados = plan.filter((d) => /agregados_diarios/.test(d));
+    expect(sobreAgregados.length).toBeGreaterThan(0);
+    for (const d of sobreAgregados)
+      expect(d).toMatch(
+        /SEARCH agregados_diarios USING PRIMARY KEY \(ambito=\? AND clave=\? AND producto=\? AND fecha_cne=\?\)/,
+      );
+  });
+
+  it('en un intento sin cambios sale temprano: no lee los precios', async () => {
+    const db = base();
+    await correr(db);
+    const b = baseSqlite(db);
+    const leidas: string[] = [];
+    const r = await correrAgregados({
+      base: { ...b, leer: (sql, p) => (leidas.push(sql), b.leer(sql, p)) },
+      umbrales: UMBRALES,
+      ahora: new Date('2026-12-25T01:31:00Z'),
+      resumenes: [{ estado: 'ya-cargada' }],
+      huboFalla: false,
+      revisarPurga: false,
+    });
+    expect(r.estado).toBe('sin-cambio');
+    expect(r.publicada).toBe(false);
+    expect(leidas).not.toContain(CONSULTAS_AGREGADOS.precios);
+  });
+
+  it('publica si la última carga es posterior a la última publicación (corte tras escribir)', async () => {
+    const db = base();
+    await correr(db);
+    // Los agregados quedaron escritos pero la publicación falló: publicada sigue vieja.
+    db.exec(
+      "UPDATE version_datos SET valor = 'inicial', actualizada = '2026-12-24T00:00:00Z' WHERE clave = 'publicada'",
+    );
+    const r = await correr(db, { resumenes: [{ estado: 'ya-cargada' }] });
+    expect(r.filasEscritas).toBe(0);
+    expect(r.publicada).toBe(true);
   });
 
   it('las consultas no imprimen ni devuelven la razón social', () => {

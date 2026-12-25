@@ -1,4 +1,4 @@
--- T-013 bloque 2 (ADR-14): versión de los datos para purgar la caché de las páginas.
+-- T-013 bloque 2 (ADR-15): versión de los datos para purgar la caché de las páginas.
 -- `publicada` la mueve el último paso de la ingesta diaria cuando escribió algo; `purgada` la
 -- guarda el cron del Worker después de purgar la etiqueta `datos` con éxito. Si difieren, el cron
 -- purga. Solo agrega: una tabla de dos filas, sin índices nuevos.
