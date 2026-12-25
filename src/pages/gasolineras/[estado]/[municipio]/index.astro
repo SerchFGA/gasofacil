@@ -136,10 +136,13 @@ const indexar =
       <p class="cifra">{minimo === null ? 'Sin dato' : pesos(minimo)}</p>
       {masBarata && <a href={masBarata.ruta}>{masBarata.nombre}</a>}
     </div>
-    <div>
-      <p class="etiqueta">Promedio en {municipio.nombre}</p>
-      <p class="cifra">{promedio === null ? 'Sin dato' : pesos(promedio)}</p>
-    </div>
+    {/* Con una sola estación el promedio es ella misma: no se muestra. */}
+    {validos.length > 1 && (
+      <div>
+        <p class="etiqueta">Promedio en {municipio.nombre}</p>
+        <p class="cifra">{pesos(promedio!)}</p>
+      </div>
+    )}
   </section>
 
   <section aria-labelledby="lista">
@@ -174,7 +177,7 @@ const indexar =
       </ul>
     </nav>
     <ListaEstaciones filas={filas} producto={NOMBRES[producto].toLowerCase()} />
-    {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias />}
+    {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias="Calles y colonias" />}
   </section>
 
   <p class="volver">

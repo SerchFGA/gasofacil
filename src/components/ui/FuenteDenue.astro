@@ -5,15 +5,15 @@ import { edicionDenue } from '../../lib/presentacion';
 
 interface Props {
   edicion: string | null;
-  /** Para una lista: calles y colonias de varias estaciones. */
-  varias?: boolean;
+  /** Para una lista de varias estaciones: lo que muestra del DENUE («Calles», «Calles y colonias»). */
+  varias?: string;
 }
 const edicion = edicionDenue(Astro.props.edicion);
-const varias = Astro.props.varias ?? false;
+const varias = Astro.props.varias ?? null;
 ---
 
 <p class="denue">
-  {varias ? 'Calles y colonias' : 'Dirección'}. Fuente: INEGI, DENUE
+  {varias ?? 'Dirección'}. Fuente: INEGI, DENUE
   {edicion ? `, edición de ${edicion}` : ''}.{' '}
   {varias
     ? 'gasofacil las asoció a cada estación por cercanía y ajustó su formato, así que pueden no ser exactas.'
@@ -24,6 +24,6 @@ const varias = Astro.props.varias ?? false;
   .denue {
     font-size: 0.8125rem;
     color: var(--color-texto-suave);
-    margin: 0;
+    margin: var(--espacio-3) 0 0;
   }
 </style>

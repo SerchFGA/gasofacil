@@ -37,7 +37,16 @@ test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ pa
   await expect(page.locator('.letrero').getByText('$23.09')).toBeVisible();
   await expect(page.getByText(/Dato de la CNE del 23 de diciembre de 2026/)).toBeVisible();
   await expect(page.getByText(/Fuente: Comisión Nacional de Energía/)).toBeVisible();
-  await expect(page.getByText(/Dirección\. Fuente: INEGI, DENUE/)).toBeVisible();
+  // RN-09: fuente, edición y el aviso de que gasofacil asoció y ajustó la dirección.
+  await expect(
+    page.getByText(
+      /Dirección\. Fuente: INEGI, DENUE, edición de mayo de 2026\. gasofacil la asoció a esta estación por cercanía y ajustó su formato/,
+    ),
+  ).toBeVisible();
+  // El historial cuenta desde el tramo válido más viejo, no desde el dudoso del 13.
+  await expect(page.locator('figure.historial').filter({ hasText: 'Regular' })).toContainText(
+    'desde el 15 de diciembre de 2026',
+  );
   // RN-02: el precio de captura del historial se dice con su valor, no se esconde.
   await expect(page.getByText(/Precio dudoso fuera de la gráfica: \$0\.03/)).toBeVisible();
   // RN-03: nunca la razón social, ni en el cuerpo ni en el JSON-LD ni en las metas.
@@ -95,10 +104,14 @@ test('sin ubicación válida la ficha lo dice y no ofrece cómo llegar (RF-003)'
   expect(
     (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' '),
   ).not.toContain('GeoCoordinates');
+  await expect(page.getByRole('heading', { name: 'Gasolineras cercanas' })).toHaveCount(0);
+  await sinViolaciones(page);
   // Sin calle propia, las cercanas sí muestran calles del DENUE: la fuente va igual (RN-09).
   await page.goto('/gasolineras/baja-california/tecate/gasolinera-pl-9018-exp-es-2016/');
   await expect(
-    page.getByText(/Calles y colonias\. Fuente: INEGI, DENUE, edición de mayo de 2026/),
+    page.getByText(
+      /^Calles\. Fuente: INEGI, DENUE, edición de mayo de 2026\. gasofacil las asoció a cada estación por cercanía/,
+    ),
   ).toBeVisible();
 });
 
@@ -107,7 +120,22 @@ test('una dirección sin calle también lleva su fuente del DENUE (RN-09)', asyn
   await expect(page.getByText('Col. El Pedregal')).toBeVisible();
   await expect(page.getByText(/Dirección\. Fuente: INEGI, DENUE/)).toBeVisible();
   await page.goto(TECATE);
-  await expect(page.getByText(/Calles y colonias\. Fuente: INEGI, DENUE/)).toBeVisible();
+  await expect(
+    page.getByText(
+      /Calles y colonias\. Fuente: INEGI, DENUE, edición de mayo de 2026\. gasofacil las asoció a cada estación por cercanía y ajustó su formato/,
+    ),
+  ).toBeVisible();
+});
+
+test('con una sola estación no hay promedio ni lugar en el municipio: serían la estación misma', async ({
+  page,
+}) => {
+  await page.goto('/gasolineras/jalisco/guadalajara/av-vallarta-2000-pl-9013-exp-es-2016/');
+  await expect(page.locator('.letrero').getByText('$23.50')).toBeVisible();
+  await expect(page.getByText(/Lugar en Guadalajara/)).toHaveCount(0);
+  await expect(page.getByText(/Promedio de la regular en Guadalajara/)).toHaveCount(0);
+  await page.goto('/gasolineras/jalisco/guadalajara/');
+  await expect(page.getByText(/Promedio en Guadalajara/)).toHaveCount(0);
 });
 
 test('la URL vieja, un query y una estación de baja responden 301; un permiso inexistente 404', async ({
