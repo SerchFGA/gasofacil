@@ -24,7 +24,9 @@ describe('siembra local', () => {
     expect(fuente).not.toMatch(/--remote|remote:/);
     expect(fuente.match(/execFileSync\(/g)).toHaveLength(1); // una sola llamada a cf
     // Y esa llamada usa los argumentos de argumentosAplicar, no unos armados a mano.
-    expect(fuente).toMatch(/execFileSync\(process\.execPath, \[cf, \.\.\.argumentosAplicar\(id, carpeta\)\]/);
+    expect(fuente).toMatch(
+      /execFileSync\(process\.execPath, \[cf, \.\.\.argumentosAplicar\(id, carpeta\)\]/,
+    );
   });
 
   it('se niega a correr con un token de Cloudflare en el entorno', () => {
