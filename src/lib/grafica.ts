@@ -1,0 +1,53 @@
+// Gráfica escalonada del precio en el tiempo, como trazo SVG generado en servidor (RF-004).
+// RN-02: un tramo fuera del rango válido no se dibuja y se cuenta en `omitidos`, para que la
+// página diga que hubo un precio dudoso en lugar de pintarlo como una caída real.
+
+export interface Tramo {
+  desde: string;
+  hasta: string;
+  centavos: number;
+}
+
+export interface Lienzo {
+  /** Rango válido en centavos (PRECIO_MIN_VALIDO y PRECIO_MAX_VALIDO por 100). */
+  min: number;
+  max: number;
+  ancho: number;
+  alto: number;
+}
+
+export interface Trazo {
+  d: string;
+  omitidos: number;
+  minimo: number | null;
+  maximo: number | null;
+}
+
+const dia = (f: string) => Date.parse(`${f.slice(0, 10)}T00:00:00Z`) / 86_400_000;
+const r = (n: number) => Math.round(n * 10) / 10;
+
+export function trazoEscalonado(tramos: Tramo[], l: Lienzo): Trazo {
+  const validos = tramos
+    .filter((t) => t.centavos >= l.min && t.centavos <= l.max)
+    .sort((a, b) => a.desde.localeCompare(b.desde));
+  const omitidos = tramos.length - validos.length;
+  if (validos.length === 0) return { d: '', omitidos, minimo: null, maximo: null };
+
+  const x0 = dia(validos[0]!.desde);
+  const x1 = Math.max(...validos.map((t) => dia(t.hasta)));
+  const minimo = Math.min(...validos.map((t) => t.centavos));
+  const maximo = Math.max(...validos.map((t) => t.centavos));
+  const x = (f: string) => r(x1 === x0 ? 0 : ((dia(f) - x0) / (x1 - x0)) * l.ancho);
+  // Sin variación, la línea va a media altura; con variación, el máximo arriba.
+  const y = (c: number) =>
+    r(maximo === minimo ? l.alto / 2 : l.alto - ((c - minimo) / (maximo - minimo)) * l.alto);
+
+  let d = `M${x(validos[0]!.desde)} ${y(validos[0]!.centavos)}`;
+  validos.forEach((t, i) => {
+    // Un hueco (el producto no se reportó) corta la línea en lugar de unir los tramos.
+    if (i > 0 && dia(t.desde) > dia(validos[i - 1]!.hasta)) d += `M${x(t.desde)} ${y(t.centavos)}`;
+    else if (i > 0) d += `V${y(t.centavos)}`;
+    d += `H${x(t.hasta)}`;
+  });
+  return { d, omitidos, minimo, maximo };
+}

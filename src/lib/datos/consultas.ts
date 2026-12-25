@@ -8,6 +8,7 @@
 // muestra con su aviso (RN-02) pero no cuenta en promedios, posición, mínimo ni orden (decisión de
 // Sergio, 2026-12-17).
 import parametros from '../../../config/parametros.json';
+import { tienePunto } from '../banderas';
 
 /** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
 export interface BaseDatos {
@@ -63,6 +64,9 @@ export interface Cercana {
   municipio_slug: string | null;
   regular: number | null;
   regular_banderas: string | null;
+  dir_edicion: string | null;
+  /** Banderas de la estación (PREMIUM_MENOR_REGULAR y las de ubicación). */
+  estacion_banderas: string;
   distancia_m: number;
 }
 
@@ -73,6 +77,8 @@ export interface Ficha {
   precios: PrecioFicha[];
   promedios: {
     municipio: Partial<Record<Producto, number>>;
+    /** Estaciones que entran al promedio municipal, por producto. */
+    municipioN: Partial<Record<Producto, number>>;
     estado: Partial<Record<Producto, number>>;
   };
   posicion: { lugar: number; total: number } | null;
@@ -83,11 +89,12 @@ export interface Ficha {
 // Condiciones reutilizadas. `p` es el alias de precios_actuales en cada consulta.
 const VIGENTE = 'p.ausente_desde IS NULL';
 const VALIDO = `${VIGENTE} AND instr(',' || p.banderas || ',', ',FUERA_DE_RANGO,') = 0`;
-// Banderas de estación que dejan las coordenadas sin sentido (todas en (0, 0) el 2026-12-17).
-const SIN_PUNTO = /(^|,)(SIN_COORDENADAS|FUERA_DE_MEXICO)(,|$)/;
 
 /** SQL de las páginas, exportado para que las pruebas revisen su plan de consulta. */
 export const CONSULTAS_SITIO = {
+  // ingestas tiene una fila por día (unas 365 al año); la fecha del dato es la última cargada.
+  fechaDato: `SELECT fecha_cne AS fecha FROM ingestas WHERE estado = 'cargada'
+    ORDER BY fecha_cne DESC LIMIT 1`,
   estacion: `
 SELECT e.place_id, e.permiso, e.lat, e.lon, e.cve_ent, e.cve_mun, e.baja, e.banderas,
        e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia, e.cp, e.dir_edicion,
@@ -104,7 +111,7 @@ SELECT p.producto, p.centavos, p.desde, p.banderas FROM precios_actuales p
 WHERE p.place_id = ?1 AND ${VIGENTE} ORDER BY p.producto`,
 
   promedioMunicipio: `
-SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos
+SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos, COUNT(*) AS n
 FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
 WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL AND ${VALIDO}
 GROUP BY p.producto`,
@@ -125,8 +132,8 @@ JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AN
 
   // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud.
   cercanas: `
-SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon,
-       en.slug AS estado_slug, m.slug AS municipio_slug,
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon, e.dir_edicion,
+       e.banderas AS estacion_banderas, en.slug AS estado_slug, m.slug AS municipio_slug,
        p.centavos AS regular, p.banderas AS regular_banderas
 FROM estaciones_publicas e
 LEFT JOIN entidades en ON en.cve_ent = e.cve_ent
@@ -167,8 +174,8 @@ WHERE en.slug = ?1 AND m.slug = ?2`,
 
   // Las válidas primero, de la regular más barata a la más cara; sin precio o FUERA_DE_RANGO al final.
   estacionesMunicipio: `
-SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.colonia,
-       p.centavos AS regular, p.banderas AS regular_banderas,
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.colonia, e.dir_edicion,
+       e.banderas AS estacion_banderas, p.centavos AS regular, p.banderas AS regular_banderas,
        pp.centavos AS premium, pp.banderas AS premium_banderas,
        pd.centavos AS diesel, pd.banderas AS diesel_banderas
 FROM estaciones_publicas e
@@ -194,6 +201,11 @@ LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regula
 WHERE m.cve_ent = ?1
 GROUP BY m.cve_mun, m.nombre, m.slug
 ORDER BY m.nombre`,
+  // Las 32 entidades por su llave (rango del catálogo del INEGI): el inicio no recorre estaciones.
+  entidades: `
+SELECT cve_ent, nombre, slug FROM entidades
+WHERE cve_ent BETWEEN '01' AND '32'
+ORDER BY nombre`,
 } as const;
 
 const RADIO_TIERRA_M = 6371000;
@@ -209,9 +221,9 @@ export function distanciaM(lat1: number, lon1: number, lat2: number, lon2: numbe
   return Math.round(2 * RADIO_TIERRA_M * Math.asin(Math.sqrt(a)));
 }
 
-const porProducto = (filas: unknown[]) =>
+const porProducto = (filas: unknown[], campo: 'centavos' | 'n' = 'centavos') =>
   Object.fromEntries(
-    (filas as { producto: Producto; centavos: number }[]).map((f) => [f.producto, f.centavos]),
+    (filas as Record<string, unknown>[]).map((f) => [f.producto, Number(f[campo])]),
   ) as Partial<Record<Producto, number>>;
 
 const lugar = (cve: string | null, nombre: unknown, slug: unknown): Lugar | null =>
@@ -239,11 +251,18 @@ function cajaCercanas(db: BaseDatos, id: number, lat: number, lon: number, km: n
     );
 }
 
+/** Lo que la ficha necesita para decidir su 301 o su 404, en una sola lectura. */
+export type EstacionBase = Pick<Ficha, 'estacion' | 'estado' | 'municipio'>;
+
 /**
- * Ficha por el segmento de permiso de la URL (`pl-658-exp-es-2015`, sin importar mayúsculas). Si
- * el permiso se repite, gana la activa de menor `place_id`.
+ * Estación y catálogo por el segmento de permiso de la URL (`pl-658-exp-es-2015`, sin importar
+ * mayúsculas). Si el permiso se repite, gana la activa de menor `place_id`. La página decide con
+ * esto el 301 o el 404 antes de leer precios, promedios, cercanas e historial.
  */
-export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha | null> {
+export async function leerEstacionFicha(
+  db: BaseDatos,
+  segmento: string,
+): Promise<EstacionBase | null> {
   const fila = await db
     .prepare(CONSULTAS_SITIO.estacion)
     .bind(segmento.trim().toLowerCase())
@@ -252,14 +271,27 @@ export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha 
     >();
   if (!fila) return null;
   const { ent_nombre, ent_slug, mun_nombre, mun_slug, ...estacion } = fila;
+  return {
+    estacion,
+    estado: lugar(estacion.cve_ent, ent_nombre, ent_slug),
+    municipio: lugar(estacion.cve_mun, mun_nombre, mun_slug),
+  };
+}
+
+/** Ficha completa por el segmento de permiso de la URL. */
+export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha | null> {
+  const base = await leerEstacionFicha(db, segmento);
+  return base ? completarFicha(db, base) : null;
+}
+
+/** Precios, promedios, posición, cercanas e historial de una estación ya leída. */
+export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise<Ficha> {
+  const { estacion } = base;
   const { place_id: id, cve_ent: ent, cve_mun: mun } = estacion;
   const n = parametros.ESTACIONES_CERCANAS;
   const cajas = parametros.CERCANAS_CAJAS_KM;
   // Sin un punto que sirva no hay cercanas: la caja va vacía (mínimo mayor que el máximo).
-  const punto =
-    estacion.lat !== null && estacion.lon !== null && !SIN_PUNTO.test(estacion.banderas)
-      ? { lat: estacion.lat, lon: estacion.lon }
-      : null;
+  const punto = tienePunto(estacion) ? { lat: estacion.lat!, lon: estacion.lon! } : null;
   const primera = punto
     ? cajaCercanas(db, id, punto.lat, punto.lon, cajas[0]!)
     : db.prepare(CONSULTAS_SITIO.cercanas).bind(1, 0, 1, 0, id, 0, 0, 0, 1);
@@ -299,11 +331,13 @@ export async function leerFicha(db: BaseDatos, segmento: string): Promise<Ficha 
 
   const pos = posicion!.results[0] as { lugar: number | null; total: number } | undefined;
   return {
-    estacion,
-    estado: lugar(ent, ent_nombre, ent_slug),
-    municipio: lugar(mun, mun_nombre, mun_slug),
+    ...base,
     precios: precios!.results as PrecioFicha[],
-    promedios: { municipio: porProducto(promMun!.results), estado: porProducto(promEdo!.results) },
+    promedios: {
+      municipio: porProducto(promMun!.results),
+      municipioN: porProducto(promMun!.results, 'n'),
+      estado: porProducto(promEdo!.results),
+    },
     posicion:
       pos && pos.lugar !== null && pos.total > 0 ? { lugar: pos.lugar, total: pos.total } : null,
     cercanas,
@@ -318,6 +352,8 @@ export interface EstacionLista {
   calle: string | null;
   numero: string | null;
   colonia: string | null;
+  dir_edicion: string | null;
+  estacion_banderas: string;
   regular: number | null;
   regular_banderas: string | null;
   premium: number | null;
@@ -364,6 +400,8 @@ export interface MunicipioResumen extends Lugar {
 export interface PaginaEstado {
   estado: Lugar;
   municipios: MunicipioResumen[];
+  /** Promedio estatal por producto, con las mismas reglas que la ficha. */
+  promedio: Partial<Record<Producto, number>>;
 }
 
 /** Estado por slug, con sus municipios que tienen estaciones activas. */
@@ -373,13 +411,17 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
     .bind(estadoSlug)
     .first<{ cve_ent: string; nombre: string; slug: string }>();
   if (!e) return null;
-  const { results } = await db.prepare(CONSULTAS_SITIO.municipiosEstado).bind(e.cve_ent).all<{
+  const [mun, prom] = await db.batch([
+    db.prepare(CONSULTAS_SITIO.municipiosEstado).bind(e.cve_ent),
+    db.prepare(CONSULTAS_SITIO.promedioEstado).bind(e.cve_ent),
+  ]);
+  const results = mun!.results as {
     cve_mun: string;
     nombre: string;
     slug: string;
     n_activas: number;
     regular_min: number | null;
-  }>();
+  }[];
   return {
     estado: { cve: e.cve_ent, nombre: e.nombre, slug: e.slug },
     municipios: results.map((m) => ({
@@ -389,5 +431,27 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
       estaciones: m.n_activas,
       regular_min: m.regular_min,
     })),
+    promedio: porProducto(prom!.results),
   };
+}
+
+/**
+ * Fecha del dato de la CNE que muestran las páginas (RN-01): el último día cargado. Un intento
+ * `sin-cambio` no cuenta: es el archivo del día anterior porque la CNE aún no publica. Es la misma
+ * fecha que usan los agregados (scripts/ingesta/agregados.ts).
+ */
+export async function leerFechaDato(db: BaseDatos): Promise<string | null> {
+  const f = await db.prepare(CONSULTAS_SITIO.fechaDato).first<{ fecha: string | null }>();
+  return f?.fecha ?? null;
+}
+
+/** Las entidades para el inicio, por nombre. */
+export async function leerEntidades(db: BaseDatos): Promise<Lugar[]> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.entidades)
+    .all<{ cve_ent: string; nombre: string; slug: string }>();
+  // SQLite ordena por bytes («Michoacán» antes de «México»); el orden de lectura es el del español.
+  return results
+    .map((e) => ({ cve: e.cve_ent, nombre: e.nombre, slug: e.slug }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
 }

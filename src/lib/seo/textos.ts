@@ -1,0 +1,73 @@
+// Títulos y descripciones de las páginas de datos (skill seo-programatico). La descripción lleva
+// una cifra real y la fecha del dato; el título no pasa de MAX_TITULO.
+import { fechaLarga, pesos } from '../presentacion';
+
+const MARCA = ' | gasofacil';
+const MAX_TITULO = 70;
+
+function recortar(texto: string, max: number): string {
+  return texto.length <= max ? texto : `${texto.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** Plantilla larga si cabe; si no, la corta («precio hoy»); si tampoco, el nombre recortado. */
+export function tituloFicha(nombre: string, municipio: string): string {
+  const largo = `${nombre} en ${municipio}: precio de gasolina hoy${MARCA}`;
+  if (largo.length <= MAX_TITULO) return largo;
+  const corto = `${nombre}, ${municipio}: precio hoy${MARCA}`;
+  if (corto.length <= MAX_TITULO) return corto;
+  return `${recortar(nombre, MAX_TITULO - MARCA.length)}${MARCA}`;
+}
+
+/** La primera plantilla que cabe en MAX_TITULO; si ninguna, la última recortada. */
+function primeraQueCabe(plantillas: string[]): string {
+  const cabe = plantillas.find((t) => t.length + MARCA.length <= MAX_TITULO);
+  return `${cabe ?? recortar(plantillas.at(-1)!, MAX_TITULO - MARCA.length)}${MARCA}`;
+}
+
+export function tituloMunicipio(municipio: string, estado: string): string {
+  return primeraQueCabe([
+    `Gasolineras en ${municipio}, ${estado}: precios de hoy`,
+    `Gasolineras en ${municipio}: precios de hoy`,
+    `Gasolineras en ${municipio}`,
+  ]);
+}
+
+export function tituloEstado(estado: string): string {
+  return primeraQueCabe([`Gasolineras en ${estado}: precios de hoy`, `Gasolineras en ${estado}`]);
+}
+
+/** « Dato de la CNE del 23 de diciembre de 2026.», o nada si todavía no hay carga. */
+function delDato(fecha: string, cola = '.'): string {
+  return fecha ? ` Dato de la CNE del ${fechaLarga(fecha)}${cola}` : '';
+}
+
+export function descripcionFicha(d: {
+  nombre: string;
+  municipio: string;
+  regular: number | null;
+  fecha: string;
+}): string {
+  const precio = d.regular === null ? '' : ` Regular a ${pesos(d.regular)}.`;
+  return `Precio de gasolina y diésel en ${d.nombre}, ${d.municipio}.${precio}${delDato(d.fecha, ', comparado con las cercanas.')}`;
+}
+
+export function descripcionMunicipio(d: {
+  municipio: string;
+  estado: string;
+  n: number;
+  minimo: number | null;
+  fecha: string;
+}): string {
+  const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
+  return `${d.n} gasolineras en ${d.municipio}, ${d.estado}, ordenadas por precio.${min}${delDato(d.fecha)}`;
+}
+
+export function descripcionEstado(d: {
+  estado: string;
+  n: number;
+  minimo: number | null;
+  fecha: string;
+}): string {
+  const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
+  return `Precios de gasolina en ${d.n} gasolineras de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
+}

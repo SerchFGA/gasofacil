@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import {
   CONSULTAS_SITIO,
+  leerEntidades,
+  completarFicha,
+  leerEstacionFicha,
   leerEstado,
+  leerFechaDato,
   leerFicha,
   leerMunicipio,
 } from '../../src/lib/datos/consultas';
@@ -333,6 +337,42 @@ describe('consultas del sitio', () => {
     d1 = d1Binding(db);
   });
 
+  it('entidades del inicio, por nombre', async () => {
+    const e = await leerEntidades(d1 as never);
+    expect(e.length).toBeGreaterThan(0);
+    expect(e.map((x) => x.nombre)).toEqual(
+      [...e.map((x) => x.nombre)].sort((a, b) => a.localeCompare(b)),
+    );
+    expect(e[0]).toHaveProperty('slug');
+  });
+
+  it('fecha del dato: el último día cargado; sin-cambio es el archivo de ayer y no cuenta', async () => {
+    expect(await leerFechaDato(d1 as never)).toBeNull();
+    const ins = db.prepare(
+      `INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada)
+       VALUES (?, 'a', 'b', ?, 1, 1, 0, 0, '2026-12-20T00:00:00Z')`,
+    );
+    ins.run('2026-12-20', 'cargada');
+    ins.run('2026-12-21', 'sin-cambio');
+    ins.run('2026-12-22', 'abortada');
+    expect(await leerFechaDato(d1 as never)).toBe('2026-12-20');
+  });
+
+  it('la ficha se decide con una sola lectura: estación y catálogo, antes de lo demás', async () => {
+    const base = (await leerEstacionFicha(d1 as never, 'pl-1-exp-es-2015'))!;
+    expect(d1.consultas).toHaveLength(1);
+    expect(base.estacion.place_id).toBe(1);
+    expect(base.municipio?.slug).toBe('aguascalientes');
+    expect(await leerEstacionFicha(d1 as never, 'pl-999-exp-es-1999')).toBeNull();
+    const completa = await completarFicha(d1 as never, base);
+    expect(completa).toEqual(await leerFicha(d1 as never, 'pl-1-exp-es-2015'));
+  });
+
+  it('la fecha del dato se lee con la consulta del catálogo, cuyo plan se revisa', async () => {
+    await leerFechaDato(d1 as never);
+    expect(d1.consultas).toEqual([CONSULTAS_SITIO.fechaDato]);
+  });
+
   describe('leerFicha', () => {
     it('trae estación, catálogo, precios, promedios y posición', async () => {
       const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
@@ -347,6 +387,8 @@ describe('consultas del sitio', () => {
       ]);
       // Sin la dada de baja (2000): (2399 + 2349 + 2399) / 3.
       expect(f.promedios.municipio.regular).toBe(2382);
+      // Cuántas estaciones entran al promedio (el semáforo pide un mínimo, SEMAFORO_MIN_ESTACIONES).
+      expect(f.promedios.municipioN.regular).toBe(3);
       // Estado: 2399, 2349, 2399, 2450, 2410 y 2470 (la 7 está de baja, la 12 es FUERA_DE_RANGO
       // y Jalisco no cuenta): 14,477 / 6.
       expect(f.promedios.estado.regular).toBe(2413);
@@ -484,6 +526,8 @@ describe('consultas del sitio', () => {
     it('municipios con estaciones activas, su conteo y la regular más barata', async () => {
       const e = (await leerEstado(d1 as never, 'aguascalientes'))!;
       expect(e.estado.nombre).toBe('Aguascalientes');
+      // El mismo promedio estatal que la ficha (RF-005): 14,477 / 6.
+      expect(e.promedio.regular).toBe(2413);
       expect(e.municipios).toEqual([
         {
           cve: '001',
@@ -518,8 +562,11 @@ describe('consultas del sitio', () => {
       const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
         .map((f) => f.detail)
         .join(' | ');
-      // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas.
-      expect(plan, nombre).not.toMatch(/SCAN (?!\(subquery)/);
+      // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas. La
+      // excepción es ingestas para la fecha del dato: una fila por día (unas 365 al año).
+      const permitido =
+        nombre === 'fechaDato' ? /SCAN (?!\(subquery|ingestas\b)/ : /SCAN (?!\(subquery)/;
+      expect(plan, nombre).not.toMatch(permitido);
       if (/^(promedio|posicion|municipiosEstado)/.test(nombre))
         expect(plan, nombre).not.toMatch(/direcciones|SEARCH d\b/);
     }

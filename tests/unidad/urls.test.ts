@@ -102,4 +102,16 @@ describe('segmento de la ficha', () => {
       '/gasolineras/aguascalientes/jesus-maria/av-alejandro-de-la-cruz-saucedo-621-pl-5588-exp-es-2015/',
     );
   });
+
+  it('un slug que termina en «cne» no se confunde con un permiso CNE/PL (ida y vuelta)', () => {
+    for (const [nombre, permiso] of [
+      ['Gasolinera Calle Cne', 'PL/1/EXP/ES/2015'],
+      ['Gasolinera Av. Juárez Cne', 'CNE/PL/2/EXP/ES/2015'],
+      ['Gasolinera Cne', 'PL/3/EXP/ESA/2015'],
+    ]) {
+      const ruta = rutaFicha({ estado: 'e', municipio: 'm', nombre, permiso });
+      const segmento = ruta.split('/').at(-2)!;
+      expect(separarSegmentoFicha(segmento)!.permiso).toBe(permiso);
+    }
+  });
 });

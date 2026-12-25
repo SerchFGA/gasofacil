@@ -1,0 +1,134 @@
+---
+// Lista de estaciones con su precio (municipio y cercanas de la ficha). Recibe filas ya armadas;
+// cada bandera lleva su aviso, y un precio fuera de rango no lleva semáforo (RF-003, RN-02).
+import { pesos, type Semaforo } from '../../lib/presentacion';
+
+export interface FilaEstacion {
+  nombre: string;
+  /** Sin ruta (estación sin municipio) se muestra sin enlace. */
+  ruta: string | null;
+  detalle: string | null;
+  centavos: number | null;
+  semaforo: Semaforo | null;
+  /** FUERA_DE_RANGO: sin semáforo. */
+  dudoso: boolean;
+  /** Avisos cortos de sus banderas (src/lib/banderas.ts). */
+  avisos: string[];
+}
+
+interface Props {
+  filas: FilaEstacion[];
+  producto: string;
+}
+const { filas, producto } = Astro.props;
+const TEXTO = { barato: 'Barato', normal: 'En el promedio', caro: 'Caro' } as const;
+const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
+---
+
+<ol class="lista">
+  {filas.map((f) => (
+    <li class="fila">
+      <div class="quien">
+        {f.ruta ? <a href={f.ruta}>{f.nombre}</a> : <span>{f.nombre}</span>}
+        {f.detalle && <span class="detalle">{f.detalle}</span>}
+      </div>
+      <div class="cuanto">
+        {f.centavos === null ? (
+          <span class="sin">Sin {producto}</span>
+        ) : (
+          <>
+            <span class="precio">{pesos(f.centavos)}</span>
+            {!f.dudoso && f.semaforo && (
+              <span class={`semaforo ${f.semaforo}`}>
+                <span aria-hidden="true">{ICONO[f.semaforo]}</span> {TEXTO[f.semaforo]}
+              </span>
+            )}
+            {f.avisos.map((a) => (
+              <span class="aviso">{a}</span>
+            ))}
+          </>
+        )}
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .fila {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--espacio-3);
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-3) 0;
+    border-top: 1px solid var(--color-borde);
+    position: relative;
+  }
+  .fila:first-child {
+    border-top: 0;
+  }
+  .quien {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .quien a {
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .quien a:hover {
+    text-decoration: underline;
+  }
+  /* Toda la fila es el objetivo táctil del enlace, no solo el texto. */
+  .quien a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .detalle {
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+  }
+  .cuanto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    max-width: 55%;
+    text-align: right;
+  }
+  .precio {
+    font-family: var(--fuente-cifras);
+    font-weight: 700;
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .semaforo,
+  .aviso,
+  .sin {
+    font-size: 0.8125rem;
+  }
+  .semaforo.barato {
+    color: var(--color-barato);
+  }
+  .semaforo.normal {
+    color: var(--color-normal);
+  }
+  .semaforo.caro {
+    color: var(--color-caro);
+  }
+  /* Los avisos no usan los colores del semáforo: esos solo dicen barato, normal o caro. */
+  .aviso {
+    color: var(--color-texto);
+    font-weight: 600;
+  }
+  .sin {
+    color: var(--color-texto-suave);
+  }
+</style>
