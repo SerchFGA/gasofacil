@@ -1,0 +1,140 @@
+---
+// Promedio diario de una zona en los últimos días (RF-005), en SVG generado en servidor y sin JS.
+// La escala va del mínimo al máximo del periodo, así que los dos se escriben junto al eje: un
+// cambio de centavos no debe parecer un salto. Los mismos datos van en una tabla plegada.
+import { trazoDiario, type PuntoDiario } from '../../lib/grafica';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+
+interface Props {
+  /** Qué se promedia y dónde: «Promedio de la regular en Tijuana». */
+  titulo: string;
+  puntos: PuntoDiario[];
+}
+const { titulo, puntos } = Astro.props;
+const ANCHO = 320;
+const ALTO = 96;
+const t = trazoDiario(puntos, { ancho: ANCHO, alto: ALTO });
+const primero = puntos[0];
+const ultimo = puntos.at(-1);
+const dif = primero && ultimo ? ultimo.centavos - primero.centavos : 0;
+const cambio =
+  dif === 0 ? 'está igual que' : `${dif > 0 ? 'subió' : 'bajó'} ${pesos(Math.abs(dif))} desde`;
+---
+
+{/* Con un solo día no hay tendencia que mostrar. */}
+{primero && ultimo && puntos.length > 1 && (
+  <figure class="tendencia">
+    <figcaption>
+      <h2>{titulo}</h2>
+      <p>
+        Al {fechaLarga(ultimo.fecha)}, {cambio} el {fechaLarga(primero.fecha)}.
+      </p>
+    </figcaption>
+    <div class="grafica">
+      <div class="eje" aria-hidden="true">
+        {t.maximo !== t.minimo && <span>{pesos(t.maximo!)}</span>}
+        <span>{pesos(t.minimo!)}</span>
+      </div>
+      <svg
+        viewBox={`-3 -3 ${ANCHO + 6} ${ALTO + 6}`}
+        role="img"
+        aria-label={`Gráfica: ${titulo}, entre ${pesos(t.minimo!)} y ${pesos(t.maximo!)}`}
+      >
+        <path d={t.d} />
+      </svg>
+    </div>
+    <details>
+      <summary>Ver los datos por día</summary>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Día</th>
+            <th scope="col">Promedio por litro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {puntos.toReversed().map((p) => (
+            <tr>
+              <td>{fechaLarga(p.fecha)}</td>
+              <td class="cifra">{pesos(p.centavos)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  </figure>
+)}
+
+<style>
+  .tendencia {
+    margin: 0;
+  }
+  h2 {
+    font-size: 1.125rem;
+    margin: 0;
+  }
+  figcaption p {
+    margin: var(--espacio-1) 0 var(--espacio-3);
+    font-size: 0.9375rem;
+    color: var(--color-texto-suave);
+  }
+  .grafica {
+    display: flex;
+    gap: var(--espacio-2);
+  }
+  .eje {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: var(--fuente-cifras);
+    font-size: 0.8125rem;
+    line-height: 1;
+    color: var(--color-texto-suave);
+  }
+  /* Sin variación hay una sola cifra, a la altura de la línea. */
+  .eje span:only-child {
+    margin: auto 0;
+  }
+  svg {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 326 / 102;
+  }
+  path {
+    fill: none;
+    stroke: var(--color-marca);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-size: 0.9375rem;
+    color: var(--color-marca);
+    cursor: pointer;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  th,
+  td {
+    padding: var(--espacio-2) 0;
+    border-top: 1px solid var(--color-borde);
+    text-align: left;
+  }
+  th:last-child,
+  td:last-child {
+    text-align: right;
+  }
+  .cifra {
+    font-family: var(--fuente-cifras);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

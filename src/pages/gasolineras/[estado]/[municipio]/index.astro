@@ -5,10 +5,12 @@ import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import Tendencia from '../../../../components/ui/Tendencia.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
   leerFechaDato,
   leerMunicipio,
+  leerTendencia,
   type EstacionLista,
   type Producto,
 } from '../../../../lib/datos/consultas';
@@ -57,6 +59,11 @@ const validos = pagina.estaciones
 const promedio = validos.length
   ? Math.round(validos.reduce((a, b) => a + b, 0) / validos.length)
   : null;
+// Con una sola estación el promedio es ella misma: ni promedio ni tendencia.
+const tendencia =
+  validos.length > 1
+    ? await leerTendencia(db, 'municipio', `${estado.cve}${municipio.cve}`, producto)
+    : [];
 const minimo = validos.length ? Math.min(...validos) : null;
 // El semáforo solo con un promedio de suficientes estaciones.
 const promSemaforo = validos.length >= parametros.SEMAFORO_MIN_ESTACIONES ? promedio : null;
@@ -144,6 +151,11 @@ const indexar =
       </div>
     )}
   </section>
+
+  <Tendencia
+    titulo={`Promedio ${producto === 'diesel' ? 'del diésel' : `de la ${producto}`} en ${municipio.nombre}`}
+    puntos={tendencia}
+  />
 
   <section aria-labelledby="lista">
     <h2 id="lista">Estaciones</h2>

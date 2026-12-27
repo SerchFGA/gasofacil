@@ -51,3 +51,37 @@ export function trazoEscalonado(tramos: Tramo[], l: Lienzo): Trazo {
   });
   return { d, omitidos, minimo, maximo };
 }
+
+export interface PuntoDiario {
+  fecha: string;
+  centavos: number;
+}
+
+/**
+ * Línea de un valor por día (RF-005). Un día sin dato es un hueco: la línea se corta en vez de
+ * unir los vecinos, y un día aislado queda como punto (`h0` con remate redondo).
+ */
+export function trazoDiario(
+  puntos: PuntoDiario[],
+  l: { ancho: number; alto: number },
+): Pick<Trazo, 'd' | 'minimo' | 'maximo'> {
+  if (puntos.length === 0) return { d: '', minimo: null, maximo: null };
+  const p = [...puntos].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const x0 = dia(p[0]!.fecha);
+  const x1 = dia(p[p.length - 1]!.fecha);
+  const minimo = Math.min(...p.map((q) => q.centavos));
+  const maximo = Math.max(...p.map((q) => q.centavos));
+  const x = (f: string) => r(x1 === x0 ? 0 : ((dia(f) - x0) / (x1 - x0)) * l.ancho);
+  const y = (c: number) =>
+    r(maximo === minimo ? l.alto / 2 : l.alto - ((c - minimo) / (maximo - minimo)) * l.alto);
+  const seguido = (i: number) =>
+    i > 0 && i < p.length && dia(p[i]!.fecha) - dia(p[i - 1]!.fecha) === 1;
+  const d = p
+    .map((q, i) => {
+      const xy = `${x(q.fecha)} ${y(q.centavos)}`;
+      if (seguido(i)) return `L${xy}`;
+      return seguido(i + 1) ? `M${xy}` : `M${xy}h0`;
+    })
+    .join('');
+  return { d, minimo, maximo };
+}

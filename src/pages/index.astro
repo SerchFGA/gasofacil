@@ -1,11 +1,19 @@
 ---
-// Inicio (T-013): qué es gasofacil y los estados. El resumen nacional llega con los agregados y
-// «cerca de mí» con el bloque 3. Hasta el dominio, noindex (SITIO_INDEXABLE).
+// Inicio (T-013): qué es gasofacil, el promedio nacional desde los agregados diarios (si ya hay de
+// la fecha del dato) y los estados. «Cerca de mí» llega con el bloque 3. Hasta el dominio, noindex
+// (SITIO_INDEXABLE).
 import Datos from '../layouts/Datos.astro';
+import FuenteCNE from '../components/ui/FuenteCNE.astro';
+import Tendencia from '../components/ui/Tendencia.astro';
 import parametros from '../../config/parametros.json';
-import { leerEntidades, leerFechaDato } from '../lib/datos/consultas';
+import {
+  leerEntidades,
+  leerFechaDato,
+  leerPromedioPais,
+  leerTendencia,
+} from '../lib/datos/consultas';
 import { baseDatos, cachear } from '../lib/datos/entorno';
-import { fechaLarga } from '../lib/presentacion';
+import { fechaLarga, pesos } from '../lib/presentacion';
 import { datasetLd, sitioLd } from '../lib/seo/jsonld';
 
 export const prerender = false;
@@ -14,7 +22,17 @@ export const prerender = false;
 if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 
 const db = baseDatos();
-const [entidades, fecha] = await Promise.all([leerEntidades(db), leerFechaDato(db)]);
+const [entidades, fecha, promedio, tendencia] = await Promise.all([
+  leerEntidades(db),
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  leerTendencia(db, 'pais', 'MX', 'regular'),
+]);
+const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
+const promedios = (['regular', 'premium', 'diesel'] as const).flatMap((p) => {
+  const c = promedio[p];
+  return c === undefined ? [] : [{ nombre: NOMBRES[p], centavos: c }];
+});
 cachear(Astro, []);
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const ld = [
@@ -41,6 +59,20 @@ const ld = [
     {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
   </header>
 
+  {promedios.length > 0 && (
+    <section aria-labelledby="pais">
+      <h2 id="pais">Precio promedio en México</h2>
+      <dl class="promedios">
+        {promedios.map((p) => (
+          <div>
+            <dt>{p.nombre}</dt>
+            <dd>{pesos(p.centavos)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )}
+
   <section aria-labelledby="estados">
     <h2 id="estados">Elige tu estado</h2>
     <ul class="estados">
@@ -51,6 +83,10 @@ const ld = [
       ))}
     </ul>
   </section>
+
+  <Tendencia titulo="Promedio de la regular en México" puntos={tendencia} />
+
+  <FuenteCNE fecha={fecha ?? ''} />
 </Datos>
 
 <style>
@@ -71,6 +107,23 @@ const ld = [
   h2 {
     font-size: 1.125rem;
     margin: 0 0 var(--espacio-3);
+  }
+  .promedios {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--espacio-2);
+    margin: 0;
+  }
+  .promedios dt {
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+  }
+  .promedios dd {
+    margin: 0;
+    font-family: var(--fuente-cifras);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.25rem;
+    font-weight: 700;
   }
   .estados {
     list-style: none;

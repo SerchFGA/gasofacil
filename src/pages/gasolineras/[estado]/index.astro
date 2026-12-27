@@ -1,11 +1,12 @@
 ---
 // Página de estado (T-013, RF-005): la más barata y el promedio estatal arriba, y sus municipios
-// con estaciones y la regular más barata de cada uno. La gráfica de 30 días se lee de los
-// agregados diarios en un PR siguiente, cuando haya días escritos en producción.
+// con estaciones y la regular más barata de cada uno, y la tendencia del promedio de la regular
+// desde los agregados diarios (sale sola cuando hay al menos dos días escritos).
 import Datos from '../../../layouts/Datos.astro';
 import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
+import Tendencia from '../../../components/ui/Tendencia.astro';
 import parametros from '../../../../config/parametros.json';
-import { leerEstado, leerFechaDato } from '../../../lib/datos/consultas';
+import { leerEstado, leerFechaDato, leerTendencia } from '../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../lib/datos/entorno';
 import { pesos } from '../../../lib/presentacion';
 import { datasetLd } from '../../../lib/seo/jsonld';
@@ -24,6 +25,7 @@ const [pagina, fechaDato] = await Promise.all([
 if (!pagina) return Astro.rewrite('/404');
 const { estado } = pagina;
 cachear(Astro, [`edo:${estado.cve}`]);
+const tendencia = await leerTendencia(db, 'estado', estado.cve, 'regular');
 
 const municipios = [...pagina.municipios].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
 const total = municipios.reduce((a, m) => a + m.estaciones, 0);
@@ -86,6 +88,8 @@ const ld = fecha
       )}
     </p>
   )}
+
+  <Tendencia titulo={`Promedio de la regular en ${estado.nombre}`} puntos={tendencia} />
 
   <section aria-labelledby="municipios">
     <h2 id="municipios">Municipios</h2>

@@ -9,6 +9,7 @@
 // Sergio, 2026-12-17).
 import parametros from '../../../config/parametros.json';
 import { tienePunto } from '../banderas';
+import type { PuntoDiario } from '../grafica';
 
 /** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
 export interface BaseDatos {
@@ -206,6 +207,21 @@ ORDER BY m.nombre`,
 SELECT cve_ent, nombre, slug FROM entidades
 WHERE cve_ent BETWEEN '01' AND '32'
 ORDER BY nombre`,
+
+  // Agregados diarios por su llave primaria (ámbito, clave, producto, fecha). La ventana termina
+  // en la fecha del dato, no en hoy; n = 0 deja el promedio nulo y ese día es un hueco.
+  tendencia: `
+SELECT fecha_cne AS fecha, promedio AS centavos FROM agregados_diarios
+WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND promedio IS NOT NULL
+  AND fecha_cne > (SELECT date(MAX(fecha_cne), ?4) FROM ingestas WHERE estado = 'cargada')
+ORDER BY fecha_cne`,
+
+  // Solo el de la fecha del dato: uno anterior no se muestra como el promedio actual.
+  promedioPais: `
+SELECT producto, promedio AS centavos FROM agregados_diarios
+WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
+  AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND promedio IS NOT NULL`,
 } as const;
 
 const RADIO_TIERRA_M = 6371000;
@@ -454,4 +470,24 @@ export async function leerEntidades(db: BaseDatos): Promise<Lugar[]> {
   return results
     .map((e) => ({ cve: e.cve_ent, nombre: e.nombre, slug: e.slug }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
+}
+
+/** Promedio diario de un ámbito en los últimos TENDENCIA_DIAS días hasta la fecha del dato. */
+export async function leerTendencia(
+  db: BaseDatos,
+  ambito: 'pais' | 'estado' | 'municipio',
+  clave: string,
+  producto: Producto,
+): Promise<PuntoDiario[]> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.tendencia)
+    .bind(ambito, clave, producto, `-${parametros.TENDENCIA_DIAS} days`)
+    .all<PuntoDiario>();
+  return results;
+}
+
+/** Promedio nacional por producto en la fecha del dato; vacío si aún no hay agregados de ese día. */
+export async function leerPromedioPais(db: BaseDatos): Promise<Partial<Record<Producto, number>>> {
+  const { results } = await db.prepare(CONSULTAS_SITIO.promedioPais).all();
+  return porProducto(results);
 }
