@@ -2,7 +2,7 @@
 // Promedio diario de una zona en los últimos días (RF-005), en SVG generado en servidor y sin JS.
 // La escala va del mínimo al máximo del periodo, así que los dos se escriben junto al eje: un
 // cambio de centavos no debe parecer un salto. Los mismos datos van en una tabla plegada.
-import { trazoDiario, type PuntoDiario } from '../../lib/grafica';
+import { resumenTendencia, trazoDiario, type PuntoDiario } from '../../lib/grafica';
 import { fechaLarga, pesos } from '../../lib/presentacion';
 
 interface Props {
@@ -14,20 +14,25 @@ const { titulo, puntos } = Astro.props;
 const ANCHO = 320;
 const ALTO = 96;
 const t = trazoDiario(puntos, { ancho: ANCHO, alto: ALTO });
-const primero = puntos[0];
-const ultimo = puntos.at(-1);
-const dif = primero && ultimo ? ultimo.centavos - primero.centavos : 0;
+const res = resumenTendencia(puntos);
+const dif = res?.diferencia ?? 0;
+const rango =
+  t.minimo === t.maximo
+    ? `en ${pesos(t.minimo ?? 0)}`
+    : `entre ${pesos(t.minimo ?? 0)} y ${pesos(t.maximo ?? 0)}`;
 const cambio =
   dif === 0 ? 'está igual que' : `${dif > 0 ? 'subió' : 'bajó'} ${pesos(Math.abs(dif))} desde`;
 ---
 
 {/* Con un solo día no hay tendencia que mostrar. */}
-{primero && ultimo && puntos.length > 1 && (
+{res && (
   <figure class="tendencia">
     <figcaption>
       <h2>{titulo}</h2>
       <p>
-        Al {fechaLarga(ultimo.fecha)}, {cambio} el {fechaLarga(primero.fecha)}.
+        Al {fechaLarga(res.ultimo.fecha)}, {cambio} el {fechaLarga(res.primero.fecha)}.
+        {res.faltantes > 0 &&
+          ` Sin dato en ${res.faltantes} ${res.faltantes === 1 ? 'día' : 'días'} del periodo.`}
       </p>
     </figcaption>
     <div class="grafica">
@@ -38,7 +43,7 @@ const cambio =
       <svg
         viewBox={`-3 -3 ${ANCHO + 6} ${ALTO + 6}`}
         role="img"
-        aria-label={`Gráfica: ${titulo}, entre ${pesos(t.minimo!)} y ${pesos(t.maximo!)}`}
+        aria-label={`Gráfica: ${titulo}, ${rango}`}
       >
         <path d={t.d} />
       </svg>
@@ -117,6 +122,14 @@ const cambio =
     font-size: 0.9375rem;
     color: var(--color-marca);
     cursor: pointer;
+  }
+  /* `display: flex` quita la flecha nativa: esta dice que se abre. */
+  summary::before {
+    content: '▸' / '';
+    margin-right: var(--espacio-2);
+  }
+  details[open] summary::before {
+    content: '▾' / '';
   }
   table {
     width: 100%;

@@ -85,3 +85,25 @@ export function trazoDiario(
     .join('');
   return { d, minimo, maximo };
 }
+
+export interface ResumenTendencia {
+  primero: PuntoDiario;
+  ultimo: PuntoDiario;
+  /** Centavos del último día menos los del primero. */
+  diferencia: number;
+  /** Días sin dato entre el primero y el último: la página lo dice, no solo corta la línea. */
+  faltantes: number;
+}
+
+/** Lo que se dice de la tendencia (puntos en orden de fecha); null con menos de dos días. */
+export function resumenTendencia(puntos: PuntoDiario[]): ResumenTendencia | null {
+  const primero = puntos[0];
+  const ultimo = puntos.at(-1);
+  if (!primero || !ultimo || puntos.length < 2) return null;
+  return {
+    primero,
+    ultimo,
+    diferencia: ultimo.centavos - primero.centavos,
+    faltantes: dia(ultimo.fecha) - dia(primero.fecha) + 1 - puntos.length,
+  };
+}

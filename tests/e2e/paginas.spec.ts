@@ -32,6 +32,10 @@ test('el inicio dice el promedio nacional con su fuente y dibuja la tendencia (R
   page,
 }) => {
   await page.goto('/');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /\$23\.90 en México al 23 de diciembre de 2026/,
+  );
   const pais = page.getByRole('region', { name: 'Precio promedio en México' });
   await expect(pais.locator('dt')).toHaveText(['Regular', 'Premium', 'Diésel']);
   await expect(pais.locator('dd')).toHaveText(['$23.90', '$25.61', '$26.24']);
@@ -47,7 +51,7 @@ test('la tendencia del municipio sigue al combustible elegido, y su tabla trae c
   await page.goto(`${MUNICIPIO}?producto=diesel`);
   const figura = page.getByRole('figure').filter({ hasText: 'Promedio del diésel en Tijuana' });
   await expect(figura).toContainText(
-    'Al 23 de diciembre de 2026, bajó $0.31 desde el 9 de diciembre de 2026.',
+    'Al 23 de diciembre de 2026, bajó $0.31 desde el 9 de diciembre de 2026. Sin dato en 1 día del periodo.',
   );
   // El 16 no tiene agregados: la línea se corta en dos en lugar de inventar el dato.
   expect((await figura.locator('path').getAttribute('d'))!.match(/M/g)).toHaveLength(2);

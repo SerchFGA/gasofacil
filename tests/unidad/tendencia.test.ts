@@ -3,13 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
-import {
-  CONSULTAS_SITIO,
-  leerEstado,
-  leerPromedioPais,
-  leerTendencia,
-} from '../../src/lib/datos/consultas';
-import { trazoDiario } from '../../src/lib/grafica';
+import { CONSULTAS_SITIO, leerPromedioPais, leerTendencia } from '../../src/lib/datos/consultas';
+import { resumenTendencia, trazoDiario } from '../../src/lib/grafica';
 import parametros from '../../config/parametros.json';
 import { d1Binding } from './apoyo/d1-binding';
 
@@ -124,12 +119,54 @@ describe('lectura de los agregados', () => {
     }
   });
 
-  it('en la semilla, el último día coincide con el promedio al vuelo', async () => {
+  it('un día con una sola estación no es un promedio: no llega como punto', async () => {
+    agregado('estado', '01', 'regular', '2026-12-29', 2300);
+    agregado('estado', '01', 'regular', '2026-12-30', 2400);
+    bd.exec("UPDATE agregados_diarios SET n = 1 WHERE fecha_cne = '2026-12-29'");
+    expect(await leerTendencia(db(), 'estado', '01', 'regular')).toEqual([
+      { fecha: '2026-12-30', centavos: 2400 },
+    ]);
+  });
+
+  it('en la semilla, los agregados del último día son los de sus precios', () => {
     const otra = abrirSqlite(':memory:');
     aplicarMigraciones(otra, 'migrations');
     otra.exec(readFileSync('tests/fixtures/sitio/semilla.sql', 'utf8'));
-    const t = await leerTendencia(d1Binding(otra), 'estado', '02', 'regular');
-    const e = await leerEstado(d1Binding(otra), 'baja-california');
-    expect(t.at(-1)).toEqual({ fecha: '2026-12-23', centavos: e!.promedio.regular });
+    const calculo = (ambito: string, clave: string, extra = '') => `
+      SELECT '${ambito}' AS ambito, ${clave} AS clave, p.producto, MIN(p.centavos) AS minimo,
+             CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS promedio, COUNT(*) AS n
+      FROM precios_actuales p JOIN estaciones_ubicacion e ON e.place_id = p.place_id
+      WHERE e.baja IS NULL AND p.ausente_desde IS NULL
+        AND instr(p.banderas, 'FUERA_DE_RANGO') = 0 ${extra} GROUP BY 2, 3`;
+    const reales = otra
+      .prepare(
+        `${calculo('pais', "'MX'")} UNION ALL ${calculo('estado', 'e.cve_ent')} UNION ALL
+         ${calculo('municipio', 'e.cve_ent || e.cve_mun', 'AND e.cve_mun IS NOT NULL')} ORDER BY 1, 2, 3`,
+      )
+      .all();
+    const guardados = otra
+      .prepare(
+        `SELECT ambito, clave, producto, minimo, promedio, n FROM agregados_diarios
+         WHERE fecha_cne = '2026-12-23' ORDER BY 1, 2, 3`,
+      )
+      .all();
+    expect(guardados).toHaveLength(18);
+    expect(guardados).toEqual(reales);
+  });
+});
+
+describe('resumen de la tendencia', () => {
+  it('con cero o un día no hay tendencia (el primer día en producción)', () => {
+    expect(resumenTendencia([])).toBeNull();
+    expect(resumenTendencia([{ fecha: '2026-12-28', centavos: 2300 }])).toBeNull();
+  });
+
+  it('dice la diferencia y cuenta los días sin dato', () => {
+    const r = resumenTendencia([
+      { fecha: '2026-12-28', centavos: 2300 },
+      { fecha: '2026-12-31', centavos: 2290 },
+      { fecha: '2027-01-01', centavos: 2305 },
+    ]);
+    expect(r).toMatchObject({ diferencia: 5, faltantes: 2 });
   });
 });

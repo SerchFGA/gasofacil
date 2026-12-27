@@ -209,10 +209,11 @@ WHERE cve_ent BETWEEN '01' AND '32'
 ORDER BY nombre`,
 
   // Agregados diarios por su llave primaria (ámbito, clave, producto, fecha). La ventana termina
-  // en la fecha del dato, no en hoy; n = 0 deja el promedio nulo y ese día es un hueco.
+  // en la fecha del dato, no en hoy; un día con una sola estación (o ninguna) es un hueco:
+  // su promedio sería el precio de ella misma.
   tendencia: `
 SELECT fecha_cne AS fecha, promedio AS centavos FROM agregados_diarios
-WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND promedio IS NOT NULL
+WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND n > 1
   AND fecha_cne > (SELECT date(MAX(fecha_cne), ?4) FROM ingestas WHERE estado = 'cargada')
 ORDER BY fecha_cne`,
 

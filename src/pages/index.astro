@@ -33,6 +33,10 @@ const promedios = (['regular', 'premium', 'diesel'] as const).flatMap((p) => {
   const c = promedio[p];
   return c === undefined ? [] : [{ nombre: NOMBRES[p], centavos: c }];
 });
+const descripcion =
+  promedio.regular !== undefined && fecha
+    ? `La regular promedia ${pesos(promedio.regular)} en México al ${fechaLarga(fecha)}. Compara gasolina y diésel por estación con el dato diario de la CNE.`
+    : 'Precios de gasolina y diésel por estación en todo México, con el dato diario de la CNE. Compara con las cercanas y con el promedio de tu municipio.';
 cachear(Astro, []);
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const ld = [
@@ -45,7 +49,7 @@ const ld = [
 
 <Datos
   titulo="gasofacil: precio de la gasolina hoy por estación en México"
-  descripcion="Precios de gasolina y diésel por estación en todo México, con el dato diario de la CNE. Compara con las cercanas y con el promedio de tu municipio."
+  descripcion={descripcion}
   indexar={parametros.SITIO_INDEXABLE}
   migas={[{ nombre: 'Inicio', ruta: '/' }]}
   ld={ld}
