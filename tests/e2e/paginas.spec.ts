@@ -196,3 +196,39 @@ test('el estado lista sus municipios y pasa axe', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Tecate' })).toBeVisible();
   await sinViolaciones(page);
 });
+
+test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la descripción (RF-003, RN-02)', async ({
+  page,
+}) => {
+  const descripcion = () => page.locator('meta[name="description"]').getAttribute('content');
+  // La más barata de Tecate y la única de Guadalajara traen SALTO_BRUSCO en la semilla.
+  await page.goto('/gasolineras/jalisco/');
+  await expect(page.locator('.destacado')).toContainText('$23.50 (⚠ Cambio brusco)');
+  await expect(page.locator('.municipios li')).toContainText('$23.50 (⚠ Cambio brusco)');
+  expect(await descripcion()).not.toContain('$');
+  await page.goto(ESTADO);
+  await expect(page.locator('.destacado')).not.toContainText('⚠');
+  await expect(page.locator('.municipios li').filter({ hasText: 'Tecate' })).toContainText(
+    '$23.90 (⚠ Cambio brusco)',
+  );
+  expect(await descripcion()).toContain('$23.09');
+  await page.goto(TECATE);
+  await expect(page.locator('.resumen > div').first()).toContainText('⚠ Cambio brusco');
+  expect(await descripcion()).not.toContain('$');
+  await sinViolaciones(page);
+  // El ahorro contra una cercana con aviso también lo dice.
+  await page.goto(
+    '/gasolineras/baja-california/tijuana/av-miguel-hidalgo-170-pl-9010-exp-es-2016/',
+  );
+  await expect(page.locator('.ahorro')).toContainText('te ahorras $14.40 (⚠ Cambio brusco).');
+  expect(await descripcion()).toContain('$23.90');
+  // Si la regular propia es dudosa, no va en la descripción ni en el JSON-LD.
+  await page.goto('/gasolineras/baja-california/tecate/calle-hidalgo-12-pl-9017-exp-es-2016/');
+  const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(ld.join(' ')).toContain('27.5');
+  expect(ld.join(' ')).not.toContain('27.99');
+  expect(await descripcion()).not.toContain('$');
+  // Un asentamiento que no es colonia se nombra por su tipo.
+  await page.goto('/gasolineras/jalisco/guadalajara/');
+  await expect(page.getByText('Fraccionamiento Arcos')).toBeVisible();
+});

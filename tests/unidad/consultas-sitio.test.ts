@@ -536,6 +536,8 @@ describe('consultas del sitio', () => {
           // La 12 cuenta como estación, pero su precio FUERA_DE_RANGO no es el mínimo.
           estaciones: 4,
           regular_min: 2349,
+          regular_banderas: '',
+          estacion_banderas: '',
         },
         {
           cve: '005',
@@ -543,8 +545,35 @@ describe('consultas del sitio', () => {
           slug: 'jesus-maria',
           estaciones: 3,
           regular_min: 2410,
+          regular_banderas: '',
+          estacion_banderas: '',
         },
       ]);
+    });
+
+    it('el mínimo trae las banderas de su propia estación, para poder avisar (RF-003, RN-02)', async () => {
+      // La 2 es la más barata de Aguascalientes; la 1 lleva otra bandera que no debe colarse.
+      db.exec(`
+          UPDATE precios_actuales SET banderas = 'SALTO_BRUSCO' WHERE place_id = 2 AND producto = 'regular';
+          UPDATE estaciones SET banderas = 'PREMIUM_MENOR_REGULAR' WHERE place_id = 2;
+          UPDATE precios_actuales SET banderas = 'SOBRE_TOPE' WHERE place_id = 1 AND producto = 'regular';`);
+      const e = (await leerEstado(d1 as never, 'aguascalientes'))!;
+      expect(e.municipios[0]).toMatchObject({
+        regular_min: 2349,
+        regular_banderas: 'SALTO_BRUSCO',
+        estacion_banderas: 'PREMIUM_MENOR_REGULAR',
+      });
+      expect(e.municipios[1]).toMatchObject({ regular_banderas: '', estacion_banderas: '' });
+      // Sin ninguna regular válida no hay mínimo ni banderas de una estación cualquiera.
+      db.exec(
+        `UPDATE precios_actuales SET banderas = 'FUERA_DE_RANGO' WHERE producto = 'regular';`,
+      );
+      const sin = (await leerEstado(d1 as never, 'aguascalientes'))!;
+      expect(sin.municipios[0]).toMatchObject({
+        regular_min: null,
+        regular_banderas: null,
+        estacion_banderas: null,
+      });
     });
 
     it('una regular ausente no es el mínimo del municipio', async () => {

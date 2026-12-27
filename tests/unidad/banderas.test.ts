@@ -1,7 +1,7 @@
 // T-013 (RF-003, RN-02): todo dato marcado por la ingesta se muestra con su aviso. Solo
 // FUERA_DE_RANGO sale además de promedios, posición, mínimo y orden (decisión del 2026-12-17).
 import { describe, expect, it } from 'vitest';
-import { avisosPrecio, fueraDeRango, tienePunto } from '../../src/lib/banderas';
+import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../src/lib/banderas';
 
 describe('avisos de las banderas', () => {
   it('sin banderas no hay aviso', () => {
@@ -48,5 +48,15 @@ describe('avisos de las banderas', () => {
     expect(tienePunto({ lat: null, lon: -117, banderas: '' })).toBe(false);
     expect(tienePunto({ lat: 0, lon: 0, banderas: 'FUERA_DE_MEXICO' })).toBe(false);
     expect(tienePunto({ lat: 0, lon: 0, banderas: 'SIN_COORDENADAS' })).toBe(false);
+    // La estación dejó de venir en el archivo de ubicaciones: conserva un punto que la CNE ya no da.
+    expect(tienePunto({ lat: 32.5, lon: -117, banderas: 'SIN_UBICACION' })).toBe(false);
+  });
+
+  it('hay duda del dato con cada bandera menos la del tope, que es un precio cierto', () => {
+    expect(hayDuda(avisosPrecio('regular', 'SALTO_BRUSCO', ''))).toBe(true);
+    expect(hayDuda(avisosPrecio('regular', 'FUERA_DE_RANGO', ''))).toBe(true);
+    expect(hayDuda(avisosPrecio('regular', '', 'PREMIUM_MENOR_REGULAR'))).toBe(true);
+    expect(hayDuda(avisosPrecio('regular', 'SOBRE_TOPE', ''))).toBe(false);
+    expect(hayDuda([])).toBe(false);
   });
 });

@@ -51,6 +51,8 @@ export function descripcionFicha(d: {
   return `Precio de gasolina y diésel en ${d.nombre}, ${d.municipio}.${precio}${delDato(d.fecha, ', comparado con las cercanas.')}`;
 }
 
+const gasolineras = (n: number) => `${n} ${n === 1 ? 'gasolinera' : 'gasolineras'}`;
+
 export function descripcionMunicipio(d: {
   municipio: string;
   estado: string;
@@ -59,7 +61,7 @@ export function descripcionMunicipio(d: {
   fecha: string;
 }): string {
   const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `${d.n} gasolineras en ${d.municipio}, ${d.estado}, ordenadas por precio.${min}${delDato(d.fecha)}`;
+  return `${gasolineras(d.n)} en ${d.municipio}, ${d.estado}, con su precio de hoy.${min}${delDato(d.fecha)}`;
 }
 
 export function descripcionEstado(d: {
@@ -69,5 +71,5 @@ export function descripcionEstado(d: {
   fecha: string;
 }): string {
   const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `Precios de gasolina en ${d.n} gasolineras de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
+  return `Precios de gasolina en ${gasolineras(d.n)} de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
 }

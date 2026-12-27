@@ -53,6 +53,15 @@ describe('trazo escalonado', () => {
     expect(t.d).toBe('');
   });
 
+  it('un solo tramo que empieza y termina el mismo día no da una gráfica vacía', () => {
+    const t = trazoEscalonado([{ desde: '2026-12-20', hasta: '2026-12-20', centavos: 2400 }], {
+      ...RANGO,
+      ancho: 100,
+      alto: 40,
+    });
+    expect(t).toEqual({ d: '', omitidos: 0, minimo: 2400, maximo: 2400 });
+  });
+
   it('un precio plano se dibuja a media altura', () => {
     const t = trazoEscalonado([{ desde: '2026-12-10', hasta: '2026-12-20', centavos: 2400 }], {
       ...RANGO,

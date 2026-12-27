@@ -29,7 +29,7 @@ INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VAL
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (5, 'diesel', 2610, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (6, 'PL/9006/EXP/ES/2016', 'Combustibles Inventados 6 SA de CV', 32.524, -117.038, '02', '004', '', '2026-12-15', '2026-12-23');
 INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (6, 'denue-2026-05-v4', 0, 'BOULEVARD', 'DIAZ ORDAZ', '142', 'COLONIA', 'CENTRO', '22000', 12);
-INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (6, 'regular', 2354, '2026-12-20', '');
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (6, 'regular', 2354, '2026-12-20', 'SALTO_BRUSCO');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (6, 'premium', 2548, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (6, 'diesel', 2616, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (7, 'PL/9007/EXP/ES/2016', 'Combustibles Inventados 7 SA de CV', 32.528, -117.041, '02', '004', '', '2026-12-15', '2026-12-23');
@@ -58,11 +58,11 @@ INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VAL
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (11, 'premium', 2620, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (12, 'PL/9012/EXP/ES/2016', 'Combustibles Inventados 12 SA de CV', 32.575, -116.63, '02', '003', '', '2026-12-15', '2026-12-23');
 INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (12, 'denue-2026-05-v4', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (12, 'regular', 2390, '2026-12-20', '');
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (12, 'regular', 2390, '2026-12-20', 'SALTO_BRUSCO');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (12, 'diesel', 2650, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (13, 'PL/9013/EXP/ES/2016', 'Combustibles Inventados 13 SA de CV', 20.67, -103.35, '14', '039', '', '2026-12-15', '2026-12-23');
-INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (13, 'denue-2026-05-v4', 0, 'AVENIDA', 'VALLARTA', '2000', 'COLONIA', 'ARCOS', '44130', 12);
-INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (13, 'regular', 2350, '2026-12-20', '');
+INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (13, 'denue-2026-05-v4', 0, 'AVENIDA', 'VALLARTA', '2000', 'FRACCIONAMIENTO', 'ARCOS', '44130', 12);
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (13, 'regular', 2350, '2026-12-20', 'SALTO_BRUSCO');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (13, 'premium', 2560, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (13, 'diesel', 2610, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (14, 'PL/9014/EXP/ES/2016', 'Combustibles Inventados 14 SA de CV', 32.6, -116.9, '02', NULL, '', '2026-12-15', '2026-12-23');

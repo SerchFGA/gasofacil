@@ -15,9 +15,12 @@ const ANCHO = 320;
 const ALTO = 72;
 const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
 // Desde el tramo válido más viejo: uno dudoso no entra a la gráfica ni al texto.
-const validos = tramos.filter((x) => x.centavos >= min && x.centavos <= max);
-const desde = validos.length ? validos.map((x) => x.desde).sort()[0]! : null;
-const cambios = tramos.length - t.omitidos;
+const validos = tramos
+  .filter((x) => x.centavos >= min && x.centavos <= max)
+  .sort((a, b) => a.desde.localeCompare(b.desde));
+const desde = validos[0]?.desde ?? null;
+// Un producto que dejó de venir y regresó al mismo precio son dos tramos y ningún cambio.
+const cambios = validos.filter((x, i) => i > 0 && x.centavos !== validos[i - 1]!.centavos).length;
 // RN-02: el precio dudoso no se esconde; se dice cuál fue y cuándo.
 const dudosos = tramos
   .filter((x) => x.centavos < min || x.centavos > max)
@@ -31,9 +34,9 @@ const periodo = (x: Tramo) =>
     <strong>{titulo}</strong>
     {t.minimo !== null && t.maximo !== null && desde && (
       <span>
-        {cambios === 1
+        {cambios === 0
           ? 'Sin cambios'
-          : `${cambios - 1} ${cambios === 2 ? 'cambio' : 'cambios'} de precio`}{' '}
+          : `${cambios} ${cambios === 1 ? 'cambio' : 'cambios'} de precio`}{' '}
         desde el {fechaLarga(desde)}
         {t.minimo !== t.maximo && `: entre ${pesos(t.minimo)} y ${pesos(t.maximo)}`}.
       </span>

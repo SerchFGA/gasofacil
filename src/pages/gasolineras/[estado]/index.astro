@@ -6,6 +6,7 @@ import Datos from '../../../layouts/Datos.astro';
 import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
 import parametros from '../../../../config/parametros.json';
 import { leerEstado, leerFechaDato } from '../../../lib/datos/consultas';
+import { avisosEnFrase, avisosPrecio, hayDuda } from '../../../lib/banderas';
 import { baseDatos, cachear } from '../../../lib/datos/entorno';
 import { pesos } from '../../../lib/presentacion';
 import { datasetLd } from '../../../lib/seo/jsonld';
@@ -30,6 +31,10 @@ const total = municipios.reduce((a, m) => a + m.estaciones, 0);
 const minimos = municipios.map((m) => m.regular_min).filter((c): c is number => c !== null);
 const minimo = minimos.length ? Math.min(...minimos) : null;
 const dondeMinimo = municipios.find((m) => m.regular_min === minimo);
+// RF-003 y RN-02: aquí no hay lista de estaciones, así que el aviso va junto a cada mínimo.
+const avisosDe = (m: (typeof municipios)[number]) =>
+  avisosPrecio('regular', m.regular_banderas, m.estacion_banderas);
+const minimoDudoso = dondeMinimo !== undefined && hayDuda(avisosDe(dondeMinimo));
 const fecha = fechaDato ?? '';
 const ruta = `/gasolineras/${estado.slug}/`;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
@@ -57,7 +62,12 @@ const ld = fecha
 
 <Datos
   titulo={tituloEstado(estado.nombre)}
-  descripcion={descripcionEstado({ estado: estado.nombre, n: total, minimo, fecha })}
+  descripcion={descripcionEstado({
+    estado: estado.nombre,
+    n: total,
+    minimo: minimoDudoso ? null : minimo,
+    fecha,
+  })}
   indexar={parametros.SITIO_INDEXABLE && total > 0}
   migas={[
     { nombre: 'Inicio', ruta: '/' },
@@ -76,7 +86,8 @@ const ld = fecha
     <p class="destacado">
       La regular más barata del estado está en{' '}
       <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
-      <strong class="cifra">{pesos(minimo)}</strong>.
+      <strong class="cifra">{pesos(minimo)}</strong>
+      {avisosEnFrase(avisosDe(dondeMinimo))}.
       {pagina.promedio.regular !== undefined && (
         <>
           {' '}
@@ -98,6 +109,7 @@ const ld = fecha
             {m.regular_min !== null && (
               <>
                 , regular desde <span class="cifra">{pesos(m.regular_min)}</span>
+                {avisosEnFrase(avisosDe(m))}
               </>
             )}
           </span>
