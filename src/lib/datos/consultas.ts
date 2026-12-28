@@ -9,6 +9,7 @@
 // Sergio, 2026-12-17).
 import parametros from '../../../config/parametros.json';
 import { tienePunto } from '../banderas';
+import type { PuntoDiario } from '../grafica';
 
 /** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
 export interface BaseDatos {
@@ -130,7 +131,8 @@ FROM (SELECT p.centavos FROM precios_actuales p
 JOIN estaciones_ubicacion e ON e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL
 JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VALIDO}`,
 
-  // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud.
+  // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud. Una con
+  // SIN_UBICACION queda fuera: su punto es viejo y la distancia sería falsa (RF-003).
   cercanas: `
 SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon, e.dir_edicion,
        e.banderas AS estacion_banderas, en.slug AS estado_slug, m.slug AS municipio_slug,
@@ -141,6 +143,7 @@ LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
 LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
 WHERE e.lat BETWEEN ?1 AND ?2 AND e.lon BETWEEN ?3 AND ?4
   AND e.baja IS NULL AND e.place_id <> ?5
+  AND instr(',' || e.banderas || ',', ',SIN_UBICACION,') = 0
 ORDER BY (e.lat - ?6) * (e.lat - ?6) + (e.lon - ?7) * (e.lon - ?7) * ?9 * ?9
 LIMIT ?8`,
 
@@ -215,6 +218,22 @@ ORDER BY mun_nombre`,
 SELECT cve_ent, nombre, slug FROM entidades
 WHERE cve_ent BETWEEN '01' AND '32'
 ORDER BY nombre`,
+
+  // Agregados diarios por su llave primaria (ámbito, clave, producto, fecha). La ventana termina
+  // en la fecha del dato, no en hoy; un día con una sola estación (o ninguna) es un hueco:
+  // su promedio sería el precio de ella misma.
+  tendencia: `
+SELECT fecha_cne AS fecha, promedio AS centavos FROM agregados_diarios
+WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND n > 1
+  AND fecha_cne > (SELECT date(MAX(fecha_cne), ?4) FROM ingestas WHERE estado = 'cargada')
+ORDER BY fecha_cne`,
+
+  // Solo el de la fecha del dato: uno anterior no se muestra como el promedio actual.
+  promedioPais: `
+SELECT producto, promedio AS centavos FROM agregados_diarios
+WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
+  AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND promedio IS NOT NULL`,
 } as const;
 
 const RADIO_TIERRA_M = 6371000;
@@ -471,4 +490,24 @@ export async function leerEntidades(db: BaseDatos): Promise<Lugar[]> {
   return results
     .map((e) => ({ cve: e.cve_ent, nombre: e.nombre, slug: e.slug }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'));
+}
+
+/** Promedio diario de un ámbito en los últimos TENDENCIA_DIAS días hasta la fecha del dato. */
+export async function leerTendencia(
+  db: BaseDatos,
+  ambito: 'pais' | 'estado' | 'municipio',
+  clave: string,
+  producto: Producto,
+): Promise<PuntoDiario[]> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.tendencia)
+    .bind(ambito, clave, producto, `-${parametros.TENDENCIA_DIAS} days`)
+    .all<PuntoDiario>();
+  return results;
+}
+
+/** Promedio nacional por producto en la fecha del dato; vacío si aún no hay agregados de ese día. */
+export async function leerPromedioPais(db: BaseDatos): Promise<Partial<Record<Producto, number>>> {
+  const { results } = await db.prepare(CONSULTAS_SITIO.promedioPais).all();
+  return porProducto(results);
 }

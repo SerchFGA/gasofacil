@@ -51,6 +51,11 @@ export function edicionDenue(edicion: string | null): string | null {
   return m ? `${MESES[Number(m[2]) - 1]} de ${m[1]}` : null;
 }
 
+/** «1 estación» o «12 estaciones». */
+export function estaciones(n: number): string {
+  return `${n} ${n === 1 ? 'estación' : 'estaciones'}`;
+}
+
 /** «a 340 m» o «a 1.3 km», sin «0 m» ni «1000 m». */
 export function distancia(metros: number): string {
   const m = Math.round(metros / 10) * 10;

@@ -433,6 +433,13 @@ describe('consultas del sitio', () => {
       expect(rara.posicion).toBeNull();
     });
 
+    it('una estación con el punto viejo (SIN_UBICACION) no sale entre las cercanas (RF-003)', async () => {
+      db.exec("UPDATE estaciones SET banderas = 'SIN_UBICACION' WHERE place_id = 2");
+      const f = (await leerFicha(d1 as never, 'pl-1-exp-es-2015'))!;
+      expect(f.cercanas.map((c) => c.place_id)).not.toContain(2);
+      expect(f.cercanas[0]!.place_id).toBe(3);
+    });
+
     it('en (0, 0) o sin coordenadas no hay cercanas', async () => {
       expect((await leerFicha(d1 as never, 'pl-14-exp-es-2015'))!.cercanas).toEqual([]);
       expect((await leerFicha(d1 as never, 'pl-32-exp-es-2015'))!.cercanas).toEqual([]);

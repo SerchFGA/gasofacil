@@ -87,3 +87,27 @@ INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero,
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (19, 'regular', 2405, '2026-12-20', '');
 INSERT INTO periodos_precio (place_id, producto, desde, hasta, centavos) VALUES (1, 'regular', '2026-12-15', '2026-12-18', 2329), (1, 'regular', '2026-12-18', '2026-12-20', 2319), (1, 'premium', '2026-12-15', '2026-12-20', 2499), (1, 'regular', '2026-12-13', '2026-12-14', 3);
 INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada, cargada_en) VALUES ('2026-12-23', 'semilla', 'semilla', 'cargada', 18, 46, 0, 0, '2026-12-23T00:30:00Z', '2026-12-23T00:31:00Z');
+-- Agregados diarios: el 23 es el promedio real de esta semilla (si cambia un precio, cambia aquí);
+-- los días previos llevan una diferencia inventada y el 16 falta a propósito (un hueco).
+WITH dias (fecha, dif) AS (VALUES ('2026-12-10', 31), ('2026-12-11', 28), ('2026-12-12', 24), ('2026-12-13', 24), ('2026-12-14', 26), ('2026-12-15', 19), ('2026-12-17', 15), ('2026-12-18', 15), ('2026-12-19', 11), ('2026-12-20', 6), ('2026-12-21', 8), ('2026-12-22', 3), ('2026-12-23', 0), ('2026-12-09', 31)),
+base (ambito, clave, producto, minimo, promedio, n) AS (VALUES 
+  ('pais', 'MX', 'diesel', 2586, 2624, 14),
+  ('pais', 'MX', 'premium', 2508, 2561, 14),
+  ('pais', 'MX', 'regular', 2309, 2390, 17),
+  ('estado', '02', 'diesel', 2586, 2625, 13),
+  ('estado', '02', 'premium', 2508, 2562, 13),
+  ('estado', '02', 'regular', 2309, 2392, 16),
+  ('estado', '14', 'diesel', 2610, 2610, 1),
+  ('estado', '14', 'premium', 2560, 2560, 1),
+  ('estado', '14', 'regular', 2350, 2350, 1),
+  ('municipio', '02003', 'diesel', 2650, 2700, 2),
+  ('municipio', '02003', 'premium', 2620, 2660, 2),
+  ('municipio', '02003', 'regular', 2390, 2481, 5),
+  ('municipio', '02004', 'diesel', 2586, 2612, 11),
+  ('municipio', '02004', 'premium', 2508, 2544, 11),
+  ('municipio', '02004', 'regular', 2309, 2350, 10),
+  ('municipio', '14039', 'diesel', 2610, 2610, 1),
+  ('municipio', '14039', 'premium', 2560, 2560, 1),
+  ('municipio', '14039', 'regular', 2350, 2350, 1))
+INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n)
+SELECT ambito, clave, producto, fecha, minimo + dif, promedio + dif, promedio + dif, n FROM base CROSS JOIN dias;

@@ -1,21 +1,23 @@
 ---
-// Página de municipio (T-013, RF-005): resumen arriba y la lista de estaciones, ordenable por
-// precio o por nombre sin JS. La canónica no lleva parámetros.
+// Página de municipio (T-013, RF-005): resumen y tendencia del promedio arriba, y la lista de
+// estaciones, ordenable por precio o por nombre sin JS. La canónica no lleva parámetros.
 import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import Tendencia from '../../../../components/ui/Tendencia.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
   leerFechaDato,
   leerMunicipio,
+  leerTendencia,
   type EstacionLista,
   type Producto,
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { avisosPrecio, fueraDeRango, hayDuda } from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
-import { pesos, semaforo } from '../../../../lib/presentacion';
+import { estaciones, pesos, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
 import { rutaFicha } from '../../../../lib/seo/urls';
 
@@ -57,6 +59,11 @@ const validos = pagina.estaciones
 const promedio = validos.length
   ? Math.round(validos.reduce((a, b) => a + b, 0) / validos.length)
   : null;
+// Con una sola estación el promedio es ella misma: ni promedio ni tendencia.
+const tendencia =
+  validos.length > 1
+    ? await leerTendencia(db, 'municipio', `${estado.cve}${municipio.cve}`, producto)
+    : [];
 const minimo = validos.length ? Math.min(...validos) : null;
 // El semáforo solo con un promedio de suficientes estaciones.
 const promSemaforo = validos.length >= parametros.SEMAFORO_MIN_ESTACIONES ? promedio : null;
@@ -129,7 +136,7 @@ const indexar =
   <header>
     <h1>Gasolineras en {municipio.nombre}</h1>
     <p class="sub">
-      {pagina.estaciones.length} estaciones en {municipio.nombre}, {estado.nombre}
+      {estaciones(pagina.estaciones.length)} en {municipio.nombre}, {estado.nombre}
     </p>
   </header>
 
@@ -150,6 +157,11 @@ const indexar =
       </div>
     )}
   </section>
+
+  <Tendencia
+    titulo={`Promedio ${producto === 'diesel' ? 'del diésel' : `de la ${producto}`} en ${municipio.nombre}`}
+    puntos={tendencia}
+  />
 
   <section aria-labelledby="lista">
     <h2 id="lista">Estaciones</h2>

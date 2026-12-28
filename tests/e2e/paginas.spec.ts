@@ -24,7 +24,40 @@ test('el inicio lista los estados, dice la fecha del dato y pasa axe', async ({ 
   );
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Baja California' })).toHaveAttribute('href', ESTADO);
-  await expect(page.getByText('23 de diciembre de 2026')).toBeVisible();
+  await expect(page.getByText('Precios de la CNE del 23 de diciembre de 2026')).toBeVisible();
+  await sinViolaciones(page);
+});
+
+test('el inicio dice el promedio nacional con su fuente y dibuja la tendencia (RF-005, RN-01)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /\$23\.90 en México al 23 de diciembre de 2026/,
+  );
+  const pais = page.getByRole('region', { name: 'Precio promedio en México' });
+  await expect(pais.locator('dt')).toHaveText(['Regular', 'Premium', 'Diésel']);
+  await expect(pais.locator('dd')).toHaveText(['$23.90', '$25.61', '$26.24']);
+  await expect(page.getByText(/^Fuente: Comisión Nacional de Energía/)).toContainText(
+    'Dato del 23 de diciembre de 2026',
+  );
+  await expect(page.getByRole('img', { name: /Promedio de la regular en México/ })).toBeVisible();
+});
+
+test('la tendencia del municipio sigue al combustible elegido, y su tabla trae cada día (RF-005)', async ({
+  page,
+}) => {
+  await page.goto(`${MUNICIPIO}?producto=diesel`);
+  const figura = page.getByRole('figure').filter({ hasText: 'Promedio del diésel en Tijuana' });
+  await expect(figura).toContainText(
+    'Al 23 de diciembre de 2026, bajó $0.31 desde el 9 de diciembre de 2026. Sin dato en 1 día del periodo.',
+  );
+  // El 16 no tiene agregados: la línea se corta en dos en lugar de inventar el dato.
+  expect((await figura.locator('path').getAttribute('d'))!.match(/M/g)).toHaveLength(2);
+  await figura.getByText('Ver los datos por día').click();
+  await expect(figura.locator('tbody tr')).toHaveCount(14);
+  await expect(figura.locator('tbody tr').first()).toContainText('$26.12');
   await sinViolaciones(page);
 });
 
@@ -136,6 +169,7 @@ test('con una sola estación no hay promedio ni lugar en el municipio: serían l
   await expect(page.getByText(/Promedio de la regular en Guadalajara/)).toHaveCount(0);
   await page.goto('/gasolineras/jalisco/guadalajara/');
   await expect(page.getByText(/Promedio en Guadalajara/)).toHaveCount(0);
+  await expect(page.getByText(/Promedio de la regular en Guadalajara/)).toHaveCount(0);
 });
 
 test('la URL vieja, un query y una estación de baja responden 301; un permiso inexistente 404', async ({
@@ -194,6 +228,9 @@ test('el estado lista sus municipios y pasa axe', async ({ page }) => {
     MUNICIPIO,
   );
   await expect(page.getByRole('link', { name: 'Tecate' })).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: /Promedio de la regular en Baja California/ }),
+  ).toBeVisible();
   await sinViolaciones(page);
 });
 
@@ -208,6 +245,8 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   expect(await descripcion()).not.toContain('$');
   await page.goto(ESTADO);
   await expect(page.locator('.destacado')).not.toContainText('⚠');
+  // textContent no junta espacios: sin aviso, el punto va pegado a la cifra.
+  expect(await page.locator('.destacado').textContent()).toMatch(/\$23\.09\./);
   await expect(page.locator('.municipios li').filter({ hasText: 'Tecate' })).toContainText(
     '$23.90 (⚠ Cambio brusco)',
   );
@@ -231,4 +270,5 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   // Un asentamiento que no es colonia se nombra por su tipo.
   await page.goto('/gasolineras/jalisco/guadalajara/');
   await expect(page.getByText('Fraccionamiento Arcos')).toBeVisible();
+  await expect(page.getByText('1 estación en Guadalajara, Jalisco')).toBeVisible();
 });
