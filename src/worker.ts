@@ -4,8 +4,9 @@
 // marcador en D1 (`version_datos`) y este cron lo compara cada 15 minutos.
 //
 // `cache.purge` llamado desde `scheduled` responde `success` y no borra nada (medido el
-// 2026-12-28 con un Worker de prueba: 0 de 3 desde el cron, 3 de 3 desde `fetch`). Por eso el
-// cron se llama a sí mismo con `ctx.exports` y la purga corre dentro de una petición.
+// 2026-12-28 UTC con un Worker de prueba). Por eso el cron se llama a sí mismo con `ctx.exports`
+// y la purga corre dentro de esa petición: medido por este mismo camino, borró 3 de 3 veces,
+// mientras la llamada directa desde el mismo cron no borró ninguna.
 import { cache } from 'cloudflare:workers';
 import servidor from '@astrojs/cloudflare/entrypoints/server';
 import { purgarSiCambio, type Purgar } from './lib/purga/purga';

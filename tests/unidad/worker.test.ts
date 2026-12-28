@@ -1,5 +1,5 @@
 // T-013 (ADR-15): `cache.purge` llamado desde `scheduled` responde `success` y no borra nada
-// (medido el 2026-12-28 con un Worker de prueba); desde `fetch` sí borra. El cron tiene que
+// (medido el 2026-12-28 UTC con un Worker de prueba); desde `fetch` sí borra. El cron tiene que
 // purgar llamándose a sí mismo, y nadie de fuera debe poder disparar esa purga.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { baseHasta } from './apoyo/migraciones';
@@ -96,7 +96,7 @@ describe('Worker: la purga del cron', () => {
     expect(w.purgada()).toBe('v2');
   });
 
-  it('la respuesta de la purga no se guarda en caché: la siguiente también purga', async () => {
+  it('la respuesta de la purga pide que no se guarde en caché', async () => {
     const w = preparar();
     const r = await w.pedir(new Request('https://interno/', { method: 'POST' }), {
       etiquetasPurga: ['datos'],
