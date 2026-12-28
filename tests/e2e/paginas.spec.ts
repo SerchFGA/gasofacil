@@ -245,6 +245,8 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   expect(await descripcion()).not.toContain('$');
   await page.goto(ESTADO);
   await expect(page.locator('.destacado')).not.toContainText('⚠');
+  // textContent no junta espacios: sin aviso, el punto va pegado a la cifra.
+  expect(await page.locator('.destacado').textContent()).toMatch(/\$23\.09\./);
   await expect(page.locator('.municipios li').filter({ hasText: 'Tecate' })).toContainText(
     '$23.90 (⚠ Cambio brusco)',
   );
@@ -268,4 +270,5 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   // Un asentamiento que no es colonia se nombra por su tipo.
   await page.goto('/gasolineras/jalisco/guadalajara/');
   await expect(page.getByText('Fraccionamiento Arcos')).toBeVisible();
+  await expect(page.getByText('1 estación en Guadalajara, Jalisco')).toBeVisible();
 });

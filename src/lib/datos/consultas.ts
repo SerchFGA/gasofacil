@@ -131,7 +131,8 @@ FROM (SELECT p.centavos FROM precios_actuales p
 JOIN estaciones_ubicacion e ON e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL
 JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VALIDO}`,
 
-  // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud.
+  // Caja alrededor del punto; ?9 corrige la longitud por el coseno de la latitud. Una con
+  // SIN_UBICACION queda fuera: su punto es viejo y la distancia sería falsa (RF-003).
   cercanas: `
 SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon, e.dir_edicion,
        e.banderas AS estacion_banderas, en.slug AS estado_slug, m.slug AS municipio_slug,
@@ -142,6 +143,7 @@ LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
 LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
 WHERE e.lat BETWEEN ?1 AND ?2 AND e.lon BETWEEN ?3 AND ?4
   AND e.baja IS NULL AND e.place_id <> ?5
+  AND instr(',' || e.banderas || ',', ',SIN_UBICACION,') = 0
 ORDER BY (e.lat - ?6) * (e.lat - ?6) + (e.lon - ?7) * (e.lon - ?7) * ?9 * ?9
 LIMIT ?8`,
 

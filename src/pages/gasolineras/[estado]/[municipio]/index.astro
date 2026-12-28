@@ -17,7 +17,7 @@ import {
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { avisosPrecio, fueraDeRango, hayDuda } from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
-import { pesos, semaforo } from '../../../../lib/presentacion';
+import { estaciones, pesos, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
 import { rutaFicha } from '../../../../lib/seo/urls';
 
@@ -136,7 +136,7 @@ const indexar =
   <header>
     <h1>Gasolineras en {municipio.nombre}</h1>
     <p class="sub">
-      {pagina.estaciones.length} estaciones en {municipio.nombre}, {estado.nombre}
+      {estaciones(pagina.estaciones.length)} en {municipio.nombre}, {estado.nombre}
     </p>
   </header>
 

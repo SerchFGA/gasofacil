@@ -9,7 +9,7 @@ import parametros from '../../../../config/parametros.json';
 import { leerEstado, leerFechaDato, leerTendencia } from '../../../lib/datos/consultas';
 import { avisosEnFrase, avisosPrecio, hayDuda } from '../../../lib/banderas';
 import { baseDatos, cachear } from '../../../lib/datos/entorno';
-import { pesos } from '../../../lib/presentacion';
+import { estaciones, pesos } from '../../../lib/presentacion';
 import { datasetLd } from '../../../lib/seo/jsonld';
 import { descripcionEstado, tituloEstado } from '../../../lib/seo/textos';
 
@@ -80,7 +80,8 @@ const ld = fecha
   <header>
     <h1>Gasolineras en {estado.nombre}</h1>
     <p class="sub">
-      {total} estaciones en {municipios.length} municipios
+      {estaciones(total)} en {municipios.length}{' '}
+      {municipios.length === 1 ? 'municipio' : 'municipios'}
     </p>
   </header>
 
@@ -89,7 +90,7 @@ const ld = fecha
       La regular más barata del estado está en{' '}
       <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
       <strong class="cifra">{pesos(minimo)}</strong>
-      {avisosEnFrase(avisosDe(dondeMinimo))}.
+      {`${avisosEnFrase(avisosDe(dondeMinimo))}.`}
       {pagina.promedio.regular !== undefined && (
         <>
           {' '}
@@ -109,7 +110,7 @@ const ld = fecha
         <li>
           <a href={`${ruta}${m.slug}/`}>{m.nombre}</a>
           <span class="dato">
-            {m.estaciones} {m.estaciones === 1 ? 'estación' : 'estaciones'}
+            {estaciones(m.estaciones)}
             {m.regular_min !== null && (
               <>
                 , regular desde <span class="cifra">{pesos(m.regular_min)}</span>
