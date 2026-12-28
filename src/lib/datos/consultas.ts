@@ -175,7 +175,7 @@ WHERE en.slug = ?1 AND m.slug = ?2`,
 
   // Las válidas primero, de la regular más barata a la más cara; sin precio o FUERA_DE_RANGO al final.
   estacionesMunicipio: `
-SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.colonia, e.dir_edicion,
+SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia, e.dir_edicion,
        e.banderas AS estacion_banderas, p.centavos AS regular, p.banderas AS regular_banderas,
        pp.centavos AS premium, pp.banderas AS premium_banderas,
        pd.centavos AS diesel, pd.banderas AS diesel_banderas
@@ -193,15 +193,24 @@ ORDER BY (p.centavos IS NULL OR instr(',' || p.banderas || ',', ',FUERA_DE_RANGO
   estado: `SELECT cve_ent, nombre, slug FROM entidades WHERE slug = ?1`,
 
   // El conteo va como `n_activas` para no nombrar la tabla en el SQL (guarda RN-03).
+  // SQLite toma las columnas sueltas de la fila del único MIN: así el mínimo trae las banderas de
+  // su propia estación y la página puede poner el aviso (RF-003, RN-02). Las de la estación se
+  // leen después por su llave, una por municipio; con un JOIN, SQLite recorre toda la vista.
   municipiosEstado: `
-SELECT m.cve_mun, m.nombre, m.slug, COUNT(e.place_id) AS n_activas,
-       MIN(CASE WHEN ${VALIDO} THEN p.centavos END) AS regular_min
+SELECT mun_cve, mun_nombre, mun_slug, n_activas, regular_min, regular_banderas,
+       (SELECT x.banderas FROM estaciones_publicas x WHERE x.place_id = min_id) AS estacion_banderas
+FROM (
+SELECT m.cve_mun AS mun_cve, m.nombre AS mun_nombre, m.slug AS mun_slug,
+       COUNT(e.place_id) AS n_activas,
+       MIN(CASE WHEN ${VALIDO} THEN p.centavos END) AS regular_min,
+       p.banderas AS regular_banderas, p.place_id AS min_id
 FROM municipios m
 JOIN estaciones_ubicacion e ON e.cve_ent = m.cve_ent AND e.cve_mun = m.cve_mun AND e.baja IS NULL
 LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular'
 WHERE m.cve_ent = ?1
 GROUP BY m.cve_mun, m.nombre, m.slug
-ORDER BY m.nombre`,
+)
+ORDER BY mun_nombre`,
   // Las 32 entidades por su llave (rango del catálogo del INEGI): el inicio no recorre estaciones.
   entidades: `
 SELECT cve_ent, nombre, slug FROM entidades
@@ -368,6 +377,7 @@ export interface EstacionLista {
   tipo_vial: string | null;
   calle: string | null;
   numero: string | null;
+  tipo_asent: string | null;
   colonia: string | null;
   dir_edicion: string | null;
   estacion_banderas: string;
@@ -412,6 +422,9 @@ export async function leerMunicipio(
 export interface MunicipioResumen extends Lugar {
   estaciones: number;
   regular_min: number | null;
+  /** Banderas del precio y de la estación del mínimo; null si no hay mínimo. */
+  regular_banderas: string | null;
+  estacion_banderas: string | null;
 }
 
 export interface PaginaEstado {
@@ -433,20 +446,24 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
     db.prepare(CONSULTAS_SITIO.promedioEstado).bind(e.cve_ent),
   ]);
   const results = mun!.results as {
-    cve_mun: string;
-    nombre: string;
-    slug: string;
+    mun_cve: string;
+    mun_nombre: string;
+    mun_slug: string;
     n_activas: number;
     regular_min: number | null;
+    regular_banderas: string | null;
+    estacion_banderas: string | null;
   }[];
   return {
     estado: { cve: e.cve_ent, nombre: e.nombre, slug: e.slug },
     municipios: results.map((m) => ({
-      cve: m.cve_mun,
-      nombre: m.nombre,
-      slug: m.slug,
+      cve: m.mun_cve,
+      nombre: m.mun_nombre,
+      slug: m.mun_slug,
       estaciones: m.n_activas,
       regular_min: m.regular_min,
+      regular_banderas: m.regular_min === null ? null : m.regular_banderas,
+      estacion_banderas: m.regular_min === null ? null : m.estacion_banderas,
     })),
     promedio: porProducto(prom!.results),
   };

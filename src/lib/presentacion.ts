@@ -50,3 +50,10 @@ export function edicionDenue(edicion: string | null): string | null {
   const m = edicion?.match(/(\d{4})-(\d{2})/);
   return m ? `${MESES[Number(m[2]) - 1]} de ${m[1]}` : null;
 }
+
+/** «a 340 m» o «a 1.3 km», sin «0 m» ni «1000 m». */
+export function distancia(metros: number): string {
+  const m = Math.round(metros / 10) * 10;
+  if (m === 0) return 'a menos de 10 m';
+  return m < 1000 ? `a ${m} m` : `a ${(metros / 1000).toFixed(1)} km`;
+}

@@ -37,7 +37,9 @@ export function trazoEscalonado(tramos: Tramo[], l: Lienzo): Trazo {
   const x1 = Math.max(...validos.map((t) => dia(t.hasta)));
   const minimo = Math.min(...validos.map((t) => t.centavos));
   const maximo = Math.max(...validos.map((t) => t.centavos));
-  const x = (f: string) => r(x1 === x0 ? 0 : ((dia(f) - x0) / (x1 - x0)) * l.ancho);
+  // Un producto que apareció el mismo día del dato no tiene ancho que dibujar: queda el texto.
+  if (x1 === x0) return { d: '', omitidos, minimo, maximo };
+  const x = (f: string) => r(((dia(f) - x0) / (x1 - x0)) * l.ancho);
   // Sin variación, la línea va a media altura; con variación, el máximo arriba.
   const y = (c: number) =>
     r(maximo === minimo ? l.alto / 2 : l.alto - ((c - minimo) / (maximo - minimo)) * l.alto);

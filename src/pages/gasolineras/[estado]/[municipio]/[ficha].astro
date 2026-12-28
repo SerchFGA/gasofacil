@@ -14,11 +14,11 @@ import {
   leerFechaDato,
   type Producto,
 } from '../../../../lib/datos/consultas';
-import { avisosPrecio, fueraDeRango, tienePunto } from '../../../../lib/banderas';
+import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib/banderas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { esIndexable } from '../../../../lib/datos/indexacion';
-import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
-import { ahorro, pesos, semaforo } from '../../../../lib/presentacion';
+import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
+import { ahorro, distancia as aDistancia, pesos, semaforo } from '../../../../lib/presentacion';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
 import { rutaFicha, separarSegmentoFicha } from '../../../../lib/seo/urls';
@@ -99,6 +99,9 @@ const fecha =
     .sort()
     .at(-1) ??
   '';
+// Donde no cabe el aviso (meta descripción y JSON-LD) no va un precio con duda (RN-02).
+const conDuda = (p: { producto: Producto; banderas: string }) =>
+  hayDuda(avisosPrecio(p.producto, p.banderas, e.banderas));
 const mun = base.municipio.nombre;
 const edo = base.estado.nombre;
 
@@ -115,10 +118,9 @@ const cercanas = ficha.cercanas.map((c) => {
     numero: c.numero,
     permiso: c.permiso,
   });
-  const km = c.distancia_m / 1000;
   const malo = fueraDeRango(c.regular_banderas);
   const dif = !malo && c.regular !== null && regular ? c.regular - regular.centavos : null;
-  const distancia = `a ${km < 1 ? `${Math.round(c.distancia_m / 10) * 10} m` : `${km.toFixed(1)} km`}`;
+  const distancia = aDistancia(c.distancia_m);
   return {
     nombre: nom,
     ruta:
@@ -166,13 +168,13 @@ const historiales = ORDEN.map((p) => ({ p, tramos: tramosPor(p) })).filter(
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 
 const direccion = [
-  e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
+  asentamiento(e.tipo_asent, e.colonia),
   e.cp ? `C.P. ${e.cp}` : null,
   `${mun}, ${edo}`,
 ]
   .filter(Boolean)
   .join(', ');
-// FUERA_DE_MEXICO y SIN_COORDENADAS traen (0, 0): sin navegación ni `geo`.
+// Sin un punto que sirva (en (0, 0) o que la CNE ya no reporta): sin navegación ni `geo`.
 const punto = tienePunto(e);
 const destino = punto ? `${e.lat},${e.lon}` : null;
 // Con una sola estación, el promedio y el lugar en el municipio son la estación misma.
@@ -214,7 +216,7 @@ const ld = [
     municipio: mun,
     estado: edo,
     precios: precios
-      .filter((p) => !fueraDeRango(p.banderas))
+      .filter((p) => !conDuda(p))
       .map((p) => ({ producto: p.producto, centavos: p.centavos })),
     fecha,
   }),
@@ -226,7 +228,7 @@ const ld = [
   descripcion={descripcionFicha({
     nombre,
     municipio: mun,
-    regular: regular?.centavos ?? null,
+    regular: regular && !conDuda(regular) ? regular.centavos : null,
     fecha,
   })}
   indexar={indexar}
@@ -311,7 +313,7 @@ const ld = [
       {regular && masBarata && (
         <p class="ahorro">
           {ahorroCercana > 0
-            ? `Cargando ${litros} L de regular en la más barata de estas te ahorras ${pesos(ahorroCercana)}.`
+            ? `Cargando ${litros} L de regular en la más barata de estas te ahorras ${pesos(ahorroCercana)}${masBarata.avisos.length ? ` (${masBarata.avisos.join(', ')})` : ''}.`
             : `Ninguna de las cercanas tiene la regular más barata que esta.`}
         </p>
       )}

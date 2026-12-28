@@ -15,8 +15,8 @@ import {
   type Producto,
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
-import { avisosPrecio, fueraDeRango } from '../../../../lib/banderas';
-import { nombreMostrado, nombrePropio } from '../../../../lib/datos/nombre';
+import { avisosPrecio, fueraDeRango, hayDuda } from '../../../../lib/banderas';
+import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
 import { pesos, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
 import { rutaFicha } from '../../../../lib/seo/urls';
@@ -77,13 +77,15 @@ const filas = pagina.estaciones.map((e) => {
   });
   const c = precioDe(e);
   const malo = fueraDeRango(banderasDe(e));
+  const avisos = avisosPrecio(producto, banderasDe(e), e.estacion_banderas);
   return {
     nombre,
     ruta: rutaFicha({ estado: estado.slug, municipio: municipio.slug, nombre, permiso: e.permiso }),
-    detalle: e.colonia ? `Col. ${nombrePropio(e.colonia)}` : null,
+    detalle: asentamiento(e.tipo_asent, e.colonia),
     centavos: c,
     dudoso: malo,
-    avisos: avisosPrecio(producto, banderasDe(e), e.estacion_banderas).map((a) => a.corto),
+    avisos: avisos.map((a) => a.corto),
+    duda: hayDuda(avisos),
     semaforo: c === null || malo ? null : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
   };
 });
@@ -124,7 +126,8 @@ const indexar =
     municipio: municipio.nombre,
     estado: estado.nombre,
     n: pagina.estaciones.length,
-    minimo: producto === 'regular' ? minimo : null,
+    // Un mínimo con duda no va aquí: el buscador lo copiaría sin su aviso (RN-02).
+    minimo: producto === 'regular' && !masBarata?.duda ? minimo : null,
     fecha,
   })}
   indexar={indexar}
@@ -141,6 +144,9 @@ const indexar =
     <div>
       <p class="etiqueta">La más barata ({NOMBRES[producto].toLowerCase()})</p>
       <p class="cifra">{minimo === null ? 'Sin dato' : pesos(minimo)}</p>
+      {masBarata?.avisos.map((a) => (
+        <p class="aviso">{a}</p>
+      ))}
       {masBarata && <a href={masBarata.ruta}>{masBarata.nombre}</a>}
     </div>
     {/* Con una sola estación el promedio es ella misma: no se muestra. */}
@@ -235,6 +241,11 @@ const indexar =
     font-size: 2rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+  }
+  .aviso {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   .filtros {
     display: flex;

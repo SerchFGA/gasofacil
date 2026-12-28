@@ -73,6 +73,27 @@ export function viaLegible(tipoVial: string | null, calle: string | null): strin
   return `${TIPOS[tipo] ?? nombrePropio(tipoVial!.trim())} ${nombrePropio(calle!, true)}`;
 }
 
+// Los tipos del DENUE que se escriben con acento.
+const ASENTAMIENTOS: Record<string, string> = {
+  AMPLIACION: 'Ampliación',
+  RANCHERIA: 'Ranchería',
+  REGION: 'Región',
+  SECCION: 'Sección',
+  FRACCION: 'Fracción',
+  PROLONGACION: 'Prolongación',
+};
+
+/** «Col. Centro» o «Fraccionamiento los Arcos», sin repetir el tipo. Null si no hay nombre. */
+export function asentamiento(tipoAsent: string | null, nombre: string | null): string | null {
+  if (vacio(nombre)) return null;
+  const tipo = sinAcentos((tipoAsent ?? '').trim().toLocaleUpperCase('es-MX'));
+  const mayusculas = sinAcentos(nombre!.trim().toLocaleUpperCase('es-MX'));
+  if (tipo === '' || tipo === 'OTRO' || mayusculas.startsWith(`${tipo} `))
+    return nombrePropio(nombre!);
+  if (tipo === 'COLONIA') return `Col. ${nombrePropio(nombre!)}`;
+  return `${ASENTAMIENTOS[tipo] ?? nombrePropio(tipo)} ${nombrePropio(nombre!, true)}`;
+}
+
 export function nombreMostrado(d: DatosNombre): string {
   const via = viaLegible(d.tipoVial, d.calle);
   if (via === null) return `Gasolinera ${d.permiso.trim()}`;

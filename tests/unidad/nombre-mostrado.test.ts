@@ -2,7 +2,12 @@
 // DENUE o de su permiso, nunca de la razón social. Las calles de estas pruebas son inventadas.
 import { describe, expect, it } from 'vitest';
 import { esIndexable } from '../../src/lib/datos/indexacion.ts';
-import { nombreMostrado, nombrePropio, viaLegible } from '../../src/lib/datos/nombre.ts';
+import {
+  asentamiento,
+  nombreMostrado,
+  nombrePropio,
+  viaLegible,
+} from '../../src/lib/datos/nombre.ts';
 
 describe('nombrePropio', () => {
   it('pasa las mayúsculas del DENUE a nombre propio, con partículas en minúscula', () => {
@@ -38,6 +43,19 @@ describe('viaLegible', () => {
     expect(viaLegible('PERIFÉRICO', 'PERIF. SUR')).toBe('Perif. Sur');
     expect(viaLegible('AVENIDA', 'AVE MARÍA')).toBe('Av. Ave María');
     expect(viaLegible('CALLEJÓN', 'DEL BESO')).toBe('Callejón del Beso');
+  });
+});
+
+describe('asentamiento', () => {
+  it('abrevia la colonia y nombra los demás por su tipo, sin repetirlo', () => {
+    expect(asentamiento('COLONIA', 'CENTRO')).toBe('Col. Centro');
+    expect(asentamiento('FRACCIONAMIENTO', 'LOS ARCOS')).toBe('Fraccionamiento los Arcos');
+    expect(asentamiento('EJIDO', 'EJIDO LA PAZ')).toBe('Ejido la Paz');
+    expect(asentamiento('AMPLIACION', 'DEL VALLE')).toBe('Ampliación del Valle');
+    // Sin un tipo que diga algo, solo el nombre.
+    expect(asentamiento(null, 'CENTRO')).toBe('Centro');
+    expect(asentamiento('OTRO', 'CENTRO')).toBe('Centro');
+    expect(asentamiento('COLONIA', null)).toBeNull();
   });
 });
 

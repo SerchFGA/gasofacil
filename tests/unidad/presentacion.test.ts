@@ -1,7 +1,15 @@
 // T-013 bloque 2: formato de precios y fechas, semáforo y textos de SEO (RF-004, RF-005, RF-009).
 import { describe, expect, it } from 'vitest';
-import { ahorro, edicionDenue, fechaLarga, pesos, semaforo } from '../../src/lib/presentacion';
 import {
+  ahorro,
+  distancia,
+  edicionDenue,
+  fechaLarga,
+  pesos,
+  semaforo,
+} from '../../src/lib/presentacion';
+import {
+  descripcionEstado,
   descripcionFicha,
   descripcionMunicipio,
   tituloEstado,
@@ -99,5 +107,16 @@ describe('títulos y descripciones', () => {
     });
     expect(m).toContain('250');
     expect(m).toContain('$21.99');
+    expect(m).toContain('250 gasolineras');
+    const una = { estado: 'Sonora', n: 1, minimo: null, fecha: '2026-12-24' };
+    expect(descripcionMunicipio({ ...una, municipio: 'Átil' })).toMatch(/^1 gasolinera en Átil/);
+    expect(descripcionEstado(una)).toContain('en 1 gasolinera de Sonora');
+  });
+
+  it('la distancia no dice 0 m ni 1000 m', () => {
+    expect(distancia(3)).toBe('a menos de 10 m');
+    expect(distancia(344)).toBe('a 340 m');
+    expect(distancia(996)).toBe('a 1.0 km');
+    expect(distancia(1250)).toBe('a 1.3 km');
   });
 });
