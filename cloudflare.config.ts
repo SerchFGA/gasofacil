@@ -18,8 +18,14 @@ export default defineConfig({
     workersDev: true,
     previewUrls: false,
     cache: { enabled: true },
+    // Sin registro por visita: guardaba la IP y la ubicación aproximada de cada una. Quedan los
+    // `console.log` del Worker (el resultado de la purga) y los errores. `redactQueryString` es
+    // por si un enlace trae datos en la consulta.
     observability: {
       enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      traces: { enabled: false },
     },
   },
 });
