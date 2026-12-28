@@ -1,9 +1,14 @@
 ---
-// Promedio diario de una zona en los últimos días (RF-005), en SVG generado en servidor y sin JS.
-// La escala va del mínimo al máximo del periodo, así que los dos se escriben junto al eje: un
-// cambio de centavos no debe parecer un salto. Los mismos datos van en una tabla plegada.
-import { resumenTendencia, trazoDiario, type PuntoDiario } from '../../lib/grafica';
-import { fechaLarga, pesos } from '../../lib/presentacion';
+// Promedio diario de una zona en los últimos días (RF-005), en SVG generado en servidor. Los dos
+// extremos llevan su fecha y su precio; con JS se puede recorrer día por día, y los mismos datos
+// van en una tabla plegada.
+import {
+  posicionesDiarias,
+  resumenTendencia,
+  trazoDiario,
+  type PuntoDiario,
+} from '../../lib/grafica';
+import { fechaCorta, fechaLarga, pesos } from '../../lib/presentacion';
 
 interface Props {
   /** Qué se promedia y dónde: «Promedio de la regular en Tijuana». */
@@ -11,9 +16,13 @@ interface Props {
   puntos: PuntoDiario[];
 }
 const { titulo, puntos } = Astro.props;
+// Medidas del dibujo. El eje abarca al menos 20 centavos, para que un cambio de uno se vea como tal.
 const ANCHO = 320;
-const ALTO = 96;
-const t = trazoDiario(puntos, { ancho: ANCHO, alto: ALTO });
+const ALTO = 72;
+const RANGO_VISUAL = 20;
+const lienzo = { ancho: ANCHO, alto: ALTO, rangoVisual: RANGO_VISUAL };
+const t = trazoDiario(puntos, lienzo);
+const posiciones = posicionesDiarias(puntos, lienzo);
 const res = resumenTendencia(puntos);
 const dif = res?.diferencia ?? 0;
 const rango =
@@ -22,11 +31,16 @@ const rango =
     : `entre ${pesos(t.minimo ?? 0)} y ${pesos(t.maximo ?? 0)}`;
 const cambio =
   dif === 0 ? 'está igual que' : `${dif > 0 ? 'subió' : 'bajó'} ${pesos(Math.abs(dif))} desde`;
+const final = posiciones.at(-1);
+const serie = puntos.map((p, i) => ({
+  ...posiciones[i]!,
+  t: `${fechaCorta(p.fecha)}: ${pesos(p.centavos)}`,
+}));
 ---
 
 {/* Con un solo día no hay tendencia que mostrar. */}
-{res && (
-  <figure class="tendencia">
+{res && final && (
+  <figure class="tendencia tarjeta">
     <figcaption>
       <h2>{titulo}</h2>
       <p>
@@ -35,18 +49,26 @@ const cambio =
           ` Sin dato en ${res.faltantes} ${res.faltantes === 1 ? 'día' : 'días'} del periodo.`}
       </p>
     </figcaption>
-    <div class="grafica">
-      <div class="eje" aria-hidden="true">
-        {t.maximo !== t.minimo && <span>{pesos(t.maximo!)}</span>}
-        <span>{pesos(t.minimo!)}</span>
-      </div>
+    <div class="grafica" data-serie={JSON.stringify(serie)}>
       <svg
-        viewBox={`-3 -3 ${ANCHO + 6} ${ALTO + 6}`}
+        viewBox={`-6 -6 ${ANCHO + 12} ${ALTO + 12}`}
         role="img"
         aria-label={`Gráfica: ${titulo}, ${rango}`}
       >
+        <line class="piso" x1="0" x2={ANCHO} y1={ALTO + 4} y2={ALTO + 4}></line>
+        <line class="guia" x1={final.x} x2={final.x} y1="-6" y2={ALTO + 4}></line>
         <path d={t.d} />
+        <circle cx={final.x} cy={final.y} r="4.5"></circle>
       </svg>
+      <div class="extremos">
+        <span>
+          {fechaCorta(res.primero.fecha)} <b>{pesos(res.primero.centavos)}</b>
+        </span>
+        <span class="punto" aria-hidden="true"></span>
+        <span>
+          {fechaCorta(res.ultimo.fecha)} <b>{pesos(res.ultimo.centavos)}</b>
+        </span>
+      </div>
     </div>
     <details>
       <summary>Ver los datos por día</summary>
@@ -61,7 +83,7 @@ const cambio =
           {puntos.toReversed().map((p) => (
             <tr>
               <td>{fechaLarga(p.fecha)}</td>
-              <td class="cifra">{pesos(p.centavos)}</td>
+              <td>{pesos(p.centavos)}</td>
             </tr>
           ))}
         </tbody>
@@ -70,71 +92,122 @@ const cambio =
   </figure>
 )}
 
+<script>
+  // Recorrer la línea con el dedo o el ratón: el punto salta al día más cercano y dice su precio.
+  type Punto = { x: number; y: number; t: string };
+  const mostrar = (caja: HTMLElement, p: Punto, texto: string) => {
+    const punto = caja.querySelector('circle')!;
+    const guia = caja.querySelector('.guia')!;
+    punto.setAttribute('cx', String(p.x));
+    punto.setAttribute('cy', String(p.y));
+    guia.setAttribute('x1', String(p.x));
+    guia.setAttribute('x2', String(p.x));
+    caja.querySelector('.punto')!.textContent = texto;
+    caja.classList.toggle('activa', texto !== '');
+  };
+  const recorrer = (e: PointerEvent) => {
+    const svg = (e.target as Element).closest<SVGSVGElement>('[data-serie] svg');
+    if (!svg) return;
+    const caja = svg.closest<HTMLElement>('[data-serie]')!;
+    const serie = JSON.parse(caja.dataset.serie!) as Punto[];
+    const r = svg.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * svg.viewBox.baseVal.width + svg.viewBox.baseVal.x;
+    const p = serie.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    mostrar(caja, p, p.t);
+  };
+  document.addEventListener('pointermove', recorrer);
+  document.addEventListener('pointerdown', recorrer);
+  document.addEventListener('pointerout', (e) => {
+    const caja = (e.target as Element).closest<HTMLElement>('[data-serie]');
+    if (!caja || caja.contains(e.relatedTarget as Node | null)) return;
+    const serie = JSON.parse(caja.dataset.serie!) as Punto[];
+    mostrar(caja, serie.at(-1)!, '');
+  });
+</script>
+
 <style>
   .tendencia {
     margin: 0;
   }
   h2 {
-    font-size: 1.125rem;
-    margin: 0;
+    font-size: 1.0625rem;
   }
   figcaption p {
     margin: var(--espacio-1) 0 var(--espacio-3);
-    font-size: 0.9375rem;
     color: var(--color-texto-suave);
-  }
-  .grafica {
-    display: flex;
-    gap: var(--espacio-2);
-  }
-  .eje {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    font-family: var(--fuente-cifras);
-    font-size: 0.8125rem;
-    line-height: 1;
-    color: var(--color-texto-suave);
-  }
-  /* Sin variación hay una sola cifra, a la altura de la línea. */
-  .eje span:only-child {
-    margin: auto 0;
+    font-size: var(--texto-menor);
   }
   svg {
     display: block;
-    flex: 1;
-    min-width: 0;
+    width: 100%;
     height: auto;
-    aspect-ratio: 326 / 102;
+    max-height: 9rem;
+    aspect-ratio: 332 / 84;
+    touch-action: pan-y;
   }
   path {
     fill: none;
     stroke: var(--color-marca);
     stroke-width: 2.5;
-    stroke-linejoin: round;
     stroke-linecap: round;
+    stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+  }
+  .piso,
+  .guia {
+    stroke: var(--color-borde);
+    vector-effect: non-scaling-stroke;
+  }
+  .guia {
+    stroke: var(--color-control);
+    opacity: 0;
+  }
+  .activa .guia {
+    opacity: 1;
+  }
+  circle {
+    fill: var(--color-marca);
+    stroke: var(--color-superficie);
+    stroke-width: 2;
+  }
+  .extremos {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--espacio-2);
+    margin-top: var(--espacio-1);
+    color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .extremos b,
+  .punto {
+    color: var(--color-texto);
+    font-weight: 700;
   }
   summary {
     display: flex;
     align-items: center;
     min-height: var(--objetivo-tactil);
-    font-size: 0.9375rem;
+    margin-bottom: calc(-1 * var(--espacio-2));
     color: var(--color-marca);
+    font-size: var(--texto-menor);
+    font-weight: 700;
     cursor: pointer;
   }
   /* `display: flex` quita la flecha nativa: esta dice que se abre. */
   summary::before {
-    content: '▸' / '';
     margin-right: var(--espacio-2);
+    content: '▸' / '';
   }
   details[open] summary::before {
     content: '▾' / '';
   }
   table {
     width: 100%;
+    margin-top: var(--espacio-2);
     border-collapse: collapse;
-    font-size: 0.9375rem;
+    font-size: var(--texto-menor);
+    font-variant-numeric: tabular-nums;
   }
   th,
   td {
@@ -145,9 +218,5 @@ const cambio =
   th:last-child,
   td:last-child {
     text-align: right;
-  }
-  .cifra {
-    font-family: var(--fuente-cifras);
-    font-variant-numeric: tabular-nums;
   }
 </style>

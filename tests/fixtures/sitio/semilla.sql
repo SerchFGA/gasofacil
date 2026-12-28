@@ -93,7 +93,7 @@ WITH dias (fecha, dif) AS (VALUES ('2026-12-10', 31), ('2026-12-11', 28), ('2026
 base (ambito, clave, producto, minimo, promedio, n) AS (VALUES 
   ('pais', 'MX', 'diesel', 2586, 2624, 14),
   ('pais', 'MX', 'premium', 2508, 2561, 14),
-  ('pais', 'MX', 'regular', 2309, 2390, 17),
+  ('pais', 'MX', 'regular', 2309, 2390, 41),
   ('estado', '02', 'diesel', 2586, 2625, 13),
   ('estado', '02', 'premium', 2508, 2562, 13),
   ('estado', '02', 'regular', 2309, 2392, 16),
@@ -111,3 +111,16 @@ base (ambito, clave, producto, minimo, promedio, n) AS (VALUES
   ('municipio', '14039', 'regular', 2350, 2350, 1))
 INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n)
 SELECT ambito, clave, producto, fecha, minimo + dif, promedio + dif, promedio + dif, n FROM base CROSS JOIN dias;
+-- Un municipio con 24 estaciones, para la lista larga (plegada y con filtro). Todas cuestan el
+-- promedio nacional de la regular, así que ese promedio no cambia; solo las 5 primeras tienen calle.
+INSERT INTO entidades (cve_ent, nombre, slug) VALUES ('22', 'Querétaro', 'queretaro');
+INSERT INTO municipios (cvegeo, cve_ent, cve_mun, nombre, slug) VALUES ('22014', '22', '014', 'Querétaro', 'queretaro');
+WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 24)
+INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada)
+SELECT 100 + i, 'PL/' || (9100 + i) || '/EXP/ES/2016', 'Combustibles Inventados ' || (100 + i) || ' SA de CV', 20.5 + i * 0.01, -100.4, '22', '014', '', '2026-12-15', '2026-12-20' FROM n;
+WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 24)
+INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia)
+SELECT 100 + i, 'denue-2026-05-v4', 0, CASE WHEN i <= 5 THEN 'CALLE' END, CASE WHEN i <= 5 THEN 'CORREGIDORA' END, CASE WHEN i <= 5 THEN i * 10 END, CASE WHEN i = 5 THEN 'COLONIA' END, CASE WHEN i = 5 THEN 'EL ÁLAMO' END, NULL, 12 FROM n;
+WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 24)
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) SELECT 100 + i, 'regular', 2390, '2026-12-20', '' FROM n;
+INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n) VALUES ('estado', '22', 'regular', '2026-12-23', 2390, 2390, 2390, 24), ('municipio', '22014', 'regular', '2026-12-23', 2390, 2390, 2390, 24);

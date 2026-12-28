@@ -1,5 +1,6 @@
 ---
 import '../styles/base.css';
+import fuente from '../styles/fuentes/overpass-latin.woff2?url';
 import { canonicalDe } from '../lib/seo/canonical';
 
 interface Props {
@@ -21,7 +22,12 @@ const canonical = canonicalDe(Astro.url.pathname, Astro.site ?? 'https://gasofac
     <meta name="description" content={descripcion} />
     <link rel="canonical" href={canonical} />
     <meta name="robots" content={indexar ? 'index,follow' : 'noindex,follow'} />
-    <meta name="theme-color" content="#0b5fff" />
+    <meta name="theme-color" content="#0a4a9e" />
+    <link rel="preload" href={fuente} as="font" type="font/woff2" crossorigin />
+    {/* Antes de pintar: lo que solo funciona con JS se muestra o se pliega sin mover la página. */}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_MX" />

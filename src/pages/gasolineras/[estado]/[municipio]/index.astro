@@ -5,6 +5,9 @@ import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import Filtro from '../../../../components/ui/Filtro.astro';
+import Semaforo from '../../../../components/ui/Semaforo.astro';
+import Tanque from '../../../../components/ui/Tanque.astro';
 import Tendencia from '../../../../components/ui/Tendencia.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
@@ -15,9 +18,9 @@ import {
   type Producto,
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
-import { avisosPrecio, fueraDeRango, hayDuda } from '../../../../lib/banderas';
+import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
-import { estaciones, pesos, semaforo } from '../../../../lib/presentacion';
+import { estaciones, fechaLarga, pesos, rotulo, semaforo } from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
 import { rutaFicha } from '../../../../lib/seo/urls';
 
@@ -84,6 +87,9 @@ const filas = pagina.estaciones.map((e) => {
     detalle: asentamiento(e.tipo_asent, e.colonia),
     centavos: c,
     dudoso: malo,
+    destino: tienePunto({ lat: e.lat, lon: e.lon, banderas: e.estacion_banderas })
+      ? `${e.lat},${e.lon}`
+      : null,
     avisos: avisos.map((a) => a.corto),
     duda: hayDuda(avisos),
     semaforo: c === null || malo ? null : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
@@ -98,7 +104,17 @@ filas.sort((a, b) =>
       (a.centavos ?? 0) - (b.centavos ?? 0) ||
       a.nombre.localeCompare(b.nombre, 'es-MX'),
 );
+// Con pocas estaciones no hace falta plegar ni filtrar: 20 son las que ListaEstaciones deja a la vista.
+const plegable = filas.length > 20;
 const masBarata = filas.find((f) => f.centavos !== null && !f.dudoso && f.centavos === minimo);
+
+// Las que empatan con la más barata: se dice, para no presentar una como la única.
+const empatadas = filas.filter((f) => !f.dudoso && f.centavos === minimo).length;
+const DEL = {
+  regular: 'La regular más barata',
+  premium: 'La premium más barata',
+  diesel: 'El diésel más barato',
+};
 
 const fecha = fechaDato ?? '';
 // RN-09: las calles de los nombres y las colonias de la lista vienen del DENUE.
@@ -133,157 +149,322 @@ const indexar =
   indexar={indexar}
   migas={migas}
 >
-  <header>
-    <h1>Gasolineras en {municipio.nombre}</h1>
-    <p class="sub">
-      {estaciones(pagina.estaciones.length)} en {municipio.nombre}, {estado.nombre}
-    </p>
-  </header>
+  <div class="rejilla">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Gasolineras en {municipio.nombre}</h1>
+      <p class="sub">
+        {estaciones(pagina.estaciones.length)} en {municipio.nombre}, {estado.nombre}
+      </p>
+      <nav aria-label="Combustible">
+        <ul class="opciones">
+          {PRODUCTOS.map((p) => (
+            <li>
+              <a
+                href={enlace(p, orden)}
+                aria-current={p === producto ? 'true' : undefined}
+                data-parcial
+              >
+                {NOMBRES[p]}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div class="resumen">
+        <div class="mejor">
+          <p class="etiqueta">{DEL[producto]}</p>
+          {minimo === null ? (
+            <p>Ninguna estación reporta un precio vigente.</p>
+          ) : (
+            <>
+              <p class="cifra">
+                <span class="precio">{pesos(minimo)}</span>
+                {masBarata?.semaforo && <Semaforo valor={masBarata.semaforo} enPlaca />}
+              </p>
+              {masBarata?.avisos.map((a) => (
+                <p class="aviso">{a}</p>
+              ))}
+            </>
+          )}
+          {masBarata && (
+            <p class="donde">
+              <a href={masBarata.ruta}>{rotulo(masBarata.nombre).titulo}</a>
+              {masBarata.detalle && <span>{masBarata.detalle}</span>}
+              {empatadas > 1 && (
+                <span>
+                  {empatadas === 2 ? 'Otra estación tiene' : `Otras ${empatadas - 1} tienen`} el
+                  mismo precio.
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        {/* Con una sola estación el promedio es ella misma: no se muestra. */}
+        {validos.length > 1 && (
+          <div class="promedio">
+            <p class="etiqueta">Promedio en {municipio.nombre}</p>
+            <p class="precio">{pesos(promedio!)}</p>
+          </div>
+        )}
+      </div>
+      {masBarata?.destino && (
+        <p class="acciones">
+          <a
+            class="boton principal"
+            href={`https://www.google.com/maps/dir/?api=1&destination=${masBarata.destino}`}
+            rel="noopener"
+          >
+            Ir a la más barata
+          </a>
+        </p>
+      )}
+      {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
+    </section>
 
-  <section class="resumen" aria-label={`Resumen de ${NOMBRES[producto].toLowerCase()}`}>
-    <div>
-      <p class="etiqueta">La más barata ({NOMBRES[producto].toLowerCase()})</p>
-      <p class="cifra">{minimo === null ? 'Sin dato' : pesos(minimo)}</p>
-      {masBarata?.avisos.map((a) => (
-        <p class="aviso">{a}</p>
-      ))}
-      {masBarata && <a href={masBarata.ruta}>{masBarata.nombre}</a>}
-    </div>
-    {/* Con una sola estación el promedio es ella misma: no se muestra. */}
-    {validos.length > 1 && (
-      <div>
-        <p class="etiqueta">Promedio en {municipio.nombre}</p>
-        <p class="cifra">{pesos(promedio!)}</p>
+    {masBarata && validos.length > 1 && (
+      <div class="tanque">
+        <Tanque
+          titulo="Llenar el tanque en la más barata"
+          centavos={minimo!}
+          promedio={promedio}
+          lugar={municipio.nombre}
+          avisos={masBarata.avisos}
+        />
       </div>
     )}
-  </section>
 
-  <Tendencia
-    titulo={`Promedio ${producto === 'diesel' ? 'del diésel' : `de la ${producto}`} en ${municipio.nombre}`}
-    puntos={tendencia}
-  />
+    <section class="listado" aria-labelledby="lista">
+      <div class="barra">
+        <h2 id="lista">Todas las estaciones</h2>
+        <nav aria-label="Orden de la lista">
+          <ul class="opciones">
+            <li>
+              <a
+                href={enlace(producto, 'precio')}
+                aria-current={orden === 'precio' ? 'true' : undefined}
+                data-parcial
+              >
+                Por precio
+              </a>
+            </li>
+            <li>
+              <a
+                href={enlace(producto, 'nombre')}
+                aria-current={orden === 'nombre' ? 'true' : undefined}
+                data-parcial
+              >
+                Por nombre
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+      {plegable && (
+        <Filtro
+          lista="ol.lista"
+          etiqueta="Busca una estación por calle o colonia"
+          ejemplo="Busca por calle o colonia"
+        />
+      )}
+      <ListaEstaciones
+        filas={filas}
+        producto={NOMBRES[producto].toLowerCase()}
+        plegable={plegable}
+      />
+      {plegable && (
+        <button type="button" class="todas con-js" data-ver-todas="ol.lista">
+          Ver las {filas.length} estaciones
+        </button>
+      )}
+      {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias="Calles y colonias" />}
+    </section>
 
-  <section aria-labelledby="lista">
-    <h2 id="lista">Estaciones</h2>
-    <nav class="filtros" aria-label="Combustible y orden">
-      <ul>
-        {PRODUCTOS.map((p) => (
-          <li>
-            <a href={enlace(p, orden)} aria-current={p === producto ? 'true' : undefined}>
-              {NOMBRES[p]}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <ul>
-        <li>
-          <a
-            href={enlace(producto, 'precio')}
-            aria-current={orden === 'precio' ? 'true' : undefined}
-          >
-            Por precio
-          </a>
-        </li>
-        <li>
-          <a
-            href={enlace(producto, 'nombre')}
-            aria-current={orden === 'nombre' ? 'true' : undefined}
-          >
-            Por nombre
-          </a>
-        </li>
-      </ul>
-    </nav>
-    <ListaEstaciones filas={filas} producto={NOMBRES[producto].toLowerCase()} />
-    {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias="Calles y colonias" />}
-  </section>
-
-  <p class="volver">
-    <a href={`/gasolineras/${estado.slug}/`}>Otros municipios de {estado.nombre}</a>
-  </p>
-
-  <FuenteCNE fecha={fecha} />
+    <div class="aparte">
+      <Tendencia
+        titulo={`Promedio ${producto === 'diesel' ? 'del diésel' : `de la ${producto}`} en ${municipio.nombre}`}
+        puntos={tendencia}
+      />
+      <p class="volver">
+        <a href={`/gasolineras/${estado.slug}/`}>Otros municipios de {estado.nombre}</a>
+      </p>
+      <FuenteCNE fecha={fecha} />
+    </div>
+  </div>
 </Datos>
 
+<script>
+  // Cambiar de combustible o de orden sin recargar ni perder el lugar: se pide la misma página que
+  // abriría el enlace y se cambia solo el contenido. Si algo falla, el enlace navega normal.
+  let ultimo: AbortController | null = null;
+
+  async function cambiar(ruta: string, guardar: boolean, foco: string | null) {
+    ultimo?.abort();
+    const control = (ultimo = new AbortController());
+    const main = document.querySelector('main')!;
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch(ruta, { signal: control.signal });
+      if (!r.ok) throw new Error(String(r.status));
+      const nuevo = new DOMParser()
+        .parseFromString(await r.text(), 'text/html')
+        .querySelector('main');
+      if (!nuevo) throw new Error('sin contenido');
+      if (control.signal.aborted) return;
+      const busqueda = document.querySelector<HTMLInputElement>('#filtro')?.value ?? '';
+      main.replaceChildren(...nuevo.childNodes);
+      const filtro = document.querySelector<HTMLInputElement>('#filtro');
+      if (filtro) filtro.value = busqueda;
+      document.dispatchEvent(new Event('gasofacil:vista'));
+      if (guardar) history.pushState(null, '', ruta);
+      if (foco) {
+        const nav = document.querySelector(`nav[aria-label="${foco}"]`);
+        nav?.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true });
+      }
+    } catch {
+      if (!control.signal.aborted) location.assign(ruta);
+    } finally {
+      if (ultimo === control) main.removeAttribute('aria-busy');
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[data-parcial]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.href === location.href) return;
+    void cambiar(a.href, true, a.closest('nav')?.getAttribute('aria-label') ?? null);
+  });
+  addEventListener('popstate', () => void cambiar(location.href, false, null));
+</script>
+
 <style>
-  h1 {
-    font-size: var(--texto-titulo);
-    line-height: 1.15;
+  .rejilla {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  .rejilla > * {
+    min-width: 0;
+  }
+  p {
     margin: 0;
   }
-  h2 {
-    font-size: 1.125rem;
-    margin: 0 0 var(--espacio-3);
+  .sub,
+  .fecha,
+  .etiqueta,
+  .donde span {
+    color: var(--color-placa-suave);
   }
   .sub {
-    margin: var(--espacio-2) 0 0;
-    color: var(--color-texto-suave);
+    margin: var(--espacio-1) 0 var(--espacio-4);
   }
   .resumen {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: var(--espacio-3);
-  }
-  .resumen > div {
-    background: var(--color-superficie);
-    border: 1px solid var(--color-borde);
-    border-radius: var(--radio);
-    padding: var(--espacio-4);
+    gap: var(--espacio-4);
+    margin-top: var(--espacio-5);
   }
   .etiqueta {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--color-texto-suave);
+    font-weight: 600;
   }
   .cifra {
-    margin: var(--espacio-1) 0;
-    font-family: var(--fuente-cifras);
-    font-size: 2rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .aviso {
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .filtros {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--espacio-2) var(--espacio-4);
-    margin-bottom: var(--espacio-3);
+    align-items: center;
+    gap: 0 var(--espacio-3);
   }
-  .filtros ul {
+  .cifra .precio {
+    font-size: var(--texto-precio);
+    line-height: 1.1;
+  }
+  .aviso {
+    font-weight: 700;
+  }
+  .donde {
     display: flex;
-    gap: var(--espacio-2);
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    flex-direction: column;
+    align-items: flex-start;
   }
-  .filtros a {
+  .donde a {
     display: inline-flex;
     align-items: center;
     min-height: var(--objetivo-tactil);
-    padding: 0 var(--espacio-3);
-    border: 1px solid var(--color-borde);
-    border-radius: 999px;
-    color: var(--color-texto);
-    text-decoration: none;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
-  .filtros a[aria-current='true'] {
-    background: var(--color-texto);
-    border-color: var(--color-texto);
-    color: var(--color-fondo);
-    font-weight: 600;
+  .promedio {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    padding-top: var(--espacio-3);
+    border-top: 1px solid var(--color-placa-linea);
   }
-  .volver {
-    margin: 0;
+  .promedio .precio {
+    font-size: 1.375rem;
   }
-  /* Objetivo táctil de los enlaces sueltos. */
-  .volver a,
-  .resumen a {
+  .acciones {
+    display: flex;
+    margin-top: var(--espacio-4);
+  }
+  .fecha {
+    margin-top: var(--espacio-4);
+    font-size: var(--texto-menor);
+  }
+  .listado {
+    display: grid;
+    gap: var(--espacio-3);
+    align-content: start;
+    margin-top: var(--espacio-3);
+  }
+  .barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+  }
+  .todas {
+    min-height: 48px;
+    border: 2px solid var(--color-marca);
+    border-radius: var(--radio);
+    background: transparent;
+    color: var(--color-marca);
+    font-weight: 700;
+  }
+  .todas:hover {
+    background: var(--color-hundido);
+  }
+  .aparte {
+    display: grid;
+    gap: var(--espacio-4);
+    align-content: start;
+  }
+  .volver a {
     display: inline-flex;
     align-items: center;
     min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  main[aria-busy='true'] .rejilla {
+    opacity: 0.6;
+  }
+  @media (min-width: 60rem) {
+    .rejilla {
+      grid-template: 'placa lista' auto 'tanque lista' auto 'aparte lista' 1fr / 25rem 1fr;
+      gap: var(--espacio-5) var(--espacio-8);
+    }
+    .placa {
+      grid-area: placa;
+    }
+    .tanque {
+      grid-area: tanque;
+    }
+    .aparte {
+      grid-area: aparte;
+    }
+    .listado {
+      grid-area: lista;
+      margin-top: 0;
+    }
   }
 </style>

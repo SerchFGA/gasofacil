@@ -4,6 +4,8 @@
 import Datos from '../../../../layouts/Datos.astro';
 import Letrero, { type FilaLetrero } from '../../../../components/ui/Letrero.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
+import Posicion from '../../../../components/ui/Posicion.astro';
+import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
@@ -18,7 +20,13 @@ import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { esIndexable } from '../../../../lib/datos/indexacion';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
-import { ahorro, distancia as aDistancia, pesos, semaforo } from '../../../../lib/presentacion';
+import {
+  ahorro,
+  distancia as aDistancia,
+  pesos,
+  rotulo,
+  semaforo,
+} from '../../../../lib/presentacion';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
 import { rutaFicha, separarSegmentoFicha } from '../../../../lib/seo/urls';
@@ -235,198 +243,240 @@ const ld = [
   migas={migas}
   ld={ld}
 >
-  <header class="encabezado">
-    <h1>{nombre}</h1>
-    {direccion && <p class="direccion">{direccion}</p>}
-  </header>
-
-  <Letrero filas={filas} fecha={fecha} />
-
-  {!punto && (
-    <p class="sin-punto">
-      La CNE no reporta una ubicación válida de esta estación, así que aquí no hay botones para
-      llegar ni gasolineras cercanas.
-    </p>
-  )}
-
-  {destino && (
-    <nav class="ir" aria-label="Cómo llegar">
-      <a
-        class="boton"
-        href={`https://www.google.com/maps/dir/?api=1&destination=${destino}`}
-        rel="noopener"
-      >
-        Ir con Google Maps
-      </a>
-      <a
-        class="boton secundario"
-        href={`https://waze.com/ul?ll=${destino}&navigate=yes`}
-        rel="noopener"
-      >
-        Ir con Waze
-      </a>
-    </nav>
-  )}
-
-  {(regular || ficha.posicion) && (
-    <section aria-labelledby="comparacion">
-      <h2 id="comparacion">Cómo está contra la zona</h2>
-      <dl class="datos">
-        {conMunicipio && ficha.posicion && (
-          <div>
-            <dt>Lugar en {mun}</dt>
-            <dd>
-              {ficha.posicion.lugar === 1
-                ? `La regular más barata de ${ficha.posicion.total}`
-                : `${ficha.posicion.lugar} de ${ficha.posicion.total} por precio de la regular`}
-            </dd>
-          </div>
+  <div class="rejilla">
+    <Letrero filas={filas} fecha={fecha}>
+      <h1>{rotulo(nombre).titulo}</h1>
+      <p class="direccion">{direccion}</p>
+      <Fragment slot="acciones">
+        {destino ? (
+          <nav class="ir" aria-label="Cómo llegar">
+            <a
+              class="boton principal"
+              href={`https://www.google.com/maps/dir/?api=1&destination=${destino}`}
+              rel="noopener"
+            >
+              Ir con Google Maps
+            </a>
+            <a class="boton" href={`https://waze.com/ul?ll=${destino}&navigate=yes`} rel="noopener">
+              Ir con Waze
+            </a>
+          </nav>
+        ) : (
+          <p class="sin-punto">
+            La CNE no reporta una ubicación válida de esta estación, así que aquí no hay botones
+            para llegar ni gasolineras cercanas.
+          </p>
         )}
-        {[
-          { lugar: mun, promedio: conMunicipio ? ficha.promedios.municipio.regular : undefined },
-          { lugar: edo, promedio: ficha.promedios.estado.regular },
-        ].map(
-          (z) =>
-            z.promedio !== undefined && (
-              <div>
-                <dt>Promedio de la regular en {z.lugar}</dt>
-                <dd>
-                  {pesos(z.promedio)}
-                  {regular && regular.centavos !== z.promedio && (
-                    <span class="dif">
-                      {' '}
-                      (esta, {pesos(Math.abs(regular.centavos - z.promedio))}{' '}
-                      {regular.centavos < z.promedio ? 'abajo' : 'arriba'})
-                    </span>
-                  )}
-                </dd>
-              </div>
-            ),
-        )}
-      </dl>
-    </section>
-  )}
+      </Fragment>
+    </Letrero>
 
-  {cercanas.length > 0 && (
-    <section aria-labelledby="cercanas">
-      <h2 id="cercanas">Gasolineras cercanas</h2>
-      {regular && masBarata && (
-        <p class="ahorro">
-          {ahorroCercana > 0
-            ? `Cargando ${litros} L de regular en la más barata de estas te ahorras ${pesos(ahorroCercana)}${masBarata.avisos.length ? ` (${masBarata.avisos.join(', ')})` : ''}.`
-            : `Ninguna de las cercanas tiene la regular más barata que esta.`}
-        </p>
+    <div class="columna">
+      {regular && (
+        <Tanque
+          titulo="Llenar el tanque de regular aquí"
+          centavos={regular.centavos}
+          promedio={conMunicipio ? (ficha.promedios.municipio.regular ?? null) : null}
+          lugar={mun}
+          avisos={avisosPrecio('regular', regular.banderas, e.banderas).map((a) => a.corto)}
+        />
       )}
-      <ListaEstaciones filas={cercanas} producto="regular" />
-      {cercanasDenue.length > 0 && <FuenteDenue edicion={edicionCercanas} varias="Calles" />}
-    </section>
-  )}
 
-  {historiales.length > 0 && (
-    <section aria-labelledby="historial" class="historiales">
-      <h2 id="historial">Historial de precios</h2>
-      {historiales.map((h) => (
-        <Historial titulo={NOMBRES[h.p]} tramos={h.tramos} min={MIN} max={MAX} />
-      ))}
-    </section>
-  )}
+      {(regular || ficha.posicion) && (conMunicipio || ficha.promedios.estado.regular) && (
+        <section class="tarjeta" aria-labelledby="comparacion">
+          <h2 id="comparacion">Contra las demás</h2>
+          {conMunicipio && ficha.posicion && (
+            <Posicion lugar={ficha.posicion.lugar} total={ficha.posicion.total} municipio={mun} />
+          )}
+          <dl class="datos">
+            {[
+              {
+                lugar: mun,
+                promedio: conMunicipio ? ficha.promedios.municipio.regular : undefined,
+              },
+              { lugar: edo, promedio: ficha.promedios.estado.regular },
+            ].map(
+              (z) =>
+                z.promedio !== undefined && (
+                  <div>
+                    <dt>Promedio de la regular en {z.lugar}</dt>
+                    <dd>
+                      {pesos(z.promedio)}
+                      {regular && (
+                        <span class="dif">
+                          {regular.centavos === z.promedio
+                            ? 'Igual que aquí'
+                            : `Aquí, ${pesos(Math.abs(regular.centavos - z.promedio))} ${regular.centavos < z.promedio ? 'menos' : 'más'}`}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        </section>
+      )}
+    </div>
 
-  <section aria-labelledby="datos">
-    <h2 id="datos">Datos de la estación</h2>
-    <dl class="datos">
-      <div>
-        <dt>Permiso de la CNE</dt>
-        <dd>{e.permiso}</dd>
-      </div>
-      {precios
-        .filter((p) => tope(p.producto) !== null && !fueraDeRango(p.banderas))
-        .map((p) => (
-          <div>
-            <dt>
-              Tope de {NOMBRES[p.producto].toLowerCase()} ({pesos(tope(p.producto)!)})
-            </dt>
-            <dd>{p.centavos <= tope(p.producto)! ? 'Lo respeta' : 'Está arriba del tope'}</dd>
+    <div class="principal-col">
+      {cercanas.length > 0 && (
+        <section aria-labelledby="cercanas">
+          <h2 id="cercanas">Gasolineras cercanas</h2>
+          {regular && masBarata && (
+            <p class="ahorro">
+              {ahorroCercana > 0
+                ? `Cargando ${litros} L de regular en la más barata de estas te ahorras ${pesos(ahorroCercana)}${masBarata.avisos.length ? ` (${masBarata.avisos.join(', ')})` : ''}.`
+                : `Ninguna de las cercanas tiene la regular más barata que esta.`}
+            </p>
+          )}
+          <ListaEstaciones filas={cercanas} producto="regular" />
+          {cercanasDenue.length > 0 && <FuenteDenue edicion={edicionCercanas} varias="Calles" />}
+        </section>
+      )}
+
+      {historiales.length > 0 && (
+        <section aria-labelledby="historial">
+          <h2 id="historial">Historial de precios</h2>
+          <div class="tarjeta historiales">
+            {historiales.map((h) => (
+              <Historial titulo={NOMBRES[h.p]} tramos={h.tramos} min={MIN} max={MAX} />
+            ))}
           </div>
-        ))}
-    </dl>
-    {hayDireccion && <FuenteDenue edicion={e.dir_edicion} />}
-  </section>
+        </section>
+      )}
 
-  <FuenteCNE fecha={fecha} />
+      <section aria-labelledby="datos">
+        <h2 id="datos">Datos de la estación</h2>
+        <dl class="datos tarjeta">
+          <div>
+            <dt>Permiso de la CNE</dt>
+            <dd>{e.permiso}</dd>
+          </div>
+          {precios
+            .filter((p) => tope(p.producto) !== null && !fueraDeRango(p.banderas))
+            .map((p) => (
+              <div>
+                <dt>
+                  Tope de {NOMBRES[p.producto].toLowerCase()} ({pesos(tope(p.producto)!)})
+                </dt>
+                <dd>{p.centavos <= tope(p.producto)! ? 'Lo respeta' : 'Está arriba del tope'}</dd>
+              </div>
+            ))}
+        </dl>
+        {hayDireccion && <FuenteDenue edicion={e.dir_edicion} />}
+      </section>
+
+      <p class="volver">
+        <a href={migas[2]!.ruta}>Todas las gasolineras de {mun}</a>
+      </p>
+      <FuenteCNE fecha={fecha} />
+    </div>
+  </div>
 </Datos>
 
 <style>
-  .encabezado h1 {
-    font-size: var(--texto-titulo);
-    line-height: 1.15;
-    margin: 0;
-    overflow-wrap: anywhere;
+  .rejilla {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  .rejilla > :global(*) {
+    min-width: 0;
   }
   .direccion {
     margin: var(--espacio-2) 0 0;
-    color: var(--color-texto-suave);
+    color: var(--color-placa-suave);
   }
   .sin-punto {
     margin: 0;
-    color: var(--color-texto-suave);
-  }
-  .dif {
-    color: var(--color-texto-suave);
-    font-size: 0.875rem;
-  }
-  h2 {
-    font-size: 1.125rem;
-    margin: 0 0 var(--espacio-3);
   }
   .ir {
     display: flex;
     flex-wrap: wrap;
     gap: var(--espacio-3);
   }
-  .boton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 1 1 10rem;
-    min-height: var(--objetivo-tactil);
-    padding: 0 var(--espacio-4);
-    border-radius: var(--radio);
-    background: var(--color-marca);
-    color: var(--color-marca-texto);
-    font-weight: 700;
-    text-decoration: none;
+  .columna {
+    display: grid;
+    gap: var(--espacio-4);
+    align-content: start;
   }
-  .boton.secundario {
-    background: transparent;
-    color: var(--color-marca);
-    border: 2px solid var(--color-marca);
+  .columna h2 {
+    font-size: 1.0625rem;
+  }
+  .principal-col {
+    display: grid;
+    gap: var(--espacio-8);
+    align-content: start;
+    margin-top: var(--espacio-4);
+  }
+  .principal-col h2 {
+    margin-bottom: var(--espacio-3);
   }
   .datos {
     margin: 0;
-    display: grid;
-    gap: var(--espacio-3);
   }
   .datos div {
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--espacio-4);
-    border-bottom: 1px solid var(--color-borde);
-    padding-bottom: var(--espacio-2);
+    padding: var(--espacio-3) 0;
+    border-top: 1px solid var(--color-borde);
+  }
+  .datos.tarjeta {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .datos.tarjeta div:first-child {
+    border-top: 0;
+  }
+  .datos:not(.tarjeta) div:last-child {
+    padding-bottom: 0;
   }
   .datos dt {
     color: var(--color-texto-suave);
   }
   .datos dd {
     margin: 0;
-    font-weight: 600;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     text-align: right;
   }
+  .dif {
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+    font-weight: 400;
+    white-space: nowrap;
+  }
   .ahorro {
-    margin: 0 0 var(--espacio-2);
-    font-weight: 600;
+    margin: 0 0 var(--espacio-3);
   }
   .historiales {
     display: grid;
     gap: var(--espacio-4);
+  }
+  .volver {
+    margin: 0;
+  }
+  .volver a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  @media (min-width: 60rem) {
+    .rejilla {
+      grid-template: 'placa resto' auto 'columna resto' 1fr / 27rem 1fr;
+      gap: var(--espacio-5) var(--espacio-8);
+    }
+    .rejilla > :global(.letrero) {
+      grid-area: placa;
+    }
+    .columna {
+      grid-area: columna;
+    }
+    .principal-col {
+      grid-area: resto;
+      margin-top: 0;
+    }
   }
 </style>

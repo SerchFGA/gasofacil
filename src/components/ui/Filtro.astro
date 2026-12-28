@@ -1,0 +1,74 @@
+---
+// Filtro de texto sobre una lista que ya está en la página (estaciones o municipios), con su botón
+// para ver el resto cuando empieza plegada. Todo pasa en el teléfono; sin JS no aparece y la lista
+// se ve completa.
+interface Props {
+  /** Selector de la lista que filtra: sus elementos llevan `data-texto`. */
+  lista: string;
+  etiqueta: string;
+  ejemplo: string;
+}
+const { lista, etiqueta, ejemplo } = Astro.props;
+---
+
+<div class="con-js" data-filtro={lista}>
+  <label for="filtro" class="solo-lector">
+    {etiqueta}
+  </label>
+  <input id="filtro" class="campo" type="search" autocomplete="off" placeholder={ejemplo} />
+  <p role="status"></p>
+</div>
+
+<script>
+  import { plano } from '../../lib/presentacion';
+
+  function filtrar() {
+    const caja = document.querySelector<HTMLElement>('[data-filtro]');
+    if (!caja) return;
+    const campo = caja.querySelector('input')!;
+    const lista = document.querySelector(caja.dataset.filtro!)!;
+    const palabras = plano(campo.value).split(/\s+/).filter(Boolean);
+    let vistas = 0;
+    for (const li of lista.children as HTMLCollectionOf<HTMLElement>) {
+      const si = palabras.every((p) => li.dataset.texto!.includes(p));
+      li.hidden = !si;
+      if (si) vistas++;
+    }
+    // Al buscar se ven todas las que coinciden; al borrar vuelve a plegarse, salvo si ya se abrió.
+    const mas = document.querySelector<HTMLElement>('[data-ver-todas]');
+    const abierta = mas === null || mas.dataset.abierta === 'si';
+    lista.classList.toggle('plegada', palabras.length === 0 && !abierta);
+    if (mas) mas.hidden = abierta || palabras.length > 0;
+    caja.querySelector('p')!.textContent =
+      palabras.length === 0
+        ? ''
+        : vistas === 0
+          ? 'Nada coincide. Prueba con menos letras.'
+          : `${vistas} ${vistas === 1 ? 'resultado' : 'resultados'}`;
+  }
+  document.addEventListener('input', (e) => {
+    if ((e.target as Element).closest('[data-filtro]')) filtrar();
+  });
+  document.addEventListener('click', (e) => {
+    const mas = (e.target as Element).closest<HTMLElement>('[data-ver-todas]');
+    if (!mas) return;
+    const lista = document.querySelector(mas.dataset.verTodas!)!;
+    // El foco sigue en la primera que se acaba de mostrar, no en un botón que ya no está.
+    const primera = [...lista.children].find((li) => getComputedStyle(li).display === 'none');
+    mas.dataset.abierta = 'si';
+    filtrar();
+    primera?.querySelector('a')?.focus({ preventScroll: true });
+  });
+  document.addEventListener('gasofacil:vista', filtrar);
+</script>
+
+<style>
+  p {
+    margin: 0;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  p:not(:empty) {
+    margin-top: var(--espacio-2);
+  }
+</style>

@@ -1,8 +1,9 @@
 ---
-// Historial del precio en SVG generado en servidor (RF-004), sin JS. Un tramo fuera del rango
+// Historial del precio en SVG generado en servidor (RF-004), sin JS. Sin cambios de
+// precio basta la frase: una línea plana no dice más. Un tramo fuera del rango
 // válido no se dibuja y se dice en texto (RN-02).
 import { trazoEscalonado, type Tramo } from '../../lib/grafica';
-import { fechaLarga, pesos } from '../../lib/presentacion';
+import { fechaCorta, fechaLarga, pesos } from '../../lib/presentacion';
 
 interface Props {
   titulo: string;
@@ -12,7 +13,7 @@ interface Props {
 }
 const { titulo, tramos, min, max } = Astro.props;
 const ANCHO = 320;
-const ALTO = 72;
+const ALTO = 56;
 const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
 // Desde el tramo válido más viejo: uno dudoso no entra a la gráfica ni al texto.
 const validos = tramos
@@ -48,10 +49,20 @@ const periodo = (x: Tramo) =>
       </span>
     ))}
   </figcaption>
-  {t.d && (
-    <svg viewBox={`-2 -2 ${ANCHO + 4} ${ALTO + 4}`} role="img" aria-label={`Gráfica: ${titulo}`}>
-      <path d={t.d} />
-    </svg>
+  {t.d && cambios > 0 && desde && (
+    <>
+      <svg viewBox={`-2 -2 ${ANCHO + 4} ${ALTO + 4}`} role="img" aria-label={`Gráfica: ${titulo}`}>
+        <path d={t.d} />
+      </svg>
+      <p class="extremos">
+        <span>
+          {fechaCorta(desde)} <b>{pesos(validos[0]!.centavos)}</b>
+        </span>
+        <span>
+          {fechaCorta(validos.at(-1)!.hasta)} <b>{pesos(validos.at(-1)!.centavos)}</b>
+        </span>
+      </p>
+    </>
   )}
 </figure>
 
@@ -59,18 +70,21 @@ const periodo = (x: Tramo) =>
   .historial {
     margin: 0;
   }
+  .historial + .historial {
+    padding-top: var(--espacio-4);
+    border-top: 1px solid var(--color-borde);
+  }
   figcaption {
     display: flex;
     flex-direction: column;
     gap: var(--espacio-1);
-    font-size: 0.9375rem;
-    margin-bottom: var(--espacio-2);
   }
   figcaption span {
     color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
   }
   /* El aviso no usa los colores del semáforo: esos solo dicen barato, normal o caro. */
-  .omitidos {
+  figcaption .omitidos {
     color: var(--color-texto);
     font-weight: 600;
   }
@@ -78,7 +92,9 @@ const periodo = (x: Tramo) =>
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 324 / 76;
+    max-height: 7rem;
+    margin-top: var(--espacio-3);
+    aspect-ratio: 324 / 60;
   }
   path {
     fill: none;
@@ -86,5 +102,16 @@ const periodo = (x: Tramo) =>
     stroke-width: 2.5;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+  }
+  .extremos {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--espacio-1) 0 0;
+    color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .extremos b {
+    color: var(--color-texto);
   }
 </style>

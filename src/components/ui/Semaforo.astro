@@ -1,0 +1,58 @@
+---
+// Etiqueta de barato, en el promedio o caro: color, icono y texto, nunca solo color (RF-004).
+import type { Semaforo } from '../../lib/presentacion';
+
+interface Props {
+  valor: Semaforo;
+  /** Sobre la placa azul la etiqueta es blanca. */
+  enPlaca?: boolean;
+}
+const { valor, enPlaca = false } = Astro.props;
+const TEXTO = { barato: 'Barato', normal: 'En el promedio', caro: 'Caro' } as const;
+const ICONO = { barato: '▼', normal: '●', caro: '▲' } as const;
+---
+
+<span class:list={['semaforo', valor, { enPlaca }]}>
+  <span aria-hidden="true">{ICONO[valor]}</span>
+  {TEXTO[valor]}
+</span>
+
+<style>
+  .semaforo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.1em 0.55em;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .semaforo > span {
+    font-size: 0.75em;
+  }
+  .barato {
+    background: var(--color-barato-fondo);
+    color: var(--color-barato);
+  }
+  .normal {
+    background: var(--color-normal-fondo);
+    color: var(--color-normal);
+  }
+  .caro {
+    background: var(--color-caro-fondo);
+    color: var(--color-caro);
+  }
+  .enPlaca {
+    background: var(--color-placa-texto);
+  }
+  .enPlaca.barato {
+    color: var(--color-placa-barato);
+  }
+  .enPlaca.normal {
+    color: var(--color-placa-normal);
+  }
+  .enPlaca.caro {
+    color: var(--color-placa-caro);
+  }
+</style>

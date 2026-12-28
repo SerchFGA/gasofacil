@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import { CONSULTAS_SITIO, leerPromedioPais, leerTendencia } from '../../src/lib/datos/consultas';
-import { resumenTendencia, trazoDiario } from '../../src/lib/grafica';
+import { posicionesDiarias, resumenTendencia, trazoDiario } from '../../src/lib/grafica';
 import parametros from '../../config/parametros.json';
 import { d1Binding } from './apoyo/d1-binding';
 
@@ -32,6 +32,23 @@ describe('trazo diario', () => {
       LIENZO,
     );
     expect(t.d).toBe('M0 20h0M100 20h0');
+  });
+
+  it('con `rangoVisual` un cambio de un centavo se ve como tal, centrado en el eje', () => {
+    const puntos = [
+      { fecha: '2026-12-20', centavos: 2373 },
+      { fecha: '2026-12-21', centavos: 2374 },
+    ];
+    const lienzo = { ...LIENZO, rangoVisual: 20 };
+    expect(trazoDiario(puntos, lienzo)).toEqual({ d: 'M0 21L100 19', minimo: 2373, maximo: 2374 });
+    expect(posicionesDiarias(puntos, lienzo)).toEqual([
+      { x: 0, y: 21 },
+      { x: 100, y: 19 },
+    ]);
+    // Un cambio mayor que el rango usa todo el alto, igual que sin él.
+    const grande = [puntos[0]!, { fecha: '2026-12-21', centavos: 2500 }];
+    expect(trazoDiario(grande, lienzo)).toEqual(trazoDiario(grande, LIENZO));
+    expect(posicionesDiarias([], lienzo)).toEqual([]);
   });
 
   it('cruza el cambio de mes y de año sin hueco, y sin puntos no hay trazo', () => {
@@ -150,7 +167,7 @@ describe('lectura de los agregados', () => {
          WHERE fecha_cne = '2026-12-23' ORDER BY 1, 2, 3`,
       )
       .all();
-    expect(guardados).toHaveLength(18);
+    expect(guardados).toHaveLength(20);
     expect(guardados).toEqual(reales);
   });
 });

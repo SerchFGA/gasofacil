@@ -1,0 +1,146 @@
+---
+// Lo que cuesta llenar el tanque y cuánto es de diferencia contra el promedio. El servidor lo
+// calcula con LITROS_TANQUE_REFERENCIA; con JS se ajusta a los litros de cada quien, que se
+// recuerdan en el teléfono.
+import parametros from '../../../config/parametros.json';
+import { pesos } from '../../lib/presentacion';
+
+interface Props {
+  titulo: string;
+  centavos: number;
+  /** Promedio con el que se compara, o null si no hay uno que sirva. */
+  promedio: number | null;
+  lugar: string;
+  /** Avisos cortos del precio: la cuenta sale de él, así que también los lleva (RN-02). */
+  avisos: string[];
+}
+const { titulo, centavos, promedio, lugar, avisos } = Astro.props;
+const litros = parametros.LITROS_TANQUE_REFERENCIA;
+const dif = promedio === null ? null : centavos - promedio;
+---
+
+<section
+  class="tarjeta tanque"
+  aria-labelledby="tanque"
+  data-tanque
+  data-centavos={centavos}
+  data-dif={dif}
+>
+  <h2 id="tanque">{titulo}</h2>
+  <p class="total">
+    <span class="precio" data-total>
+      {pesos(centavos * litros)}
+    </span>
+    <span>
+      por <b data-litros>{litros}</b> litros
+    </span>
+  </p>
+  {dif !== null && (
+    <p class="dif">
+      {dif === 0 ? (
+        `Lo mismo que al precio promedio de ${lugar}.`
+      ) : (
+        <>
+          <strong data-dif-total>{pesos(Math.abs(dif) * litros)}</strong>{' '}
+          {dif < 0 ? 'menos' : 'más'} que al precio promedio de {lugar}.
+        </>
+      )}
+    </p>
+  )}
+  {avisos.length > 0 && <p class="aviso">{avisos.join(', ')}</p>}
+  <div class="ajuste con-js">
+    <label for="litros">Ajusta a tu tanque</label>
+    {/* Los topes son los del control: de una moto grande a una camioneta. */}
+    <input id="litros" type="range" min="10" max="120" step="5" value={litros} />
+  </div>
+</section>
+
+<script>
+  import { pesos } from '../../lib/presentacion';
+
+  const LLAVE = 'gasofacil:litros';
+  const guardado = () => {
+    try {
+      return Number(localStorage.getItem(LLAVE)) || null;
+    } catch {
+      return null; // Navegación privada sin almacenamiento: se queda el valor de referencia.
+    }
+  };
+  function calcular(litros: number) {
+    document.querySelectorAll<HTMLElement>('[data-tanque]').forEach((t) => {
+      const pon = (sel: string, texto: string) => {
+        const nodo = t.querySelector(sel);
+        if (nodo) nodo.textContent = texto;
+      };
+      pon('[data-litros]', String(litros));
+      pon('[data-total]', pesos(Number(t.dataset.centavos) * litros));
+      pon('[data-dif-total]', pesos(Math.abs(Number(t.dataset.dif)) * litros));
+      const control = t.querySelector('input')!;
+      control.value = String(litros);
+      control.setAttribute('aria-valuetext', `${litros} litros`);
+    });
+  }
+  const recordar = () => {
+    const l = guardado();
+    if (l) calcular(l);
+  };
+  document.addEventListener('input', (e) => {
+    const control = e.target as HTMLInputElement;
+    if (!control.closest('[data-tanque]')) return;
+    calcular(Number(control.value));
+    try {
+      localStorage.setItem(LLAVE, control.value);
+    } catch {
+      // Sin almacenamiento el ajuste vale solo en esta página.
+    }
+  });
+  document.addEventListener('gasofacil:vista', recordar);
+  recordar();
+</script>
+
+<style>
+  h2 {
+    font-size: 1.0625rem;
+  }
+  p {
+    margin: 0;
+  }
+  .total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--espacio-2);
+    margin-top: var(--espacio-1);
+    color: var(--color-texto-suave);
+  }
+  .total .precio {
+    color: var(--color-texto);
+    font-size: 2rem;
+    line-height: 1.2;
+  }
+  .dif {
+    font-variant-numeric: tabular-nums;
+  }
+  .aviso {
+    margin-top: var(--espacio-1);
+    font-size: var(--texto-menor);
+    font-weight: 700;
+  }
+  .ajuste {
+    margin-top: var(--espacio-3);
+    padding-top: var(--espacio-3);
+    border-top: 1px solid var(--color-borde);
+  }
+  label {
+    font-size: var(--texto-menor);
+    font-weight: 700;
+  }
+  input {
+    display: block;
+    width: 100%;
+    height: var(--objetivo-tactil);
+    margin: 0;
+    accent-color: var(--color-marca);
+    cursor: pointer;
+  }
+</style>

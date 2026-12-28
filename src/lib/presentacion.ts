@@ -29,6 +29,39 @@ export function fechaLarga(fecha: string): string {
   return `${d} de ${MESES[m! - 1]} de ${a}`;
 }
 
+/** `2026-12-24` → `24 dic`, para los extremos de una gráfica. */
+export function fechaCorta(fecha: string): string {
+  const [, m, d] = fecha.slice(0, 10).split('-').map(Number);
+  return `${d} ${MESES[m! - 1]!.slice(0, 3)}`;
+}
+
+export interface Rotulo {
+  titulo: string;
+  /** La estación no tiene calle en el DENUE: su nombre es el permiso. */
+  sinCalle: boolean;
+}
+
+/**
+ * Cómo se escribe en pantalla el nombre de `nombreMostrado`, que no cambia (de él salen el slug,
+ * los títulos y el JSON-LD): el permiso va sin su terminación (`/EXP/ES/2016`), que no le dice nada
+ * a quien maneja; completo está en los datos de la ficha. En una lista, `corto` quita además
+ * «Gasolinera», que se repetiría en cada fila.
+ */
+export function rotulo(nombre: string, corto = false): Rotulo {
+  const permiso = nombre.match(/^(Gasolinera (?:\w+\/)*\d+)\/EXP\/ES\/\d{4}$/i);
+  if (permiso) return { titulo: permiso[1]!, sinCalle: true };
+  return { titulo: corto ? nombre.replace(/^Gasolinera /, '') : nombre, sinCalle: false };
+}
+
+/** Texto para comparar en un filtro: sin acentos ni mayúsculas. */
+export function plano(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 /** Lo que se ahorra en `litros` al cargar en `propio` en vez de `otro`, en centavos; nunca negativo. */
 export function ahorro(otro: number, propio: number, litros: number): number {
   return Math.max(0, (otro - propio) * litros);

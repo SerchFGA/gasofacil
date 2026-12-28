@@ -1,21 +1,48 @@
 ---
 // Bajo demanda para que las fichas puedan hacer `Astro.rewrite('/404')` (con la página
 // prerenderizada, la reescritura no la encuentra y responde 500).
-import Base from '../layouts/Base.astro';
+import Datos from '../layouts/Datos.astro';
+import Buscador from '../components/ui/Buscador.astro';
 
 export const prerender = false;
 Astro.response.status = 404;
 ---
 
-<Base
+<Datos
   titulo="Página no encontrada | gasofacil"
   descripcion="Esta página no existe."
   indexar={false}
+  migas={[]}
+  buscador={false}
 >
-  <main style="max-width: 40rem; margin: 0 auto; padding: 2rem 1rem;">
-    <h1>Esta página no existe</h1>
+  <section class="placa" aria-labelledby="titulo">
+    <h1 id="titulo">Esta página no existe</h1>
+    <p>
+      La dirección pudo cambiar o la estación ya no está. Busca tu municipio para ver sus
+      gasolineras.
+    </p>
+    <Buscador grande />
     <p>
       <a href="/">Volver al inicio</a>
     </p>
-  </main>
-</Base>
+  </section>
+</Datos>
+
+<style>
+  .placa {
+    max-width: 36rem;
+    margin: var(--espacio-4) auto;
+  }
+  p {
+    margin: var(--espacio-3) 0 var(--espacio-4);
+  }
+  p:last-child {
+    margin-bottom: 0;
+  }
+  p a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

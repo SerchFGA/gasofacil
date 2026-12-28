@@ -1,0 +1,70 @@
+---
+// El lugar de la estación entre las del municipio, de la más barata a la más cara: en palabras y
+// en una regla (decorativa: la frase ya lo dice).
+interface Props {
+  lugar: number;
+  total: number;
+  municipio: string;
+}
+const { lugar, total, municipio } = Astro.props;
+const pct = total > 1 ? Math.round(((lugar - 1) / (total - 1)) * 1000) / 10 : 0;
+---
+
+<p class="frase">
+  {lugar === 1 ? (
+    <>
+      <strong>La regular más barata</strong> de {total} en {municipio}.
+    </>
+  ) : (
+    <>
+      <strong>
+        Lugar {lugar} de {total}
+      </strong>{' '}
+      en {municipio}, de la regular más barata a la más cara.
+    </>
+  )}
+</p>
+<div class="regla" aria-hidden="true">
+  <div class="linea">
+    <span style={`left: ${pct}%`}></span>
+  </div>
+  <p>
+    <span>Más barata</span>
+    <span>Más cara</span>
+  </p>
+</div>
+
+<style>
+  .frase {
+    margin: var(--espacio-1) 0 0;
+  }
+  .regla {
+    margin: var(--espacio-4) 0 var(--espacio-3);
+  }
+  .linea {
+    position: relative;
+    height: 8px;
+    margin: 0 9px;
+    border-radius: 999px;
+    background: var(--color-hundido);
+    box-shadow: 0 0 0 1px var(--color-borde);
+  }
+  .linea span {
+    position: absolute;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    border: 3px solid var(--color-superficie);
+    border-radius: 50%;
+    background: var(--color-marca);
+    box-shadow: 0 0 0 1.5px var(--color-marca);
+    translate: -50% -50%;
+  }
+  .regla p {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--espacio-2) 0 0;
+    color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+  }
+</style>
