@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # Sin dependencias: la guarda solo usa Node, y aquí no hay pnpm para guardar su caché.
+          package-manager-cache: false
       - name: Traer la rama del PR (sin ejecutarla)
         run: git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/pr/head"
       - name: Calcular el carril
