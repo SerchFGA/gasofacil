@@ -1,0 +1,152 @@
+---
+// El letrero de precios de la ficha (RF-004): una fila por producto, como el panel de la
+// carretera. El precio es el LCP y va en el HTML. Cada precio lleva su semáforo contra el
+// promedio del municipio (color, icono y texto) y el aviso de cada bandera (RF-003, RN-02). Un
+// precio fuera de rango no lleva semáforo.
+import { fechaLarga, pesos, type Semaforo } from '../../lib/presentacion';
+
+export interface FilaLetrero {
+  producto: 'regular' | 'premium' | 'diesel';
+  centavos: number;
+  semaforo: Semaforo | null;
+  /** Diferencia contra el promedio del municipio, en centavos (negativa si es más barato). */
+  diferencia: number | null;
+  /** FUERA_DE_RANGO: sin semáforo ni diferencia. */
+  dudoso: boolean;
+  /** Avisos largos de sus banderas (src/lib/banderas.ts). */
+  avisos: string[];
+}
+
+interface Props {
+  filas: FilaLetrero[];
+  fecha: string;
+}
+
+const { filas, fecha } = Astro.props;
+
+const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
+const SEMAFORO = {
+  barato: { icono: '▼', texto: 'Barato' },
+  normal: { icono: '●', texto: 'En el promedio' },
+  caro: { icono: '▲', texto: 'Caro' },
+} as const;
+---
+
+<section class="letrero" aria-labelledby="letrero-titulo">
+  <h2 id="letrero-titulo" class="titulo">
+    Precio por litro
+  </h2>
+  {filas.length === 0 ? (
+    <p class="vacio">Esta estación no reporta precios vigentes a la CNE.</p>
+  ) : (
+    <dl>
+      {filas.map((f) => (
+        <div class="fila">
+          <dt>{NOMBRES[f.producto]}</dt>
+          <dd class="precio">{pesos(f.centavos)}</dd>
+          <dd class="nota">
+            {!f.dudoso && f.semaforo && (
+              <span class={`semaforo ${f.semaforo}`}>
+                <span aria-hidden="true">{SEMAFORO[f.semaforo].icono}</span>{' '}
+                {SEMAFORO[f.semaforo].texto}
+                {f.diferencia !== null && f.diferencia !== 0 && (
+                  <span class="dif">
+                    {' '}
+                    ({f.diferencia < 0 ? '−' : '+'}
+                    {pesos(Math.abs(f.diferencia))} contra el municipio)
+                  </span>
+                )}
+              </span>
+            )}
+            {!f.dudoso && !f.semaforo && f.diferencia !== null && f.diferencia !== 0 && (
+              <span class="dif">
+                {f.diferencia < 0 ? '−' : '+'}
+                {pesos(Math.abs(f.diferencia))} contra el promedio del municipio
+              </span>
+            )}
+            {f.avisos.map((a) => (
+              <span class="aviso">{a}</span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
+</section>
+
+<style>
+  .letrero {
+    background: var(--color-letrero);
+    color: var(--color-letrero-texto);
+    border: 1px solid var(--color-letrero-linea);
+    border-radius: var(--radio);
+    padding: var(--espacio-4);
+  }
+  .titulo {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-letrero-suave);
+    margin: 0 0 var(--espacio-2);
+  }
+  dl {
+    margin: 0;
+  }
+  .fila {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0 var(--espacio-4);
+    padding: var(--espacio-3) 0;
+    border-top: 1px solid var(--color-letrero-linea);
+  }
+  .fila:first-child {
+    border-top: 0;
+  }
+  dt {
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+  .precio {
+    margin: 0;
+    font-family: var(--fuente-cifras);
+    font-size: var(--texto-precio);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .nota {
+    grid-column: 1 / -1;
+    margin: var(--espacio-1) 0 0;
+    font-size: 0.9375rem;
+  }
+  .semaforo.barato {
+    color: var(--color-letrero-barato);
+  }
+  .semaforo.normal {
+    color: var(--color-letrero-normal);
+  }
+  .semaforo.caro {
+    color: var(--color-letrero-caro);
+  }
+  .dif {
+    color: var(--color-letrero-suave);
+  }
+  /* Los avisos no usan los colores del semáforo: esos solo dicen barato, normal o caro. */
+  .aviso {
+    display: block;
+    color: var(--color-letrero-texto);
+    font-weight: 600;
+  }
+  .vacio {
+    margin: 0;
+  }
+  .fecha {
+    margin: var(--espacio-3) 0 0;
+    font-size: 0.875rem;
+    color: var(--color-letrero-suave);
+  }
+</style>

@@ -1,0 +1,52 @@
+---
+// Migas de pan visibles (su JSON-LD lo pone la página con migasLd).
+interface Props {
+  migas: { nombre: string; ruta: string }[];
+}
+const { migas } = Astro.props;
+---
+
+<nav aria-label="Ruta" class="migas">
+  <ol>
+    {migas.map((m, i) => (
+      <li>
+        {i === migas.length - 1 ? (
+          <span aria-current="page">{m.nombre}</span>
+        ) : (
+          <a href={m.ruta}>{m.nombre}</a>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>
+
+<style>
+  .migas ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-1) var(--espacio-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    color: var(--color-texto-suave);
+  }
+  .migas li + li::before {
+    content: '›';
+    margin-right: var(--espacio-2);
+    color: var(--color-texto-suave);
+  }
+  .migas a {
+    color: var(--color-texto-suave);
+    /* Objetivo táctil sin mover la línea: el área crece hacia arriba y abajo. */
+    display: inline-block;
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-2) 0;
+    box-sizing: border-box;
+  }
+  .migas span {
+    color: var(--color-texto);
+    display: inline-block;
+    padding: var(--espacio-2) 0;
+  }
+</style>

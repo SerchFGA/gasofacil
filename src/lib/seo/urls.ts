@@ -43,12 +43,14 @@ export function separarSegmentoFicha(
 /**
  * Slug de la ficha desde el nombre mostrado: sin «Gasolinera» y sin repetir el permiso (el nombre
  * de respaldo es «Gasolinera» más el permiso). Una calle con `/` («Mexicali / San Luis») se
- * conserva.
+ * conserva. Si termina en «cne» se alarga con «-gasolinera» (ver `PERMISO_AL_FINAL`).
  */
 export function slugFicha(nombreMostrado: string, permiso: string): string {
   const resto = nombreMostrado.replace(/^\s*gasolinera\s*/i, '').trim();
   if (resto === '' || resto === permiso.trim()) return 'gasolinera';
-  return aSlug(resto) || 'gasolinera';
+  const slug = aSlug(resto) || 'gasolinera';
+  // Un slug que termina en «cne» se leería como el inicio de un permiso `CNE/PL/...`.
+  return /(^|-)cne$/.test(slug) ? `${slug}-gasolinera` : slug;
 }
 
 export interface DatosRutaFicha {
