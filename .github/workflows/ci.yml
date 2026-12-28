@@ -1,5 +1,5 @@
 # Integración continua de gasofacil.mx: verificaciones y e2e. La guarda de carriles vive en
-# guarda.yml (pull_request_target), para que un PR no pueda reescribirla.
+# guarda.yml, que toma la guarda y carriles.json de la rama base.
 name: ci
 
 on:

@@ -88,6 +88,8 @@ function fila(cabeza: string, cola: string, params: SQLInputValue[], filas = 1):
 
 // Las condiciones WHERE de los upserts hacen que un reintento no cuente filas escritas en D1:
 // sin ellas, un upsert con los mismos valores sí cuenta (medido el 2026-12-16).
+/** Índices de `estaciones` (migración 0005): cada uno suma una fila escrita en D1 por alta. */
+const INDICES_ESTACIONES = 3;
 const CABEZA_ESTACION =
   'INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, banderas, alta, actualizada, baja) VALUES';
 const COLA_ESTACION = `ON CONFLICT (place_id) DO UPDATE SET
@@ -365,20 +367,21 @@ export function planificarDia(dia: Dia, previo: EstadoPrevio): Plan {
     }
   }
 
+  // Filas que D1 cuenta por estación: la de la tabla más una por cada índice de la 0005 que
+  // cambia (permiso, municipio y lat+lon en un alta; la ingesta nunca cambia el municipio).
+  const filasDeEstacion = (g: EstacionGuardada | undefined, e: EstacionGuardada) =>
+    g
+      ? 1 + Number(g.permiso !== e.permiso) + Number(g.lat !== e.lat || g.lon !== e.lon)
+      : 1 + INDICES_ESTACIONES;
   // Estaciones: solo altas, cambios, bajas y regresos.
-  const emitirEstacion = (id: number, e: EstacionGuardada) =>
+  const emitirEstacion = (id: number, g: EstacionGuardada | undefined, e: EstacionGuardada) =>
     estaciones.push(
-      fila(CABEZA_ESTACION, COLA_ESTACION, [
-        id,
-        e.permiso,
-        e.razonSocial,
-        e.lat,
-        e.lon,
-        e.banderas,
-        e.alta,
-        momento,
-        e.baja,
-      ]),
+      fila(
+        CABEZA_ESTACION,
+        COLA_ESTACION,
+        [id, e.permiso, e.razonSocial, e.lat, e.lon, e.banderas, e.alta, momento, e.baja],
+        filasDeEstacion(g, e),
+      ),
     );
   const cambio = (a: EstacionGuardada, b: EstacionGuardada) =>
     a.permiso !== b.permiso ||
@@ -398,7 +401,7 @@ export function planificarDia(dia: Dia, previo: EstadoPrevio): Plan {
       alta: g?.alta ?? momento,
       baja: null,
     };
-    if (!g || cambio(g, e)) emitirEstacion(id, e);
+    if (!g || cambio(g, e)) emitirEstacion(id, g, e);
   }
   for (const [id, g] of [...previo.estaciones].sort((a, b) => a[0] - b[0])) {
     if (ubicaciones.has(id)) continue;
@@ -406,7 +409,7 @@ export function planificarDia(dia: Dia, previo: EstadoPrevio): Plan {
     const e: EstacionGuardada = precios.has(id)
       ? { ...g, banderas: banderasEstacion(id).join(','), baja: null }
       : { ...g, baja: g.baja ?? hoy };
-    if (cambio(g, e)) emitirEstacion(id, e);
+    if (cambio(g, e)) emitirEstacion(id, g, e);
   }
 
   // En una corrección del día, la cuarentena del archivo anterior se reemplaza por la de este.

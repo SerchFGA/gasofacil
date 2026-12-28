@@ -400,6 +400,44 @@ describe('T-007 · carga por periodos', () => {
     });
   });
 
+  describe('estimación de escrituras (los índices de la 0005 también cuentan en D1)', () => {
+    // El 2026-12-26 se estimaron 13,922 filas y D1 escribió 27,009: justo una más por cada una de
+    // las 13,087 estaciones con otra ubicación, la de idx_estaciones_lat_lon.
+    const OTRO_PRECIO = PRECIOS.replace('22.95', '22.49');
+    const estimar = (ubicaciones: string) => {
+      db = abrirSqlite(':memory:');
+      aplicarMigraciones(db, 'migrations');
+      correr('2026-12-15');
+      return correr('2026-12-16', { precios: OTRO_PRECIO, ubicaciones }).filasEstimadas;
+    };
+    const cambiar = (de: string, a: string) => {
+      const x = UBICACIONES.replace(de, a);
+      expect(x).not.toBe(UBICACIONES);
+      return x;
+    };
+
+    it('otra ubicación cuenta la fila y su índice', () => {
+      expect(estimar(cambiar('19.4326', '19.4327')) - estimar(UBICACIONES)).toBe(2);
+    });
+    it('otro permiso cuenta la fila y su índice', () => {
+      expect(
+        estimar(cambiar('PL/1001/EXP/ES/2015', 'PL/1001/EXP/ES/2016')) - estimar(UBICACIONES),
+      ).toBe(2);
+    });
+    it('otra razón social cuenta solo la fila: no está en ningún índice', () => {
+      expect(
+        estimar(cambiar('COMBUSTIBLES DEL VALLE DE PRUEBA', 'COMBUSTIBLES DEL CERRO DE PRUEBA')) -
+          estimar(UBICACIONES),
+      ).toBe(1);
+    });
+    it('un alta cuenta la fila y cada índice que tenga la tabla (falla si una migración agrega otro)', () => {
+      const r = correr('2026-12-15');
+      const indices = contar("sqlite_schema WHERE type = 'index' AND tbl_name = 'estaciones'");
+      const otras = contar('precios_actuales') + contar('cuarentena') + 2;
+      expect(r.filasEstimadas).toBe(contar('estaciones') * (1 + indices) + otras);
+    });
+  });
+
   it('un segundo día igual en places no reescribe ninguna estación', () => {
     correr('2026-12-15');
     const antes = db

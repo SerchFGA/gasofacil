@@ -1,6 +1,8 @@
-# Guarda de carriles (ADR-06, ADR-10). Corre con pull_request_target: este archivo y la guarda
-# se toman de la rama BASE, así que un PR no puede reescribirlos. Nunca ejecuta código del PR:
-# solo trae su rama para calcular el diff.
+# Guarda de carriles (ADR-06, ADR-10). Corre con pull_request: GitHub bloquea por omisión
+# pull_request_target en repositorios públicos, y con él este workflow nunca arrancó. La guarda y
+# carriles.json se toman de la rama BASE y nunca se ejecuta código del PR: solo se trae su rama
+# para calcular el diff. Este archivo sí sale del PR, así que un PR podría apagarlo: por eso
+# `.github/**` es rojo y el agente corre además `pnpm guarda-carril` antes de fusionar.
 #
 # Hace cumplir: si el PR tiene la etiqueta `carril-verde` (la pone el agente cuando va a
 # fusionar sin esperar al usuario) y el diff toca algo rojo, el check falla y no se puede
@@ -8,7 +10,7 @@
 name: guarda
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
