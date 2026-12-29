@@ -56,7 +56,7 @@ export async function leerPreciosMunicipio(
           avisosPrecio(p, { centavos, banderas }, e.estacion_banderas, pagina.medianas[p]).map(
             (a) => a.corto,
           ),
-          // Sin cambio en la fecha del dato, el del día anterior es el mismo.
+          // Sin cambio en la fecha del dato, el anterior es el mismo.
           cambios.has(llave) ? cambios.get(llave)! : centavos,
         ];
       }

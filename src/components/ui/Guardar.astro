@@ -70,7 +70,8 @@ const { estacion } = Astro.props;
     margin: var(--espacio-2) 0 0;
     font-size: var(--texto-menor);
   }
+  /* Sin display: none, para que el lector de pantalla anuncie el primer aviso. */
   p:empty {
-    display: none;
+    margin: 0;
   }
 </style>

@@ -27,7 +27,7 @@ test('de la ficha a mis gasolineras: guarda, muestra el precio con su fecha y se
   await expect(fila).toContainText('$23.09');
   const fecha = page.locator('[data-fecha]');
   await expect(fecha).toHaveText('Precios de la CNE del 23 de diciembre de 2026.');
-  await expect(fila).toContainText('Igual que el día anterior');
+  await expect(fila).toContainText('Igual que el dato anterior');
   // Al servidor va el municipio, nunca cuál gasolinera se sigue (RN-06).
   expect(pedidos).toContain(DATOS);
   expect(pedidos.filter((p) => p.includes('9001'))).toEqual([]);
@@ -56,7 +56,7 @@ test('dice cuánto bajó, y si falla la conexión deja el último precio con su 
   });
   await page.goto('/favoritos/');
   const fila = page.locator('[data-lista] li');
-  await expect(fila).toContainText('Bajó $0.20 contra el día anterior');
+  await expect(fila).toContainText('Bajó $0.20 contra el dato anterior');
   const fecha = page.locator('[data-fecha]');
   await expect(fecha).toContainText('24 de diciembre de 2026');
   await page.unroute(`**${DATOS}`);
@@ -71,7 +71,7 @@ test('quitar se puede deshacer; al volver a entrar ya no está', async ({ page }
   await guardada(page);
   await page.goto('/favoritos/');
   const estrella = page.getByRole('button', { name: /^Guardada: / });
-  await expect(page.locator('[data-lista] li')).toContainText('Igual que el día anterior');
+  await expect(page.locator('[data-lista] li')).toContainText('Igual que el dato anterior');
   await estrella.click();
   await expect(estrella).toHaveAttribute('aria-pressed', 'false');
   await estrella.click();
@@ -91,4 +91,27 @@ test('la página no va en el buscador y sus datos no aceptan parámetros', async
   expect(d.headers()['x-robots-tag']).toBe('noindex');
   expect((await request.get(`${DATOS}?x=1`, { maxRedirects: 0 })).status()).toBe(301);
   expect((await request.get(DATOS.replace('tijuana', 'nada'))).status()).toBe(404);
+});
+
+test('la lista abierta se entera de otra pestaña y no pierde el foco al actualizar', async ({
+  page,
+  context,
+}) => {
+  await guardada(page);
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route(`**${DATOS}`, async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await page.goto('/favoritos/');
+  const estrella = page.getByRole('button', { name: /^Guardada: / });
+  await estrella.focus();
+  soltar();
+  await expect(page.locator('[data-lista] li')).toContainText('Igual que el dato anterior');
+  await expect(estrella).toBeFocused();
+  const otra = await context.newPage();
+  await otra.goto(JUAREZ);
+  await guardar(otra).click();
+  await expect(page.getByRole('heading', { name: 'Todavía no guardas ninguna' })).toBeVisible();
 });

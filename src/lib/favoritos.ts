@@ -3,7 +3,7 @@
 import type { Producto } from './banderas';
 import { pesos } from './presentacion';
 
-/** [centavos, 1 si está fuera de rango, avisos cortos, precio del día anterior o null]. */
+/** [centavos, 1 si está fuera de rango, avisos cortos, precio anterior o null]. */
 export type PrecioFavorito = [number, 0 | 1, string[], number | null];
 export type PreciosFavorito = Partial<Record<Producto, PrecioFavorito>>;
 
@@ -65,7 +65,7 @@ export function leerFavoritos(texto: string | null): Favorito[] {
         nombre: f.nombre,
         lugar: f.lugar,
         ruta: f.ruta,
-        fecha: typeof f.fecha === 'string' && /^\d{4}-\d{2}-\d{2}/.test(f.fecha) ? f.fecha : null,
+        fecha: typeof f.fecha === 'string' && !Number.isNaN(Date.parse(f.fecha)) ? f.fecha : null,
         precios: Object.fromEntries(
           (['regular', 'premium', 'diesel'] as const).flatMap((p) =>
             esPrecio(precios[p]) ? [[p, precios[p]]] : [],
@@ -96,21 +96,20 @@ export function actualizar(
 }
 
 /**
- * Lo que se escribe desde la página: lo que hay en el teléfono, con los precios nuevos y sin lo
- * quitado aquí. Parte del teléfono y no de la página, que pudo quedarse vieja en otra pestaña.
+ * Lo que se escribe desde la página: lo que hay en el teléfono, con los precios nuevos y el
+ * cambio que se acaba de tocar. Parte del teléfono y no de la página, que pudo quedarse vieja en otra pestaña.
  */
 export function combinar(
   telefono: Favorito[],
   vista: Favorito[],
-  quitados: ReadonlySet<string>,
-  recuperada?: string,
+  cambio?: { id: string; guardada: boolean },
 ): Favorito[] {
   const nuevos = new Map(vista.map((f) => [f.id, f]));
   const ids = new Set(telefono.map((f) => f.id));
   return [
     ...telefono.map((f) => nuevos.get(f.id) ?? f),
-    ...vista.filter((f) => f.id === recuperada && !ids.has(f.id)),
-  ].filter((f) => !quitados.has(f.id));
+    ...vista.filter((f) => cambio?.guardada && f.id === cambio.id && !ids.has(f.id)),
+  ].filter((f) => f.id !== cambio?.id || cambio.guardada);
 }
 
 /** La fecha del dato si es la misma en todas; si no, cada renglón dice la suya. */
@@ -119,12 +118,12 @@ export function fechaComun(favoritos: Favorito[]): string | null {
   return fechas.size === 1 ? [...fechas][0]! : null;
 }
 
-/** «Bajó $0.20 contra el día anterior». Sin dato anterior no se afirma nada. */
+/** «Bajó $0.20 contra el dato anterior». Sin dato anterior no se afirma nada. */
 export function textoCambio(p: PrecioFavorito): string | null {
   const [centavos, , , antes] = p;
   if (antes === null) return null;
-  if (antes === centavos) return 'Igual que el día anterior';
-  return `${centavos < antes ? 'Bajó' : 'Subió'} ${pesos(Math.abs(centavos - antes))} contra el día anterior`;
+  if (antes === centavos) return 'Igual que el dato anterior';
+  return `${centavos < antes ? 'Bajó' : 'Subió'} ${pesos(Math.abs(centavos - antes))} contra el dato anterior`;
 }
 
 /** De la más barata a la más cara; las dudosas, sin ese combustible o fuera, al final. */

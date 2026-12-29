@@ -32,6 +32,11 @@ describe('lo guardado en el teléfono', () => {
     expect(leerFavoritos(JSON.stringify(lista))).toEqual(lista);
   });
 
+  it('una fecha imposible no se muestra', () => {
+    const f = fav('pl-1', 2300, { fecha: '2026-99-99' });
+    expect(leerFavoritos(JSON.stringify([f]))[0]!.fecha).toBeNull();
+  });
+
   it('ignora lo roto, lo repetido y las rutas que no son de una gasolinera', () => {
     expect(leerFavoritos(null)).toEqual([]);
     expect(leerFavoritos('{no')).toEqual([]);
@@ -82,11 +87,11 @@ describe('escribir desde la página', () => {
   const [a, b, c] = [fav('pl-1', 2300), fav('pl-2', 2400), fav('pl-3', 2500)];
   const a2 = fav('pl-1', 2280);
   it('no borra lo que se guardó en otra pestaña ni revive lo que se quitó', () => {
-    expect(combinar([a, c], [a2, b], new Set())).toEqual([a2, c]);
+    expect(combinar([a, c], [a2, b])).toEqual([a2, c]);
   });
   it('quita y recupera la que se toca', () => {
-    expect(combinar([a, b], [a, b], new Set(['pl-1']))).toEqual([b]);
-    expect(combinar([b], [a, b], new Set(), 'pl-1')).toEqual([b, a]);
+    expect(combinar([a, b], [a, b], { id: 'pl-1', guardada: false })).toEqual([b]);
+    expect(combinar([b], [a, b], { id: 'pl-1', guardada: true })).toEqual([b, a]);
   });
 });
 
@@ -96,9 +101,9 @@ it('la fecha va una vez si es la misma, y por renglón si difiere', () => {
 });
 
 it('el cambio se dice solo si hay contra qué comparar', () => {
-  expect(textoCambio([2280, 0, [], 2300])).toBe('Bajó $0.20 contra el día anterior');
-  expect(textoCambio([2310, 0, [], 2300])).toBe('Subió $0.10 contra el día anterior');
-  expect(textoCambio([2300, 0, [], 2300])).toBe('Igual que el día anterior');
+  expect(textoCambio([2280, 0, [], 2300])).toBe('Bajó $0.20 contra el dato anterior');
+  expect(textoCambio([2310, 0, [], 2300])).toBe('Subió $0.10 contra el dato anterior');
+  expect(textoCambio([2300, 0, [], 2300])).toBe('Igual que el dato anterior');
   expect(textoCambio([2300, 0, [], null])).toBeNull();
 });
 
@@ -140,6 +145,13 @@ describe('precios del municipio', () => {
     // Lo que manda el servidor es lo que el teléfono acepta guardar.
     const f = { ...r.estaciones[0]!, lugar: 'Tijuana', fecha: r.fecha };
     expect(leerFavoritos(JSON.stringify([f]))).toEqual([f]);
+  });
+
+  it('a media ingesta el cambio ya se compara, aunque el día no esté cerrado', async () => {
+    db.exec(`UPDATE periodos_precio SET hasta = '2026-12-24' WHERE producto = 'premium';
+      UPDATE precios_actuales SET desde = '2026-12-24', centavos = 2450 WHERE producto = 'premium'`);
+    const r = (await leer('tijuana'))!;
+    expect(r.estaciones[0]!.precios.premium).toEqual([2450, 0, [], 2400]);
   });
 
   it('un municipio que no existe: null', async () => {

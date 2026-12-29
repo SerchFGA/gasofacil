@@ -14,7 +14,7 @@ const PRODUCTOS = [
 
 <Datos
   titulo="Mis gasolineras | gasofacil"
-  descripcion="Las gasolineras que guardaste en este teléfono, con su precio y su cambio contra el día anterior."
+  descripcion="Las gasolineras que guardaste en este teléfono, con su precio y su cambio contra el dato anterior."
   indexar={false}
   migas={[
     { nombre: 'Inicio', ruta: '/' },
@@ -86,6 +86,7 @@ const PRODUCTOS = [
     actualizar,
     combinar,
     fechaComun,
+    LLAVE_FAVORITOS,
     ordenar,
     rutaPrecios,
     textoCambio,
@@ -147,10 +148,21 @@ const PRODUCTOS = [
     raiz.querySelector<HTMLElement>('[data-fecha]')!.textContent = comun
       ? `Precios de la CNE del ${fechaLarga(comun)}.`
       : '';
+    // Las filas se rehacen: quien iba con el teclado se queda en la misma.
+    const activo = document.activeElement;
+    const enLista = activo && lista.contains(activo) ? activo : null;
+    const id = enLista?.closest('li')?.querySelector<HTMLElement>('[data-quitar]')?.dataset.quitar;
+    const selector = enLista?.matches('a') ? 'a' : '[data-quitar]';
     lista.replaceChildren(...ordenar(favoritos, producto).map((f) => fila(f, comun)));
+    if (id)
+      [...lista.querySelectorAll<HTMLElement>('[data-quitar]')]
+        .find((b) => b.dataset.quitar === id)
+        ?.closest('li')
+        ?.querySelector<HTMLElement>(selector)
+        ?.focus({ preventScroll: true });
   }
-  const persistir = (recuperada?: string) =>
-    escribir(combinar(guardados(), favoritos, quitados, recuperada));
+  const persistir = (cambio?: { id: string; guardada: boolean }) =>
+    escribir(combinar(guardados(), favoritos, cambio));
 
   async function traer() {
     favoritos = guardados();
@@ -198,7 +210,7 @@ const PRODUCTOS = [
     const id = boton.dataset.quitar!;
     if (!quitados.delete(id)) quitados.add(id);
     boton.setAttribute('aria-pressed', String(!quitados.has(id)));
-    const listo = persistir(id);
+    const listo = persistir({ id, guardada: !quitados.has(id) });
     estado.textContent = !listo
       ? 'Tu navegador no dejó guardar el cambio.'
       : quitados.has(id)
@@ -214,6 +226,13 @@ const PRODUCTOS = [
   // Al volver con «atrás», la lista pudo cambiar en la ficha.
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) void traer();
+  });
+  // Lo que cambia en otra pestaña se ve aquí sin volver a pedir precios.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LLAVE_FAVORITOS && e.key !== null) return;
+    favoritos = guardados();
+    quitados.clear();
+    pintar();
   });
   void traer();
 </script>
@@ -244,9 +263,12 @@ const PRODUCTOS = [
     color: var(--color-texto-suave);
     font-size: var(--texto-menor);
   }
-  .fecha:empty,
-  .estado:empty {
+  .fecha:empty {
     display: none;
+  }
+  /* Vacío no ocupa lugar, pero sigue ahí para que el lector de pantalla anuncie el primer aviso. */
+  .estado:empty {
+    position: absolute;
   }
   ul {
     margin: 0;
