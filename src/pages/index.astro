@@ -2,6 +2,8 @@
 // Inicio (T-013): el buscador, el promedio nacional desde los agregados diarios (si ya hay de la
 // fecha del dato) y los estados en mapa y en lista.
 import Datos from '../layouts/Datos.astro';
+import { getCollection } from 'astro:content';
+import Accesos from '../components/ui/Accesos.astro';
 import Buscador from '../components/ui/Buscador.astro';
 import FuenteCNE from '../components/ui/FuenteCNE.astro';
 import MapaPrecios from '../components/ui/MapaPrecios.astro';
@@ -38,6 +40,25 @@ const promedios = PRODUCTOS.flatMap((p) => {
   return c === undefined ? [] : [{ producto: p, nombre: NOMBRES[p], centavos: c }];
 });
 const estados = entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }));
+const litros = parametros.LITROS_TANQUE_REFERENCIA;
+const marcas = (await getCollection('facturacion')).length;
+const accesos = [
+  {
+    titulo: 'Calcular mi tanque',
+    detalle:
+      promedio.regular !== undefined
+        ? `${litros} litros de regular: ${pesos(promedio.regular * litros)}`
+        : 'Cuánto cuesta llenarlo en tu estado',
+    ruta: '/calculadora/',
+    icono: 'tanque' as const,
+  },
+  {
+    titulo: 'Facturar mi carga',
+    detalle: `Portal y pasos de ${marcas} marcas`,
+    ruta: '/facturacion/',
+    icono: 'factura' as const,
+  },
+];
 const descripcion =
   promedio.regular !== undefined && fecha
     ? `La regular promedia ${pesos(promedio.regular)} en México al ${fechaLarga(fecha)}. Compara gasolina y diésel por estación con el dato diario de la CNE.`
@@ -77,6 +98,8 @@ const ld = [
       </p>
       {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
     </section>
+
+    <Accesos accesos={accesos} />
 
     <div class="pais" data-pais data-producto="regular">
       {promedios.length > 0 && (
@@ -148,20 +171,6 @@ const ld = [
   </section>
 
   <div class="cierre">
-    <section class="tarjeta facturar" aria-labelledby="calcular">
-      <h2 id="calcular">¿Cuánto cuesta llenar tu tanque?</h2>
-      <p>Elige litros, combustible y estado, con el precio promedio del día.</p>
-      <p>
-        <a href="/calculadora/">Calcular mi tanque</a>
-      </p>
-    </section>
-    <section class="tarjeta facturar" aria-labelledby="facturar">
-      <h2 id="facturar">¿Necesitas factura?</h2>
-      <p>El portal, los datos y los pasos de cada marca, verificados en su sitio oficial.</p>
-      <p>
-        <a href="/facturacion/">Facturar mi carga</a>
-      </p>
-    </section>
     <Tendencia titulo="Promedio de la regular en México" puntos={tendencia} />
     <FuenteCNE fecha={fecha ?? ''} />
   </div>
@@ -232,7 +241,7 @@ const ld = [
   }
   .portada {
     display: grid;
-    gap: var(--espacio-6);
+    gap: var(--espacio-4);
   }
   .portada > * {
     min-width: 0;
@@ -371,15 +380,6 @@ const ld = [
     color: var(--color-texto-suave);
     font-size: var(--texto-menor);
   }
-  .facturar {
-    padding: var(--espacio-4);
-  }
-  .facturar a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
-    font-weight: 700;
-  }
   .cierre {
     display: grid;
     gap: var(--espacio-4);
@@ -389,8 +389,12 @@ const ld = [
   @media (min-width: 60rem) {
     .portada {
       grid-template-columns: 27rem 1fr;
-      gap: var(--espacio-8);
+      grid-template-rows: auto 1fr;
+      gap: var(--espacio-4) var(--espacio-8);
       align-items: start;
+    }
+    .pais {
+      grid-area: 1 / 2 / span 2;
     }
     .placa h1 {
       margin-top: var(--espacio-4);
