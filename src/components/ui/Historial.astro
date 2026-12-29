@@ -7,11 +7,12 @@ import { fechaCorta, fechaLarga, pesos } from '../../lib/presentacion';
 
 interface Props {
   titulo: string;
+  combustible: 'regular' | 'premium' | 'diesel';
   tramos: Tramo[];
   min: number;
   max: number;
 }
-const { titulo, tramos, min, max } = Astro.props;
+const { titulo, combustible, tramos, min, max } = Astro.props;
 const ANCHO = 320;
 const ALTO = 56;
 const t = trazoEscalonado(tramos, { min, max, ancho: ANCHO, alto: ALTO });
@@ -32,7 +33,9 @@ const periodo = (x: Tramo) =>
 
 <figure class="historial">
   <figcaption>
-    <strong>{titulo}</strong>
+    <strong class="combustible" data-combustible={combustible}>
+      {titulo}
+    </strong>
     {t.minimo !== null && t.maximo !== null && desde && (
       <span>
         {cambios === 0

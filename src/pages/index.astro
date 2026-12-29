@@ -113,7 +113,7 @@ const ld = [
           <h2 id="promedio">Precio promedio en México</h2>
           <dl class="promedios">
             {promedios.map((p) => (
-              <div class="tarjeta">
+              <div class="tarjeta" data-combustible={p.producto}>
                 <dt>
                   <button
                     type="button"
@@ -286,8 +286,16 @@ const ld = [
   }
   .promedios > div {
     position: relative;
-    padding: var(--espacio-3);
+    padding: 0;
+    overflow: hidden;
     border-width: 2px;
+    text-align: center;
+  }
+  /* La franja de color de la bomba. */
+  .promedios dt {
+    padding: var(--espacio-1) var(--espacio-2);
+    border-bottom: 1.5px solid var(--color-combustible-filete);
+    background: var(--combustible);
   }
   .promedios > div:has([aria-pressed='true']) {
     border-color: var(--color-marca);
@@ -296,13 +304,14 @@ const ld = [
     padding: 0;
     border: 0;
     background: none;
-    color: var(--color-texto-suave);
-    font-size: var(--texto-menor);
-    font-weight: 600;
+    color: var(--color-combustible-texto);
+    font-weight: 700;
   }
   .promedios button[aria-pressed='true'] {
-    color: var(--color-marca);
     font-weight: 800;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
   }
   /* Todo el recuadro es el botón. */
   .promedios button::after {
@@ -315,11 +324,14 @@ const ld = [
     outline: none;
   }
   .promedios button:focus-visible::after {
+    /* El filete claro separa el anillo de la franja de color. */
     outline: 3px solid var(--color-marca);
-    outline-offset: 2px;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 6px var(--color-superficie);
   }
   .promedios dd {
     margin: 0;
+    padding: var(--espacio-3) var(--espacio-1);
     font-size: clamp(1.25rem, 1rem + 1.3vw, 1.75rem);
     line-height: 1.2;
   }

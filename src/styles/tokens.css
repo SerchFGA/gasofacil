@@ -21,6 +21,14 @@
   --color-caro: #a8221a;
   --color-caro-fondo: #fce4e1;
 
+  /* Combustible: el color de las bombas en México. Va sólido y solo en el nombre del combustible,
+     nunca en un precio, para que no se confunda con barato y caro. */
+  --color-regular: #00703c;
+  --color-premium: #c4122f;
+  --color-diesel: #1a1c20;
+  --color-combustible-texto: #ffffff;
+  --color-combustible-filete: transparent;
+
   /* La placa: azul de señal con filete blanco, igual en claro y oscuro. */
   --color-placa: #0a4a9e;
   --color-placa-honda: #083c82;
@@ -83,6 +91,7 @@
     --color-normal-fondo: #362c0e;
     --color-caro: #ff9f96;
     --color-caro-fondo: #43191a;
+    --color-combustible-filete: #c3cede;
     --color-mapa-1: #234268;
     --color-mapa-2: #2f5f99;
     --color-mapa-3: #4a86cc;
