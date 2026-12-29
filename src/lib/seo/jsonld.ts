@@ -116,6 +116,33 @@ export function datasetLd(d: { sitio: string; ruta: string; nombre: string; fech
   };
 }
 
+export function articuloLd(d: { sitio: string; ruta: string; titulo: string; fecha: string }): Ld {
+  const autor = { '@type': 'Organization', name: 'gasofacil', url: abs(d.sitio, '/') };
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: d.titulo,
+    url: abs(d.sitio, d.ruta),
+    dateModified: d.fecha,
+    inLanguage: 'es-MX',
+    author: autor,
+    publisher: autor,
+  };
+}
+
+/** Solo con preguntas visibles en la página. */
+export function preguntasLd(preguntas: { p: string; r: string }[]): Ld {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: preguntas.map(({ p, r }) => ({
+      '@type': 'Question',
+      name: p,
+      acceptedAnswer: { '@type': 'Answer', text: r },
+    })),
+  };
+}
+
 /** Texto para `<script type="application/ld+json">`; `<` va escapado. */
 export function scriptLd(ld: unknown): string {
   return JSON.stringify(ld).replace(/</g, '\\u003c');

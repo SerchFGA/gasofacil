@@ -1,0 +1,139 @@
+---
+// Índice de guías de facturación (T-011, RF-007). Página fija: no depende del dato diario.
+import { getCollection } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+
+export const prerender = true;
+
+const guias = (await getCollection('facturacion')).sort((a, b) => a.data.orden - b.data.orden);
+---
+
+<Datos
+  titulo="Facturar gasolina: portal oficial de cada marca | gasofacil"
+  descripcion={`Portal oficial, datos y pasos para facturar tu carga de gasolina en ${guias.length} marcas: ${guias
+    .slice(0, 4)
+    .map((g) => g.data.marca)
+    .join(', ')} y más. Verificado en el sitio de cada una.`}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Facturación', ruta: '/facturacion/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Facturar gasolina</h1>
+      <p>Elige la marca donde cargaste. Ten tu ticket a la mano.</p>
+    </section>
+
+    <ul data-guias>
+      {guias.map((g) => (
+        <li class="tarjeta">
+          <a href={`/facturacion/${g.id}/`}>{g.data.marca}</a>
+          <span>{g.data.plazo ?? 'La marca no publica plazo'}</span>
+        </li>
+      ))}
+    </ul>
+
+    <section class="tarjeta bloque" aria-labelledby="datos">
+      <h2 id="datos">Los datos fiscales que casi siempre te piden</h2>
+      <p>Cópialos tal como vienen en tu Constancia de Situación Fiscal:</p>
+      <ul>
+        <li>RFC.</li>
+        <li>
+          Nombre fiscal completo. Una empresa va sin su régimen de capital (sin «SA de CV», por
+          ejemplo).
+        </li>
+        <li>Régimen fiscal.</li>
+        <li>Código postal del domicilio fiscal.</li>
+        <li>Uso del CFDI.</li>
+        <li>Correo para recibir la factura.</li>
+      </ul>
+      <p class="nota">
+        Fuente:{' '}
+        <a href="https://g500network.com/facturacion-en-linea/">ayuda de facturación de G500</a>,
+        para CFDI 4.0.
+      </p>
+    </section>
+
+    <section class="tarjeta bloque" aria-labelledby="otra">
+      <h2 id="otra">¿Tu marca no está?</h2>
+      <p>
+        Busca en tu ticket la dirección para facturar, o pide la factura en la estación antes de
+        irte. Aquí solo publicamos guías que pudimos comprobar en el sitio de la marca.
+      </p>
+    </section>
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-6);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  .placa p {
+    margin: var(--espacio-3) 0 0;
+    font-size: 1.125rem;
+  }
+  [data-guias] {
+    display: grid;
+    gap: var(--espacio-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  [data-guias] li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--espacio-3);
+    min-height: 56px;
+    padding: var(--espacio-2) var(--espacio-4);
+  }
+  [data-guias] li:hover {
+    border-color: var(--color-marca);
+  }
+  [data-guias] a {
+    color: var(--color-texto);
+    font-size: 1.125rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  /* Toda la fila es el enlace. */
+  [data-guias] a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radio);
+    content: '';
+  }
+  [data-guias] a:focus-visible {
+    outline: none;
+  }
+  [data-guias] a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+  }
+  [data-guias] span,
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .bloque {
+    padding: var(--espacio-4);
+  }
+  .bloque ul {
+    padding-left: var(--espacio-5);
+  }
+  .bloque li {
+    margin-bottom: var(--espacio-2);
+  }
+  .bloque p:last-child {
+    margin-bottom: 0;
+  }
+</style>

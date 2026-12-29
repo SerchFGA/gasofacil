@@ -73,3 +73,12 @@ export function descripcionEstado(d: {
   const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
   return `Precios de gasolina en ${gasolineras(d.n)} de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
 }
+
+/** Más corto que el de las páginas de datos: Google recorta hacia los 65 caracteres. */
+export function tituloGuia(marca: string): string {
+  const largo = `Cómo facturar gasolina ${marca}: portal y requisitos${MARCA}`;
+  return largo.length <= 65 ? largo : `Facturar gasolina ${marca}: portal y requisitos${MARCA}`;
+}
+
+export const descripcionGuia = (marca: string, plazo: string | null) =>
+  `Factura tu carga en ${marca}: portal oficial, datos que pide y pasos.${plazo ? ` Plazo: ${plazo.toLowerCase()}.` : ''} Verificado en el sitio de la marca.`;

@@ -148,6 +148,13 @@ const ld = [
   </section>
 
   <div class="cierre">
+    <section class="tarjeta facturar" aria-labelledby="facturar">
+      <h2 id="facturar">¿Necesitas factura?</h2>
+      <p>El portal, los datos y los pasos de cada marca, verificados en su sitio oficial.</p>
+      <p>
+        <a href="/facturacion/">Facturar mi carga</a>
+      </p>
+    </section>
     <Tendencia titulo="Promedio de la regular en México" puntos={tendencia} />
     <FuenteCNE fecha={fecha ?? ''} />
   </div>
@@ -356,6 +363,15 @@ const ld = [
   .nota {
     color: var(--color-texto-suave);
     font-size: var(--texto-menor);
+  }
+  .facturar {
+    padding: var(--espacio-4);
+  }
+  .facturar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .cierre {
     display: grid;
