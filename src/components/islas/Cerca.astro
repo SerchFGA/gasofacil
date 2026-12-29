@@ -69,6 +69,12 @@ const COMBUSTIBLES = [
       </div>
     </li>
   </template>
+
+  {/* El buscador por lugar. Mientras se busca no está: así vuelve a salir debajo de la lista o del
+      mensaje sin que nada visible se mueva (RNF-02). */}
+  <div class="abajo">
+    <slot />
+  </div>
 </div>
 
 <script>
@@ -116,7 +122,7 @@ const COMBUSTIBLES = [
       punto = null;
       estaciones = [];
       resultado.hidden = true;
-      raiz.classList.remove('apartada');
+      raiz.classList.remove('buscando');
       decir(texto);
     };
 
@@ -142,6 +148,7 @@ const COMBUSTIBLES = [
       });
       lista.replaceChildren(...filas);
       resultado.hidden = filas.length === 0;
+      raiz!.classList.remove('buscando');
       decir(
         filas.length === 0
           ? `No hay gasolineras con ${nombreDe[combustible]} en ${raiz!.dataset.radio ?? ''} km a la redonda.`
@@ -161,8 +168,8 @@ const COMBUSTIBLES = [
     async function buscar() {
       if (!('geolocation' in navigator))
         return fallar('Tu navegador no puede dar tu ubicación. Busca tu municipio aquí abajo.');
-      // El lugar de la lista se aparta en el toque: al llegar no empuja lo de abajo (RNF-02).
-      raiz!.classList.add('apartada');
+      // El lugar se aparta en el toque y ya no se suelta: el pie no se mueve después.
+      raiz!.classList.add('apartada', 'buscando');
       decir('Buscando tu ubicación…');
       let aqui: { lat: number; lon: number };
       try {
@@ -232,6 +239,12 @@ const COMBUSTIBLES = [
   .cerca.apartada {
     align-content: start;
     min-height: 100svh;
+  }
+  .buscando .abajo {
+    display: none;
+  }
+  .abajo {
+    margin-top: var(--espacio-2);
   }
   .cerca > * {
     min-width: 0;

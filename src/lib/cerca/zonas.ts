@@ -41,16 +41,25 @@ export interface RespuestaZona {
 
 const { MEXICO_LAT_MIN, MEXICO_LAT_MAX, MEXICO_LON_MIN, MEXICO_LON_MAX } = parametros;
 
+/** El cuadro de un grado (de medio grado a medio grado) en el que cae: es lo que ve el servidor. */
+const cuadro = (x: number) => Math.floor(x - 0.5);
+
 /**
- * La zona cubre México o es vecina de una que lo cubre. Las vecinas vacías también se piden y se
- * responden: si en Tijuana se saltara la del norte, pedir solo dos diría que la persona está en una
- * franja angosta junto a la frontera.
+ * Los cuadros que tocan México, enteros. Si se cortaran en la caja, las zonas de Tijuana solo se
+ * pedirían desde 32.5 a 32.8 grados y dirían que la persona está en esa franja; así también las
+ * pide quien está al otro lado de la frontera, que además tiene cerca las gasolineras de este.
  */
+const toca = (x: number, min: number, max: number) => {
+  const c = cuadro(x);
+  return c >= cuadro(min) && c <= cuadro(max);
+};
+
+/** Una de las zonas que pide algún cuadro: la suya o la que sigue. */
 const esPedible = (lat: number, lon: number) =>
-  lat >= Math.floor(MEXICO_LAT_MIN) - 1 &&
-  lat <= Math.floor(MEXICO_LAT_MAX) + 1 &&
-  lon >= Math.floor(MEXICO_LON_MIN) - 1 &&
-  lon <= Math.floor(MEXICO_LON_MAX) + 1;
+  lat >= cuadro(MEXICO_LAT_MIN) &&
+  lat <= cuadro(MEXICO_LAT_MAX) + 1 &&
+  lon >= cuadro(MEXICO_LON_MIN) &&
+  lon <= cuadro(MEXICO_LON_MAX) + 1;
 
 const ENTERO = '(0|-?[1-9]\\d{0,2})';
 const NOMBRE = new RegExp(`^${ENTERO}_${ENTERO}$`);
@@ -66,19 +75,12 @@ export function leerNombreZona(texto: string): { lat: number; lon: number } | nu
 
 /**
  * Las zonas que cubren `CERCA_RADIO_KM` alrededor del punto: la propia y las tres del lado al que
- * se acerca. Siempre cuatro y de menor a mayor, para no decir cuál es la propia. Null fuera de México.
+ * se acerca. Siempre cuatro y de menor a mayor, para no decir cuál es la propia. Null lejos de México.
  */
 export function zonasDe(lat: number, lon: number): string[] | null {
-  const dentro =
-    lat >= MEXICO_LAT_MIN &&
-    lat <= MEXICO_LAT_MAX &&
-    lon >= MEXICO_LON_MIN &&
-    lon <= MEXICO_LON_MAX;
-  if (!dentro) return null;
-  const par = (x: number) => {
-    const base = Math.floor(x);
-    return x - base >= 0.5 ? [base, base + 1] : [base - 1, base];
-  };
+  if (!toca(lat, MEXICO_LAT_MIN, MEXICO_LAT_MAX) || !toca(lon, MEXICO_LON_MIN, MEXICO_LON_MAX))
+    return null;
+  const par = (x: number) => [cuadro(x), cuadro(x) + 1];
   return par(lat).flatMap((a) => par(lon).map((o) => `${a}_${o}`));
 }
 

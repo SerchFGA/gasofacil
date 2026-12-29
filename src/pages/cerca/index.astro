@@ -27,14 +27,15 @@ cachear(Astro, []);
   sinReferrer
 >
   <div class="pagina">
-    <Cerca />
-    <section class="otro tarjeta" aria-labelledby="otro">
-      <h2 id="otro">¿Prefieres buscar por lugar?</h2>
-      <Buscador grande />
-      <p>
-        <a href="/#estados">Elige tu estado</a>
-      </p>
-    </section>
+    <Cerca>
+      <section class="otro tarjeta" aria-labelledby="otro">
+        <h2 id="otro">¿Prefieres buscar por lugar?</h2>
+        <Buscador grande />
+        <p>
+          <a href="/#estados">Elige tu estado</a>
+        </p>
+      </section>
+    </Cerca>
     {/* La fecha del dato va en la lista: viene con los precios de cada zona. */}
     <FuenteCNE fecha="" />
   </div>

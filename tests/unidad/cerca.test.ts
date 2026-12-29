@@ -26,8 +26,12 @@ describe('zonas que se piden', () => {
     expect(zonasDe(20.51, -100.49)).toEqual(zonasDe(20.99, -100.01));
   });
 
-  it('en la frontera pide también las vecinas vacías: menos de cuatro dirían una franja angosta', () => {
-    expect(zonasDe(32.53, -117.02)).toEqual(['32_-118', '32_-117', '33_-118', '33_-117']);
+  it('en la frontera no delata una franja: todo el cuadro pide lo mismo, también del otro lado', () => {
+    const tijuana = ['32_-118', '32_-117', '33_-118', '33_-117'];
+    for (const lat of [32.5, 32.53, 32.8, 32.81, 33.49])
+      expect(zonasDe(lat, -117.02)).toEqual(tijuana);
+    for (const lat of [13.5, 14.29, 14.31, 14.49])
+      expect(zonasDe(lat, -92.2)).toEqual(['13_-93', '13_-92', '14_-93', '14_-92']);
     const { MEXICO_LAT_MIN, MEXICO_LAT_MAX, MEXICO_LON_MIN, MEXICO_LON_MAX } = parametros;
     for (const lat of [MEXICO_LAT_MIN, 14.6, 32.4, MEXICO_LAT_MAX])
       for (const lon of [MEXICO_LON_MIN, -117.4, -87.6, MEXICO_LON_MAX]) {
@@ -40,6 +44,7 @@ describe('zonas que se piden', () => {
   it('fuera de México, o sin un número, no pide nada', () => {
     expect(zonasDe(40.7, -74)).toBeNull();
     expect(zonasDe(4.6, -90)).toBeNull();
+    expect(zonasDe(33.5, -117)).toBeNull();
     expect(zonasDe(NaN, -100)).toBeNull();
   });
 
@@ -60,6 +65,7 @@ describe('zonas que se piden', () => {
       '32',
       '',
       '34_-118',
+      '32_-120',
       '32_-74',
       '32_-118 ',
       '1e1_-100',
@@ -193,9 +199,15 @@ describe('mediana de cada municipio', () => {
     expect((await leer())['22014']).toEqual({ regular: { mediana: 2390, n: 24 } });
     expect((await leer())['02004']!.diesel).toEqual({ mediana: 2615, n: 11 });
     expect(await leerMedianas(d1Binding(db), [])).toEqual({});
-    // Una mediana de hace meses no juzga un precio de hoy.
-    db.exec(`DELETE FROM agregados_diarios WHERE clave = '22014';
-      INSERT INTO agregados_diarios VALUES ('municipio', '22014', 'regular', '2026-10-01', 1, 1, 1, 24);`);
+    // Una mediana de hace TENDENCIA_DIAS o más no juzga un precio de hoy; la de un día menos, sí.
+    const dia = (n: number) =>
+      new Date(Date.parse('2026-12-23') - n * 86_400_000).toISOString().slice(0, 10);
+    const solo = (fecha: string) =>
+      db.exec(`DELETE FROM agregados_diarios WHERE clave = '22014';
+        INSERT INTO agregados_diarios VALUES ('municipio', '22014', 'regular', '${fecha}', 1, 1, 1, 24);`);
+    solo(dia(parametros.TENDENCIA_DIAS));
     expect(await leerMedianas(d1Binding(db), ['22014'])).toEqual({});
+    solo(dia(parametros.TENDENCIA_DIAS - 1));
+    expect((await leer())['22014']).toEqual({ regular: { mediana: 1, n: 24 } });
   });
 });

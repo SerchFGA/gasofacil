@@ -61,12 +61,12 @@ test('sin gasolineras cerca, y fuera de México, lo dice', async ({ page, contex
   await ubicar(context, { latitude: 25.5, longitude: -101.5 });
   await page.goto('/cerca/');
   await page.getByRole('button', { name: BOTON }).click();
-  await expect(page.locator('[data-cerca] [role=status]')).toContainText('No hay gasolineras');
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('No hay gasolineras');
   const pedidos: string[] = [];
   page.on('request', (r) => pedidos.push(r.url()));
   await context.setGeolocation({ latitude: 40.7, longitude: -74 });
   await page.getByRole('button', { name: BOTON }).click();
-  await expect(page.locator('[data-cerca] [role=status]')).toContainText(
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText(
     'solo tiene datos de México',
   );
   expect(pedidos).toEqual([]);
@@ -79,13 +79,13 @@ test('sin permiso o sin red lo explica y deja el buscador de municipio', async (
   await context.clearPermissions();
   await page.goto('/cerca/');
   await page.getByRole('button', { name: BOTON }).click();
-  await expect(page.locator('[data-cerca] [role=status]')).toContainText('No diste permiso');
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('No diste permiso');
   await expect(page.getByRole('combobox')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await ubicar(context, QUERETARO);
   await page.route('**/cerca/*.json', (r) => r.abort());
   await page.getByRole('button', { name: BOTON }).click();
-  await expect(page.locator('[data-cerca] [role=status]')).toContainText('Revisa tu conexión');
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('Revisa tu conexión');
 });
 
 test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda (RN-06)', async ({
@@ -152,7 +152,6 @@ test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda
     expect(await veces()).toBe(1);
     expect(consola).toEqual([]);
     expect(enchufes).toBe(0);
-    const grados = [geolocation.latitude, geolocation.longitude].map((g) => Math.abs(g).toFixed(1));
     for (const [i, r] of todos.entries()) {
       expect(new URL(r.url()).origin).toBe(new URL(baseURL!).origin);
       expect(r.method()).toBe('GET');
@@ -163,7 +162,7 @@ test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda
       const referer = cabeceras['referer'] ?? '';
       if (i < alAbrir) expect(['', `${baseURL}/cerca/`]).toContain(referer);
       else expect(referer).toBe('');
-      for (const g of grados) expect(JSON.stringify(cabeceras['cookie'] ?? '')).not.toContain(g);
+      expect(cabeceras['cookie'] ?? '').toBe('');
       // Ninguna cabecera propia: por ahí también podría salir el punto.
       expect(Object.keys(cabeceras).filter((h) => h.startsWith('x-'))).toEqual([]);
     }
@@ -214,7 +213,10 @@ test('una zona mal escrita o fuera de México es 404, y un query va a la ruta li
   expect((await r.json()).estaciones).toHaveLength(24);
   for (const z of ['020_-101', '20.5_-101', '34_-118', 'x'])
     expect((await request.get(`/cerca/${z}.json`)).status(), z).toBe(404);
-  expect((await request.get('/cerca/20_-101.json?a=1', { maxRedirects: 0 })).status()).toBe(301);
+  const limpia = await request.get('/cerca/20_-101.json?a=1', { maxRedirects: 0 });
+  expect(limpia.status()).toBe(301);
+  expect(limpia.headers()['location']).toBe('/cerca/20_-101.json');
+  expect(limpia.headers()['x-robots-tag']).toBe('noindex');
   expect((await request.get('/cerca/?a=1', { maxRedirects: 0 })).status()).toBe(301);
 });
 
@@ -268,4 +270,44 @@ test('un precio atípico lleva su aviso y no dice «Barato» en ninguna página 
   await page.getByRole('button', { name: BOTON }).click();
   await expect(filas(page).first()).toContainText('$19.00');
   await expect(filas(page).first()).toContainText(AVISO);
+});
+
+test('ni la lista, ni un error, ni cero resultados mueven la pantalla (RNF-02)', async ({
+  browser,
+  baseURL,
+}) => {
+  const salto = async (punto: typeof QUERETARO | null, mensaje: string) => {
+    const contexto = await browser.newContext({
+      baseURL,
+      viewport: { width: 412, height: 839 },
+      permissions: punto ? ['geolocation'] : [],
+      ...(punto ? { geolocation: punto } : {}),
+    });
+    const page = await contexto.newPage();
+    // La respuesta llega cuando el toque ya no disculpa el salto (500 ms).
+    await page.addInitScript(() => {
+      const original = Geolocation.prototype.getCurrentPosition;
+      Geolocation.prototype.getCurrentPosition = function (...a) {
+        setTimeout(() => original.apply(this, a), 900);
+      };
+      const w = window as unknown as { salto: number };
+      w.salto = 0;
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[])
+          if (!e.hadRecentInput) w.salto += e.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.goto('/cerca/');
+    await page.getByRole('button', { name: BOTON }).click();
+    await expect(page.locator('[data-cerca] > [role=status]')).toContainText(mensaje);
+    await expect(page.getByRole('combobox')).toBeVisible();
+    // Un par de cuadros para que el navegador reporte el último salto.
+    await page.waitForTimeout(300);
+    const valor = await page.evaluate(() => (window as unknown as { salto: number }).salto);
+    await contexto.close();
+    return valor;
+  };
+  expect(await salto(QUERETARO, 'la más barata primero')).toBeLessThan(0.05);
+  expect(await salto({ latitude: 25.5, longitude: -101.5 }, 'No hay')).toBeLessThan(0.05);
+  expect(await salto(null, 'No diste permiso')).toBeLessThan(0.05);
 });
