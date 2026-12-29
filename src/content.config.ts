@@ -1,5 +1,6 @@
 // Contenido editorial. Una guía de facturación sale solo de lo que dice la marca en su sitio (skill
-// guia-facturacion): si la marca no publica un plazo, `plazo` es nulo y la página lo dice.
+// guia-facturacion): si la marca no publica un plazo, `plazo` es nulo y la página
+// lo dice. Si no se pudo ver todo el portal, `plazo_sin_ver` evita afirmar que no lo publica.
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
@@ -17,6 +18,7 @@ const facturacion = defineCollection({
     resumen: z.string(),
     requisitos: z.array(z.string()).min(1),
     plazo: z.string().nullable(),
+    plazo_sin_ver: z.boolean().default(false),
     plazo_detalle: z.string(),
     pasos: z.array(z.string()).min(2),
     preguntas: z.array(z.object({ p: z.string(), r: z.string() })).min(2),

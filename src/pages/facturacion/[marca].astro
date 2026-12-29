@@ -57,7 +57,9 @@ const h1 = `Cómo facturar en ${d.marca}`;
 
     <section class="tarjeta" aria-labelledby="plazo">
       <h2 id="plazo">Plazo</h2>
-      <p class="plazo">{d.plazo ?? 'La marca no publica un plazo'}</p>
+      <p class="plazo">
+        {d.plazo ?? (d.plazo_sin_ver ? 'Plazo sin confirmar' : 'La marca no publica un plazo')}
+      </p>
       <p>{d.plazo_detalle}</p>
     </section>
 

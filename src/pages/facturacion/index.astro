@@ -31,7 +31,10 @@ const guias = (await getCollection('facturacion')).sort((a, b) => a.data.orden -
       {guias.map((g) => (
         <li class="tarjeta">
           <a href={`/facturacion/${g.id}/`}>{g.data.marca}</a>
-          <span>{g.data.plazo ?? 'La marca no publica plazo'}</span>
+          <span>
+            {g.data.plazo ??
+              (g.data.plazo_sin_ver ? 'Plazo sin confirmar' : 'La marca no publica plazo')}
+          </span>
         </li>
       ))}
     </ul>
