@@ -130,7 +130,6 @@ export function articuloLd(d: { sitio: string; ruta: string; titulo: string; fec
   };
 }
 
-/** Solo con preguntas visibles en la página. */
 export function calculadoraLd(sitio: string): Ld {
   return {
     '@context': 'https://schema.org',
@@ -144,6 +143,7 @@ export function calculadoraLd(sitio: string): Ld {
   };
 }
 
+/** Solo con preguntas visibles en la página. */
 export function preguntasLd(preguntas: { p: string; r: string }[]): Ld {
   return {
     '@context': 'https://schema.org',

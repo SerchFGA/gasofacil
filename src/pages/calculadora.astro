@@ -260,7 +260,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
   if (cabe(antes)) litros = antes;
   campo.value = String(litros);
   const combustible = leer('gasofacil:combustible');
-  if (combustible && Object.hasOwn(NOMBRES, combustible)) producto = combustible;
+  if (combustible && combustible in NOMBRES) producto = combustible;
   pintar();
 </script>
 

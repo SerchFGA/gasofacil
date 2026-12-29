@@ -15,6 +15,9 @@ test('del inicio a la calculadora: responde con el promedio de México, su fuent
     'https://gasofacil.mx/calculadora/',
   );
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
+  await expect(page).toHaveTitle('¿Cuánto cuesta llenar el tanque? Calculadora | gasofacil');
+  const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(lds.map((l) => JSON.parse(l)['@type'])).toEqual(['WebApplication', 'BreadcrumbList']);
   await expect(total(page)).toHaveText('$956.00');
   await expect(page.getByText(/^Fuente: Comisión Nacional de Energía/)).toContainText(
     'Dato del 23 de diciembre de 2026',
@@ -62,6 +65,13 @@ test('recuerda los litros en el teléfono y corrige los que no caben', async ({ 
   await litros.blur();
   await expect(litros).toHaveValue('120');
   await expect(total(page)).toHaveText('$2,868.00');
+});
+
+test('los litros exactos llegan iguales al control de la ficha', async ({ page }) => {
+  await page.goto('/calculadora/');
+  await page.getByLabel('Litros', { exact: true }).fill('52');
+  await page.goto('/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/');
+  await expect(page.getByRole('slider', { name: 'Ajusta a tu tanque' })).toHaveValue('52');
 });
 
 test('una zona sin promedio lo dice en vez de inventar una cuenta', async ({ page }) => {
