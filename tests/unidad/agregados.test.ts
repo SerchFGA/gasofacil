@@ -10,7 +10,7 @@ import {
   estadistica,
 } from '../../scripts/ingesta/agregados.ts';
 import { baseSqlite } from '../../scripts/geografia/asignar.ts';
-import { leerMunicipio, leerFicha } from '../../src/lib/datos/consultas';
+import { leerEstado, leerFicha, leerMunicipio, leerPais } from '../../src/lib/datos/consultas';
 import { d1Binding } from './apoyo/d1-binding';
 import { baseHasta } from './apoyo/migraciones';
 
@@ -144,6 +144,12 @@ describe('correrAgregados', () => {
       fila(db, 'municipio', '02004', 'regular')!.promedio,
     );
     expect(ficha!.promedios.estado.regular).toBe(fila(db, 'estado', '02', 'regular')!.promedio);
+    // Y sale de las mismas estaciones (el conteo que se muestra junto al promedio).
+    const conteo = fila(db, 'estado', '02', 'regular')!.n;
+    expect(ficha!.promedios.estadoN.regular).toBe(conteo);
+    expect((await leerEstado(d1, 'baja-california'))!.promedioN.regular).toBe(conteo);
+    expect(ficha!.promedios.municipioN.regular).toBe(fila(db, 'municipio', '02004', 'regular')!.n);
+    expect((await leerPais(d1)).promedioN.regular).toBe(fila(db, 'pais', 'MX', 'regular')!.n);
     const mun = await leerMunicipio(d1, 'baja-california', 'tijuana');
     const validos = mun!.estaciones
       .filter((e) => e.regular !== null && !(e.regular_banderas ?? '').includes('FUERA_DE_RANGO'))

@@ -84,6 +84,7 @@ export interface Ficha {
     /** Estaciones que entran al promedio municipal, por producto. */
     municipioN: Partial<Record<Producto, number>>;
     estado: Partial<Record<Producto, number>>;
+    estadoN: Partial<Record<Producto, number>>;
   };
   posicion: { lugar: number; total: number } | null;
   cercanas: Cercana[];
@@ -123,7 +124,7 @@ WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL AND ${VALIDO}
 GROUP BY p.producto`,
 
   promedioEstado: `
-SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos
+SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos, COUNT(*) AS n
 FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
 WHERE e.cve_ent = ?1 AND e.baja IS NULL AND ${VALIDO}
 GROUP BY p.producto`,
@@ -246,7 +247,7 @@ ORDER BY fecha_cne`,
 
   // Solo el de la fecha del dato: uno anterior no se muestra como el promedio actual.
   promedioPais: `
-SELECT producto, promedio AS centavos FROM agregados_diarios
+SELECT producto, promedio AS centavos, n FROM agregados_diarios
 WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND promedio IS NOT NULL`,
@@ -448,6 +449,7 @@ export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise
       municipio: porProducto(promMun!.results),
       municipioN: porProducto(promMun!.results, 'n'),
       estado: porProducto(promEdo!.results),
+      estadoN: porProducto(promEdo!.results, 'n'),
     },
     posicion:
       pos && pos.lugar !== null && pos.total > 0 ? { lugar: pos.lugar, total: pos.total } : null,
@@ -526,6 +528,8 @@ export interface PaginaEstado {
   municipios: MunicipioResumen[];
   /** Promedio estatal por producto, con las mismas reglas que la ficha. */
   promedio: Partial<Record<Producto, number>>;
+  /** Estaciones que entran a ese promedio, por producto. */
+  promedioN: Partial<Record<Producto, number>>;
   /** Mediana de la regular en sus municipios, por clave INEGI (estado y municipio). */
   medianas: Record<string, Medianas>;
 }
@@ -562,6 +566,7 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
       estacion_banderas: m.regular_min === null ? null : m.estacion_banderas,
     })),
     promedio: porProducto(prom!.results),
+    promedioN: porProducto(prom!.results, 'n'),
     medianas: await leerMedianas(
       db,
       results.map((m) => `${e.cve_ent}${m.mun_cve}`),
@@ -605,11 +610,20 @@ export async function leerTendencia(
   return results;
 }
 
-/** Promedio nacional por producto en la fecha del dato; vacío si aún no hay agregados de ese día. */
-export async function leerPromedioPais(db: BaseDatos): Promise<Partial<Record<Producto, number>>> {
+/**
+ * Promedio nacional por producto en la fecha del dato y de cuántas estaciones sale; vacío si aún
+ * no hay agregados de ese día.
+ */
+export async function leerPais(db: BaseDatos): Promise<{
+  promedio: Partial<Record<Producto, number>>;
+  promedioN: Partial<Record<Producto, number>>;
+}> {
   const { results } = await db.prepare(CONSULTAS_SITIO.promedioPais).all();
-  return porProducto(results);
+  return { promedio: porProducto(results), promedioN: porProducto(results, 'n') };
 }
+
+/** Solo el promedio nacional por producto. */
+export const leerPromedioPais = async (db: BaseDatos) => (await leerPais(db)).promedio;
 
 /** Promedio de cada estado por producto en la fecha del dato, por clave de entidad. */
 export async function leerPromedioEstados(

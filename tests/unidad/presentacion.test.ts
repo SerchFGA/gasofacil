@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ahorro,
+  deCuantas,
   distancia,
   edicionDenue,
   fechaCorta,
@@ -36,6 +37,11 @@ describe('formato', () => {
   it('edición del DENUE legible', () => {
     expect(edicionDenue('denue-2026-05-v4')).toBe('mayo de 2026');
     expect(edicionDenue(null)).toBeNull();
+  });
+
+  it('de cuántas gasolineras sale un promedio, por combustible', () => {
+    expect(deCuantas(12345, 'regular')).toBe('de 12,345 gasolineras con regular');
+    expect(deCuantas(1, 'diesel')).toBe('de 1 gasolinera con diésel');
   });
 
   it('ahorro en un tanque: diferencia por litros, nunca negativo', () => {

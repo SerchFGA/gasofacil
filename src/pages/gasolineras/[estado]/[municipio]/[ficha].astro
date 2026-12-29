@@ -30,6 +30,7 @@ import { esIndexable } from '../../../../lib/datos/indexacion';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
 import {
   ahorro,
+  deCuantas,
   distancia as aDistancia,
   pesos,
   rotulo,
@@ -332,13 +333,21 @@ const ld = [
               {
                 lugar: mun,
                 promedio: conMunicipio ? ficha.promedios.municipio.regular : undefined,
+                n: ficha.promedios.municipioN.regular,
               },
-              { lugar: edo, promedio: ficha.promedios.estado.regular },
+              {
+                lugar: edo,
+                promedio: ficha.promedios.estado.regular,
+                n: ficha.promedios.estadoN.regular,
+              },
             ].map(
               (z) =>
                 z.promedio !== undefined && (
                   <div>
-                    <dt>Promedio de la regular en {z.lugar}</dt>
+                    <dt>
+                      Promedio de la regular en {z.lugar}
+                      <span class="cuantas">{deCuantas(z.n ?? 0, 'regular')}</span>
+                    </dt>
                     <dd>
                       {pesos(z.promedio)}
                       {regular && (
@@ -492,6 +501,10 @@ const ld = [
     font-size: var(--texto-menor);
     font-weight: 400;
     white-space: nowrap;
+  }
+  .cuantas {
+    display: block;
+    font-size: var(--texto-menor);
   }
   .ahorro {
     margin: 0 0 var(--espacio-3);

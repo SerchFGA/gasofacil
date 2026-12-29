@@ -13,11 +13,11 @@ import {
   leerEntidades,
   leerFechaDato,
   leerPromedioEstados,
-  leerPromedioPais,
+  leerPais,
   leerTendencia,
 } from '../lib/datos/consultas';
 import { baseDatos, cachear } from '../lib/datos/entorno';
-import { fechaLarga, pesos } from '../lib/presentacion';
+import { deCuantas, fechaLarga, pesos } from '../lib/presentacion';
 import { datasetLd, sitioLd } from '../lib/seo/jsonld';
 
 export const prerender = false;
@@ -26,19 +26,27 @@ export const prerender = false;
 if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 
 const db = baseDatos();
-const [entidades, fecha, promedio, porEstado, tendencia] = await Promise.all([
+const [entidades, fecha, pais, porEstado, tendencia] = await Promise.all([
   leerEntidades(db),
   leerFechaDato(db),
-  leerPromedioPais(db),
+  leerPais(db),
   leerPromedioEstados(db),
   leerTendencia(db, 'pais', 'MX', 'regular'),
 ]);
+const { promedio } = pais;
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 const PRODUCTOS = ['regular', 'premium', 'diesel'] as const;
 const promedios = PRODUCTOS.flatMap((p) => {
   const c = promedio[p];
   return c === undefined ? [] : [{ producto: p, nombre: NOMBRES[p], centavos: c }];
 });
+// «de 12,345 gasolineras con regular, 11,000 con premium y 6,000 con diésel».
+const conteo = new Intl.ListFormat('es-MX').format(
+  promedios.map((p, i) => {
+    const texto = deCuantas(pais.promedioN[p.producto] ?? 0, p.producto);
+    return i === 0 ? texto : texto.replace(/^de | gasolineras?/g, '');
+  }),
+);
 const estados = entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }));
 const litros = parametros.LITROS_TANQUE_REFERENCIA;
 const marcas = (await getCollection('facturacion')).length;
@@ -128,6 +136,7 @@ const ld = [
               </div>
             ))}
           </dl>
+          <p class="nota conteo">{`Promedio ${conteo}.`}</p>
         </section>
       )}
       <MapaPrecios estados={estados} />
@@ -397,6 +406,9 @@ const ld = [
   .nota {
     color: var(--color-texto-suave);
     font-size: var(--texto-menor);
+  }
+  .conteo {
+    margin-top: var(--espacio-2);
   }
   .cierre {
     display: grid;

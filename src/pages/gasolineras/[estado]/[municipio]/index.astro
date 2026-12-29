@@ -30,6 +30,7 @@ import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
 import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
 import {
   FILAS_A_LA_VISTA,
+  deCuantas,
   estaciones,
   fechaLarga,
   pesos,
@@ -227,7 +228,10 @@ const indexar =
         {/* Con una sola estación el promedio es ella misma: no se muestra. */}
         {validos.length > 1 && (
           <div class="promedio">
-            <p class="etiqueta">Promedio en {municipio.nombre}</p>
+            <p class="etiqueta">
+              Promedio en {municipio.nombre}
+              <small>{deCuantas(validos.length, producto)}</small>
+            </p>
             <p class="precio">{pesos(promedio!)}</p>
           </div>
         )}
@@ -431,6 +435,11 @@ const indexar =
     gap: var(--espacio-3);
     padding-top: var(--espacio-3);
     border-top: 1px solid var(--color-placa-linea);
+  }
+  .promedio small {
+    display: block;
+    font-size: var(--texto-menor);
+    font-weight: 400;
   }
   .promedio .precio {
     font-size: 1.375rem;

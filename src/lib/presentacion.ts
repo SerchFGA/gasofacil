@@ -89,6 +89,16 @@ export function estaciones(n: number): string {
   return `${n} ${n === 1 ? 'estación' : 'estaciones'}`;
 }
 
+const COMBUSTIBLES = { regular: 'regular', premium: 'premium', diesel: 'diésel' } as const;
+
+/**
+ * «de 12,345 gasolineras con regular»: de cuántas sale un promedio. Son las que tienen un precio
+ * que cuenta de ese combustible, no todas las del lugar.
+ */
+export function deCuantas(n: number, producto: keyof typeof COMBUSTIBLES): string {
+  return `de ${n.toLocaleString('en-US')} ${n === 1 ? 'gasolinera' : 'gasolineras'} con ${COMBUSTIBLES[producto]}`;
+}
+
 /** «a 340 m» o «a 1.3 km», sin «0 m» ni «1000 m». */
 export function distancia(metros: number): string {
   const m = Math.round(metros / 10) * 10;
