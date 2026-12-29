@@ -5,6 +5,7 @@ import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import FuenteOsm from '../../../../components/ui/FuenteOsm.astro';
 import Filtro from '../../../../components/ui/Filtro.astro';
 import Semaforo from '../../../../components/ui/Semaforo.astro';
 import Tanque from '../../../../components/ui/Tanque.astro';
@@ -26,6 +27,7 @@ import {
   tienePunto,
 } from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
+import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
 import {
   FILAS_A_LA_VISTA,
   estaciones,
@@ -103,8 +105,8 @@ const filas = pagina.estaciones.map((e) => {
     detalle: asentamiento(e.tipo_asent, e.colonia),
     centavos: c,
     dudoso: malo,
-    destino: tienePunto({ lat: e.lat, lon: e.lon, banderas: e.estacion_banderas })
-      ? `${e.lat},${e.lon}`
+    llegar: tienePunto({ lat: e.lat, lon: e.lon, banderas: e.estacion_banderas })
+      ? puntoParaLlegar(e.lat!, e.lon!)
       : null,
     avisos: avisos.map((a) => a.corto),
     duda: hayDuda(avisos),
@@ -230,17 +232,18 @@ const indexar =
           </div>
         )}
       </div>
-      {masBarata?.destino && (
+      {masBarata?.llegar && (
         <p class="acciones">
           <a
             class="boton principal"
-            href={`https://www.google.com/maps/dir/?api=1&destination=${masBarata.destino}`}
+            href={`https://www.google.com/maps/dir/?api=1&destination=${masBarata.llegar.destino}`}
             rel="noopener"
           >
             Ir a la más barata
           </a>
         </p>
       )}
+      {masBarata?.llegar?.osm && <FuenteOsm />}
       {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
     </section>
 

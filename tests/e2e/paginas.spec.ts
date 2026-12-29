@@ -2,6 +2,7 @@
 // (tests/fixtures/sitio/semilla.sql, `pnpm sembrar` en el webServer de Playwright).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const FICHA = '/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/';
 const MUNICIPIO = '/gasolineras/baja-california/tijuana/';
@@ -213,6 +214,42 @@ test('sin ubicación válida la ficha lo dice y no ofrece cómo llegar (RF-003)'
       /^Calles\. Fuente: INEGI, DENUE, edición de mayo de 2026\. gasofacil las asoció a cada estación por cercanía/,
     ),
   ).toBeVisible();
+});
+
+// La 9013 de la semilla está en un punto de la CNE que src/lib/navegacion/puntos.json corrige.
+test('para llegar usa el punto de OpenStreetMap con su crédito, y el de la CNE donde no hay otro (RF-004)', async ({
+  page,
+}) => {
+  const guadalajara = '/gasolineras/jalisco/guadalajara/';
+  const credito = page.getByText('Punto para llegar: © colaboradores de OpenStreetMap.');
+  const maps = 'https://www.google.com/maps/dir/?api=1&destination=';
+  const { puntos } = JSON.parse(readFileSync('src/lib/navegacion/puntos.json', 'utf8'));
+  const osm = puntos['20.66962,-103.363'];
+  expect(osm).toBeTruthy();
+  await page.goto(`${guadalajara}av-vallarta-2000-pl-9013-exp-es-2016/`);
+  await expect(page.getByRole('link', { name: 'Ir con Google Maps' })).toHaveAttribute(
+    'href',
+    `${maps}${osm}`,
+  );
+  await expect(page.getByRole('link', { name: 'Ir con Waze' })).toHaveAttribute(
+    'href',
+    `https://waze.com/ul?ll=${osm}&navigate=yes`,
+  );
+  await expect(credito).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.goto(guadalajara);
+  await expect(page.getByRole('link', { name: 'Ir a la más barata' })).toHaveAttribute(
+    'href',
+    `${maps}${osm}`,
+  );
+  await expect(credito).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.goto(FICHA);
+  await expect(page.getByRole('link', { name: 'Ir con Google Maps' })).toHaveAttribute(
+    'href',
+    `${maps}32.504,-117.023`,
+  );
+  await expect(credito).toHaveCount(0);
 });
 
 test('una dirección sin calle también lleva su fuente del DENUE (RN-09)', async ({ page }) => {

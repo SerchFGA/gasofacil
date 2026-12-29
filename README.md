@@ -4,7 +4,8 @@ Precios de gasolina y diésel por estación en México, pensado para el celular:
 más barato cerca de ti, el historial de cada estación y cómo facturar tu carga.
 
 Datos: archivos públicos diarios de la Comisión Nacional de Energía (CNE). Cada página con
-precios cita «Fuente: CNE» y la fecha del dato. Un precio dudoso se muestra con su aviso; no
+precios cita «Fuente: CNE» y la fecha del dato. Algunos puntos para llegar
+(`src/lib/navegacion/puntos.json`) son de © colaboradores de OpenStreetMap, bajo ODbL. Un precio dudoso se muestra con su aviso; no
 se corrige ni se esconde.
 
 ## Stack
