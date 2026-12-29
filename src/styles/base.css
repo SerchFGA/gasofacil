@@ -177,7 +177,7 @@ h2 {
   padding: 0.1em 0.6em;
   border: 1.5px solid var(--color-combustible-filete);
   border-radius: 0.4em;
-  background: var(--combustible);
+  background: var(--combustible, var(--color-diesel));
   color: var(--color-combustible-texto);
   font-weight: 700;
 }
@@ -194,7 +194,7 @@ h2 {
 }
 .opciones > li {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
 }
 .opciones a,
 .opciones button {
@@ -203,8 +203,9 @@ h2 {
   align-items: center;
   justify-content: center;
   min-height: var(--objetivo-tactil);
-  gap: var(--espacio-2);
-  padding: 0 var(--espacio-2);
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0 var(--espacio-3);
   border: 0;
   border-radius: calc(var(--radio) - 3px);
   background: transparent;
@@ -214,6 +215,9 @@ h2 {
   white-space: nowrap;
   transition: background-color 0.15s;
 }
+.opciones :is([data-combustible], [data-elegir]) {
+  padding: 0 var(--espacio-1);
+}
 .opciones :is([data-combustible], [data-elegir])::before {
   flex-shrink: 0;
   width: 0.875rem;
@@ -222,6 +226,17 @@ h2 {
   border-radius: 0.25rem;
   background: var(--combustible);
   content: '';
+}
+/* En los celulares más angostos los tres nombres no caben a tamaño normal. */
+@media (max-width: 22rem) {
+  .opciones :is([data-combustible], [data-elegir]) {
+    gap: 0.25rem;
+    font-size: var(--texto-menor);
+  }
+  .opciones :is([data-combustible], [data-elegir])::before {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
 }
 .opciones :is(a, button):hover {
   background: var(--color-borde);

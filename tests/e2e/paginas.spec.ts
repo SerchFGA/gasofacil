@@ -72,7 +72,7 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
   await expect(page).toHaveURL('/calculadora/');
 });
 
-test('cada combustible lleva el color de su bomba, el mismo en todas las páginas', async ({
+test('cada combustible lleva el color de su bomba, el mismo en inicio, municipio y ficha', async ({
   page,
 }) => {
   const COLOR = {
@@ -94,6 +94,21 @@ test('cada combustible lleva el color de su bomba, el mismo en todas las página
     const rotulo = page.locator(`.letrero [data-combustible="${c}"]`);
     await expect(rotulo).toHaveText(NOMBRE[c]);
     expect(await fondo(rotulo)).toBe(COLOR[c]);
+  }
+});
+
+test('la barra de combustibles cabe en un celular angosto con cualquiera elegido', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const p of ['', '?producto=premium', '?producto=diesel']) {
+    await page.goto(`/gasolineras/baja-california/tijuana/${p}`);
+    const sobra = await page
+      .locator('.placa .opciones a')
+      .evaluateAll((as) => as.map((a) => a.scrollWidth - a.clientWidth));
+    expect(Math.max(...sobra)).toBeLessThanOrEqual(0);
+    const barra = page.locator('.placa .opciones');
+    expect(await barra.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
 
