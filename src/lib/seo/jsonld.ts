@@ -131,6 +131,19 @@ export function articuloLd(d: { sitio: string; ruta: string; titulo: string; fec
 }
 
 /** Solo con preguntas visibles en la página. */
+export function calculadoraLd(sitio: string): Ld {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Calculadora para llenar el tanque',
+    url: new URL('/calculadora/', sitio).href,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    inLanguage: 'es-MX',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'MXN' },
+  };
+}
+
 export function preguntasLd(preguntas: { p: string; r: string }[]): Ld {
   return {
     '@context': 'https://schema.org',

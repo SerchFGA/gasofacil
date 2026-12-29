@@ -3,7 +3,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cabecerasDe } from '../../src/lib/seo/cabeceras';
-import { descripcionGuia, tituloGuia } from '../../src/lib/seo/textos';
+import {
+  descripcionCalculadora,
+  descripcionGuia,
+  TITULO_CALCULADORA,
+  tituloGuia,
+} from '../../src/lib/seo/textos';
 import { articuloLd, preguntasLd } from '../../src/lib/seo/jsonld';
 
 const DIR = 'src/content/facturacion';
@@ -42,6 +47,14 @@ describe('guías de facturación', () => {
       ).toBeLessThanOrEqual(160);
       expect(descripcionGuia(marca, null)).not.toMatch(/plazo/i);
     }
+  });
+
+  it('la calculadora también cabe, con y sin dato', () => {
+    expect(TITULO_CALCULADORA.length).toBeLessThanOrEqual(65);
+    const d = descripcionCalculadora(40, 2390, '2026-12-23');
+    expect(d).toContain('$956.00');
+    expect(d.length).toBeLessThanOrEqual(160);
+    expect(descripcionCalculadora(40, undefined, null)).not.toMatch(/\$|undefined|null/);
   });
 
   it('las páginas fijas llevan las mismas cabeceras que pone el Worker', () => {
