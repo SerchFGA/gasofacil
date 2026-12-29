@@ -197,6 +197,17 @@ WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL
 ORDER BY (p.centavos IS NULL OR instr(',' || p.banderas || ',', ',FUERA_DE_RANGO,') > 0),
          p.centavos, e.place_id`,
 
+  // Los precios que cambiaron en la fecha del dato, con el que valía hasta ese día (RF-010). Uno que
+  // empezó ese día sin periodo anterior sale con `antes` nulo: no hay contra qué comparar. Con `>=`
+  // porque a media ingesta el precio ya es del día nuevo y la fila de `ingestas` aún no existe.
+  cambiosMunicipio: `
+SELECT p.place_id, p.producto,
+       (SELECT pp.centavos FROM periodos_precio pp
+        WHERE pp.place_id = p.place_id AND pp.producto = p.producto AND pp.hasta = p.desde) AS antes
+FROM estaciones_ubicacion e JOIN precios_actuales p ON p.place_id = e.place_id
+WHERE e.cve_ent = ?1 AND e.cve_mun = ?2 AND e.baja IS NULL AND ${VIGENTE}
+  AND p.desde >= (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')`,
+
   estado: `SELECT cve_ent, nombre, slug FROM entidades WHERE slug = ?1`,
 
   // El conteo va como `n_activas` para no nombrar la tabla en el SQL (guarda RN-03).

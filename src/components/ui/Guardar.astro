@@ -1,0 +1,77 @@
+---
+// Botón de la ficha para guardar la estación en el teléfono (RF-010).
+import type { Favorito } from '../../lib/favoritos';
+
+interface Props {
+  estacion: Favorito;
+}
+const { estacion } = Astro.props;
+---
+
+<div class="guardar con-js">
+  <button type="button" class="boton" aria-pressed="false" data-guardar={JSON.stringify(estacion)}>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"></path>
+    </svg>
+    <span>Guardar en mis gasolineras</span>
+  </button>
+  <p role="status" data-guardar-aviso></p>
+</div>
+
+<script>
+  import { escribir, guardados } from '../../lib/cliente/favoritos';
+  import type { Favorito } from '../../lib/favoritos';
+
+  const boton = document.querySelector<HTMLButtonElement>('[data-guardar]')!;
+  const aviso = document.querySelector<HTMLElement>('[data-guardar-aviso]')!;
+  const estacion = JSON.parse(boton.dataset.guardar!) as Favorito;
+  const pintar = () =>
+    boton.setAttribute('aria-pressed', String(guardados().some((f) => f.id === estacion.id)));
+
+  boton.addEventListener('click', () => {
+    const lista = guardados();
+    const otras = lista.filter((f) => f.id !== estacion.id);
+    const quitar = otras.length < lista.length;
+    const listo = escribir(quitar ? otras : [...otras, estacion]);
+    pintar();
+    if (!listo) aviso.textContent = 'Tu navegador no dejó guardar. Prueba fuera del modo privado.';
+    else if (quitar) aviso.textContent = 'Quitada de mis gasolineras.';
+    else {
+      const a = document.createElement('a');
+      a.href = '/favoritos/';
+      a.textContent = 'Ver mis gasolineras';
+      aviso.replaceChildren('Guardada en este teléfono. ', a);
+    }
+  });
+  // Al volver con «atrás» la página puede salir de la memoria con el estado viejo.
+  window.addEventListener('pageshow', pintar);
+  pintar();
+</script>
+
+<style>
+  .guardar {
+    margin-top: var(--espacio-3);
+  }
+  button {
+    width: 100%;
+    background: transparent;
+    color: inherit;
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  button[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  p {
+    margin: var(--espacio-2) 0 0;
+    font-size: var(--texto-menor);
+  }
+  /* Sin display: none, para que el lector de pantalla anuncie el primer aviso. */
+  p:empty {
+    margin: 0;
+  }
+</style>

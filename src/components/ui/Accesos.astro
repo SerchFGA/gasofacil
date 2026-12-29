@@ -1,15 +1,21 @@
 ---
-// Accesos del inicio a la calculadora y a las guías de facturación. El pictograma imita las señales
-// de servicios de la carretera: cuadro azul con filete blanco. Todo el recuadro es el enlace.
+// Accesos del inicio a la calculadora, las guías de facturación y los favoritos. El pictograma
+// imita las señales de servicios de la carretera: cuadro azul con filete blanco. Todo el recuadro
+// es el enlace.
 interface Props {
-  accesos: { titulo: string; detalle: string; ruta: string; icono: 'tanque' | 'factura' }[];
+  accesos: {
+    titulo: string;
+    detalle: string;
+    ruta: string;
+    icono: 'tanque' | 'factura' | 'estrella';
+  }[];
 }
 const { accesos } = Astro.props;
 ---
 
 <nav aria-label="Herramientas">
   <ul>
-    {accesos.map((a) => (
+    {accesos.map((a, i) => (
       <li class="tarjeta">
         <svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true">
           <rect class="fondo" width="48" height="48" rx="9" />
@@ -24,6 +30,11 @@ const { accesos } = Astro.props;
               <path class="lleno" d="M17.5 23.5h7V32h-7z" />
               <path class="trazo" d="M17.5 17h7" />
             </>
+          ) : a.icono === 'estrella' ? (
+            <path
+              class="trazo"
+              d="m24 12 3.7 7.6 8.3 1.2-6 5.9 1.4 8.3L24 31l-7.4 4 1.4-8.3-6-5.9 8.3-1.2z"
+            />
           ) : (
             <>
               {/* Ticket con el borde cortado y una palomita. */}
@@ -36,8 +47,10 @@ const { accesos } = Astro.props;
           )}
         </svg>
         <div>
-          <a href={a.ruta}>{a.titulo}</a>
-          <p>{a.detalle}</p>
+          <a href={a.ruta} aria-describedby={`acceso-${i}`}>
+            {a.titulo}
+          </a>
+          <p id={`acceso-${i}`}>{a.detalle}</p>
         </div>
       </li>
     ))}
@@ -68,6 +81,12 @@ const { accesos } = Astro.props;
   }
   li:active {
     transform: scale(0.98);
+  }
+  /* Con tres, el último ocupa el renglón completo. */
+  li:nth-child(3):last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
   }
   svg {
     display: block;

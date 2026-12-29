@@ -1,0 +1,363 @@
+---
+// Mis gasolineras (T-014, RF-010). Página fija y sin datos: la lista está en el teléfono y sus
+// precios se piden por municipio. No va en el buscador ni en el sitemap: sin lista no dice nada.
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+
+export const prerender = true;
+const PRODUCTOS = [
+  { id: 'regular', nombre: 'Regular' },
+  { id: 'premium', nombre: 'Premium' },
+  { id: 'diesel', nombre: 'Diésel' },
+];
+---
+
+<Datos
+  titulo="Mis gasolineras | gasofacil"
+  descripcion="Las gasolineras que guardaste en este teléfono, con su precio y su cambio contra el dato anterior."
+  indexar={false}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Mis gasolineras', ruta: '/favoritos/' },
+  ]}
+>
+  <div class="pagina" data-favoritos>
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Mis gasolineras</h1>
+      <p>Se guardan solo en este teléfono, sin cuenta.</p>
+    </section>
+    <noscript>
+      <p class="tarjeta">Para guardar gasolineras, activa JavaScript en tu navegador.</p>
+    </noscript>
+
+    <section class="tarjeta vacio" data-vacio hidden>
+      <h2>Todavía no guardas ninguna</h2>
+      <p>
+        Abre una gasolinera y toca «Guardar en mis gasolineras». Aquí verás su precio y si subió o
+        bajó.
+      </p>
+      <p>
+        <a href="/cerca/">Buscar cerca de mí</a>
+      </p>
+    </section>
+
+    <div class="con-lista" data-con-lista hidden>
+      <div class="opciones" role="group" aria-label="Combustible">
+        {PRODUCTOS.map((p) => (
+          <button
+            type="button"
+            data-elegir={p.id}
+            aria-pressed={p.id === 'regular' ? 'true' : 'false'}
+          >
+            {p.nombre}
+          </button>
+        ))}
+      </div>
+      <p class="estado" role="status" data-estado></p>
+      <p class="fecha" data-fecha></p>
+      <ul class="tarjeta" data-lista></ul>
+    </div>
+    <FuenteCNE fecha="" />
+  </div>
+
+  <template data-fila>
+    <li>
+      <div class="quien">
+        <a href="/">Gasolinera</a>
+        <span class="detalle" data-lugar></span>
+        <span class="cambio" data-cambio></span>
+      </div>
+      <div class="cuanto">
+        <span class="precio" data-precio></span>
+        <span class="aviso" data-avisos></span>
+      </div>
+      <button type="button" data-quitar aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"></path>
+        </svg>
+      </button>
+    </li>
+  </template>
+</Datos>
+
+<script>
+  import { escribir, guardados } from '../../lib/cliente/favoritos';
+  import {
+    actualizar,
+    combinar,
+    fechaComun,
+    LLAVE_FAVORITOS,
+    ordenar,
+    rutaPrecios,
+    textoCambio,
+    type Favorito,
+    type RespuestaPrecios,
+  } from '../../lib/favoritos';
+  import { fechaLarga, pesos } from '../../lib/presentacion';
+
+  type Producto = 'regular' | 'premium' | 'diesel';
+  const NOMBRES: Record<Producto, string> = {
+    regular: 'regular',
+    premium: 'premium',
+    diesel: 'diésel',
+  };
+  const LLAVE = 'gasofacil:combustible';
+  const raiz = document.querySelector<HTMLElement>('[data-favoritos]')!;
+  const lista = raiz.querySelector<HTMLElement>('[data-lista]')!;
+  const estado = raiz.querySelector<HTMLElement>('[data-estado]')!;
+  const plantilla = document.querySelector<HTMLTemplateElement>('template[data-fila]')!;
+  let producto: Producto = 'regular';
+  let favoritos: Favorito[] = [];
+  /** Las que se quitaron en esta visita siguen a la vista, por si fue sin querer. */
+  const quitados = new Set<string>();
+
+  function fila(f: Favorito, comun: string | null): Node {
+    const n = plantilla.content.cloneNode(true) as DocumentFragment;
+    const pon = (sel: string, texto: string) => {
+      const nodo = n.querySelector<HTMLElement>(sel)!;
+      nodo.textContent = texto;
+      nodo.hidden = texto === '';
+    };
+    const p = f.fuera ? undefined : f.precios[producto];
+    const enlace = n.querySelector('a')!;
+    enlace.href = f.ruta;
+    enlace.textContent = f.nombre;
+    pon(
+      '[data-lugar]',
+      f.fecha && p && !comun ? `${f.lugar}, dato del ${fechaLarga(f.fecha)}` : f.lugar,
+    );
+    pon(
+      '[data-cambio]',
+      f.fuera ? 'Ya no aparece en el dato de la CNE' : (p && textoCambio(p)) || '',
+    );
+    pon('[data-precio]', p ? pesos(p[0]) : '');
+    pon('[data-avisos]', p ? p[2].join(', ') : f.fuera ? '' : `Sin ${NOMBRES[producto]}`);
+    const quitar = n.querySelector<HTMLElement>('[data-quitar]')!;
+    quitar.dataset.quitar = f.id;
+    quitar.setAttribute('aria-pressed', String(!quitados.has(f.id)));
+    quitar.setAttribute('aria-label', `Guardada: ${f.nombre}`);
+    return n;
+  }
+  function pintar() {
+    raiz.querySelector<HTMLElement>('[data-vacio]')!.hidden = favoritos.length > 0;
+    raiz.querySelector<HTMLElement>('[data-con-lista]')!.hidden = favoritos.length === 0;
+    raiz
+      .querySelectorAll<HTMLElement>('[data-elegir]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.elegir === producto)));
+    const comun = fechaComun(favoritos);
+    raiz.querySelector<HTMLElement>('[data-fecha]')!.textContent = comun
+      ? `Precios de la CNE del ${fechaLarga(comun)}.`
+      : '';
+    // Las filas se rehacen: quien iba con el teclado se queda en la misma.
+    const activo = document.activeElement;
+    const enLista = activo && lista.contains(activo) ? activo : null;
+    const id = enLista?.closest('li')?.querySelector<HTMLElement>('[data-quitar]')?.dataset.quitar;
+    const selector = enLista?.matches('a') ? 'a' : '[data-quitar]';
+    lista.replaceChildren(...ordenar(favoritos, producto).map((f) => fila(f, comun)));
+    if (id)
+      [...lista.querySelectorAll<HTMLElement>('[data-quitar]')]
+        .find((b) => b.dataset.quitar === id)
+        ?.closest('li')
+        ?.querySelector<HTMLElement>(selector)
+        ?.focus({ preventScroll: true });
+  }
+  const persistir = (cambio?: { id: string; guardada: boolean }) =>
+    escribir(combinar(guardados(), favoritos, cambio));
+
+  async function traer() {
+    favoritos = guardados();
+    quitados.clear();
+    pintar();
+    if (favoritos.length === 0) return;
+    estado.textContent = 'Actualizando precios…';
+    const origenes = [...new Set(favoritos.map((f) => rutaPrecios(f.ruta)))];
+    const fallas = await Promise.all(
+      origenes.map(async (origen) => {
+        try {
+          const r = await fetch(origen);
+          if (!r.ok) return true;
+          const respuesta = (await r.json()) as RespuestaPrecios;
+          favoritos = actualizar(favoritos, origen, respuesta);
+          return false;
+        } catch {
+          return true;
+        }
+      }),
+    );
+    // Lo que se quitó en otra pestaña mientras tanto se respeta.
+    const vigentes = new Set(guardados().map((f) => f.id));
+    favoritos = favoritos.filter((f) => vigentes.has(f.id) || quitados.has(f.id));
+    persistir();
+    pintar();
+    estado.textContent = fallas.some(Boolean)
+      ? 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.'
+      : '';
+  }
+
+  raiz.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLElement>('[data-elegir], [data-quitar]');
+    if (!boton) return;
+    if (boton.dataset.elegir) {
+      producto = boton.dataset.elegir as Producto;
+      try {
+        localStorage.setItem(LLAVE, producto);
+      } catch {
+        // Sin almacenamiento la elección vale solo en esta visita.
+      }
+      pintar();
+      return;
+    }
+    const id = boton.dataset.quitar!;
+    if (!quitados.delete(id)) quitados.add(id);
+    boton.setAttribute('aria-pressed', String(!quitados.has(id)));
+    const listo = persistir({ id, guardada: !quitados.has(id) });
+    estado.textContent = !listo
+      ? 'Tu navegador no dejó guardar el cambio.'
+      : quitados.has(id)
+        ? 'Quitada. Toca la estrella otra vez para recuperarla.'
+        : 'Guardada otra vez.';
+  });
+  try {
+    const c = localStorage.getItem(LLAVE);
+    if (c === 'regular' || c === 'premium' || c === 'diesel') producto = c;
+  } catch {
+    // Igual que arriba.
+  }
+  // Al volver con «atrás», la lista pudo cambiar en la ficha.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) void traer();
+  });
+  // Lo que cambia en otra pestaña se ve aquí sin volver a pedir precios.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LLAVE_FAVORITOS && e.key !== null) return;
+    favoritos = guardados();
+    quitados.clear();
+    pintar();
+  });
+  void traer();
+</script>
+
+<style>
+  p {
+    margin: 0;
+  }
+  .pagina,
+  .con-lista {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .placa p {
+    margin-top: var(--espacio-2);
+  }
+  .vacio p {
+    margin-top: var(--espacio-2);
+  }
+  .vacio a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  .fecha {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .fecha:empty {
+    display: none;
+  }
+  /* Vacío no ocupa lugar, pero sigue ahí para que el lector de pantalla anuncie el primer aviso. */
+  .estado:empty {
+    position: absolute;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--espacio-3);
+    padding: var(--espacio-3) var(--espacio-2) var(--espacio-3) var(--espacio-4);
+  }
+  li + li {
+    border-top: 1px solid var(--color-borde);
+  }
+  .quien {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .quien a {
+    color: var(--color-texto);
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .quien a::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+  .quien a:focus-visible {
+    outline: none;
+  }
+  .quien a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: -3px;
+  }
+  .detalle {
+    margin-top: 2px;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .cambio {
+    margin-top: 2px;
+    font-size: var(--texto-menor);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .cuanto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 40%;
+    text-align: right;
+  }
+  .precio {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+  .aviso {
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  /* La estrella queda encima del enlace que cubre la fila. */
+  li button {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: var(--objetivo-tactil);
+    height: var(--objetivo-tactil);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radio);
+    background: none;
+    color: var(--color-marca);
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  button[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+</style>
