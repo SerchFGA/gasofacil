@@ -276,7 +276,7 @@ test('ni la lista, ni un error, ni cero resultados mueven la pantalla (RNF-02)',
   browser,
   baseURL,
 }) => {
-  const salto = async (punto: typeof QUERETARO | null, mensaje: string) => {
+  const salto = async (punto: typeof QUERETARO | null, mensaje: string, yLuegoFalla = false) => {
     const contexto = await browser.newContext({
       baseURL,
       viewport: { width: 412, height: 839 },
@@ -300,6 +300,13 @@ test('ni la lista, ni un error, ni cero resultados mueven la pantalla (RNF-02)',
     await page.goto('/cerca/');
     await page.getByRole('button', { name: BOTON }).click();
     await expect(page.locator('[data-cerca] > [role=status]')).toContainText(mensaje);
+    if (yLuegoFalla) {
+      // Otra búsqueda que falla: la lista se va y el buscador vuelve a su lugar.
+      await contexto.setGeolocation(null);
+      await page.getByRole('button', { name: BOTON }).click();
+      await expect(page.locator('[data-cerca] > [role=status]')).toContainText('No pudimos saber');
+      await expect(filas(page).first()).toBeHidden();
+    }
     await expect(page.getByRole('combobox')).toBeVisible();
     // Un par de cuadros para que el navegador reporte el último salto.
     await page.waitForTimeout(300);
@@ -308,6 +315,54 @@ test('ni la lista, ni un error, ni cero resultados mueven la pantalla (RNF-02)',
     return valor;
   };
   expect(await salto(QUERETARO, 'la más barata primero')).toBeLessThan(0.05);
+  expect(await salto(QUERETARO, 'la más barata primero', true)).toBeLessThan(0.05);
   expect(await salto({ latitude: 25.5, longitude: -101.5 }, 'No hay')).toBeLessThan(0.05);
   expect(await salto(null, 'No diste permiso')).toBeLessThan(0.05);
+});
+
+test('con el aviso de permiso sin contestar sigue el buscador, y se puede volver a tocar', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, QUERETARO);
+  // El navegador no contesta la primera vez: hay quien cierra el aviso sin decidir.
+  await page.addInitScript(() => {
+    const original = Geolocation.prototype.getCurrentPosition;
+    let veces = 0;
+    Geolocation.prototype.getCurrentPosition = function (...a) {
+      if (++veces > 1) original.apply(this, a);
+    };
+  });
+  await page.goto('/cerca/');
+  const boton = page.getByRole('button', { name: BOTON });
+  await boton.click();
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('Buscando tu ubicación');
+  await expect(page.getByRole('combobox')).toBeVisible();
+  await expect(boton).not.toHaveAttribute('aria-disabled', 'true');
+  await boton.click();
+  await expect(filas(page)).toHaveCount(20);
+});
+
+test('cambiar de combustible mientras bajan los precios no corta la búsqueda', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/cerca/');
+  const boton = page.getByRole('button', { name: BOTON });
+  const estado = page.locator('[data-cerca] > [role=status]');
+  await boton.click();
+  await expect(filas(page)).toHaveCount(20);
+  let soltar = () => {};
+  const espera = new Promise<void>((ya) => (soltar = ya));
+  await page.route('**/cerca/*.json', async (ruta) => {
+    await espera;
+    await ruta.continue();
+  });
+  await boton.click();
+  await expect(estado).toContainText('Buscando los precios');
+  await page.getByRole('button', { name: 'Diésel' }).click();
+  await expect(estado).toContainText('Buscando los precios');
+  soltar();
+  await expect(estado).toContainText('con diésel');
 });

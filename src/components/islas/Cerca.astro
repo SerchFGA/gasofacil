@@ -70,7 +70,7 @@ const COMBUSTIBLES = [
     </li>
   </template>
 
-  {/* El buscador por lugar. Mientras se busca no está: así vuelve a salir debajo de la lista o del
+  {/* El buscador por lugar. Mientras bajan los precios no está: así vuelve a salir debajo de la lista o del
       mensaje sin que nada visible se mueva (RNF-02). */}
   <div class="abajo">
     <slot />
@@ -101,6 +101,8 @@ const COMBUSTIBLES = [
     let combustible: Combustible = 'regular';
     let punto: { lat: number; lon: number } | null = null;
     let estaciones: EstacionZona[] = [];
+    // Volver a tocar mientras el permiso sigue sin contestar empieza otra; la anterior ya no cuenta.
+    let busqueda = 0;
 
     const elegir = (c: string | null) => {
       if (c !== 'regular' && c !== 'premium' && c !== 'diesel') return;
@@ -121,8 +123,10 @@ const COMBUSTIBLES = [
     const fallar = (texto: string) => {
       punto = null;
       estaciones = [];
+      // Si había lista, el buscador sale de la página un cuadro y vuelve arriba: no se desliza.
+      if (!resultado.hidden) raiz.classList.add('buscando');
       resultado.hidden = true;
-      raiz.classList.remove('buscando');
+      requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('buscando')));
       decir(texto);
     };
 
@@ -169,13 +173,16 @@ const COMBUSTIBLES = [
       if (!('geolocation' in navigator))
         return fallar('Tu navegador no puede dar tu ubicación. Busca tu municipio aquí abajo.');
       // El lugar se aparta en el toque y ya no se suelta: el pie no se mueve después.
-      raiz!.classList.add('apartada', 'buscando');
+      raiz!.classList.add('apartada');
+      const turno = ++busqueda;
       decir('Buscando tu ubicación…');
       let aqui: { lat: number; lon: number };
       try {
         const { coords } = await posicion();
+        if (turno !== busqueda) return;
         aqui = { lat: coords.latitude, lon: coords.longitude };
       } catch (e) {
+        if (turno !== busqueda) return;
         const codigo = (e as GeolocationPositionError).code;
         return fallar(
           codigo === 1
@@ -187,6 +194,12 @@ const COMBUSTIBLES = [
       }
       const zonas = zonasDe(aqui.lat, aqui.lon);
       if (!zonas) return fallar('gasofacil solo tiene datos de México, y parece que estás fuera.');
+      // Hasta aquí el buscador sigue a la mano: el aviso de permiso puede quedarse sin contestar.
+      // Si alguien ya escribe en él, no se le quita.
+      if (!raiz!.querySelector('.abajo')!.contains(document.activeElement))
+        raiz!.classList.add('buscando');
+      // Sin `disabled`, para que el foco no se pierda mientras bajan los precios.
+      boton.setAttribute('aria-disabled', 'true');
       decir('Buscando los precios de tu zona…');
       try {
         const partes = await Promise.all(
@@ -209,14 +222,11 @@ const COMBUSTIBLES = [
       } catch {
         fallar('No pudimos bajar los precios. Revisa tu conexión e inténtalo otra vez.');
       }
+      boton.removeAttribute('aria-disabled');
     }
 
-    boton.addEventListener('click', async () => {
-      if (boton.getAttribute('aria-disabled') === 'true') return;
-      // Sin `disabled`, para que el foco no se pierda mientras busca.
-      boton.setAttribute('aria-disabled', 'true');
-      await buscar();
-      boton.removeAttribute('aria-disabled');
+    boton.addEventListener('click', () => {
+      if (boton.getAttribute('aria-disabled') !== 'true') void buscar();
     });
     for (const o of opciones)
       o.addEventListener('click', () => {
@@ -226,7 +236,8 @@ const COMBUSTIBLES = [
         } catch {
           // Sin almacenamiento la elección vale solo en esta página.
         }
-        pintar();
+        // Si están bajando los precios, la lista saldrá ya con este combustible.
+        if (boton.getAttribute('aria-disabled') !== 'true') pintar();
       });
   }
 </script>

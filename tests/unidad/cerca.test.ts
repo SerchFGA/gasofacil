@@ -44,12 +44,19 @@ describe('zonas que se piden', () => {
   it('fuera de México, o sin un número, no pide nada', () => {
     expect(zonasDe(40.7, -74)).toBeNull();
     expect(zonasDe(4.6, -90)).toBeNull();
-    expect(zonasDe(33.5, -117)).toBeNull();
+    // Justo pasando cada borde de los cuadros que tocan México.
+    for (const [lat, lon] of [
+      [33.5, -117],
+      [13.49, -92],
+      [20, -118.51],
+      [20, -85.5],
+    ])
+      expect(zonasDe(lat!, lon!), `${lat}, ${lon}`).toBeNull();
     expect(zonasDe(NaN, -100)).toBeNull();
   });
 
   it('el radio cabe siempre antes del borde no pedido, también donde el grado es más angosto', () => {
-    const lat = parametros.MEXICO_LAT_MAX;
+    const lat = 33.5; // el borde norte del último cuadro que se atiende
     const medioGrado = distanciaM(lat, -110, lat, -109.5);
     expect(parametros.CERCA_RADIO_KM * 1000).toBeLessThan(medioGrado);
   });
@@ -66,6 +73,8 @@ describe('zonas que se piden', () => {
       '',
       '34_-118',
       '32_-120',
+      '12_-92',
+      '20_-85',
       '32_-74',
       '32_-118 ',
       '1e1_-100',
