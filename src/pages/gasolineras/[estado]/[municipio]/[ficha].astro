@@ -5,6 +5,7 @@ import Datos from '../../../../layouts/Datos.astro';
 import Letrero, { type FilaLetrero } from '../../../../components/ui/Letrero.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import Posicion from '../../../../components/ui/Posicion.astro';
+import Guardar from '../../../../components/ui/Guardar.astro';
 import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
@@ -35,7 +36,7 @@ import {
 } from '../../../../lib/presentacion';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
-import { rutaFicha, separarSegmentoFicha } from '../../../../lib/seo/urls';
+import { rutaFicha, segmentoPermiso, separarSegmentoFicha } from '../../../../lib/seo/urls';
 
 export const prerender = false;
 
@@ -219,6 +220,21 @@ const tope = (p: Producto) =>
       ? Math.round(parametros.TOPE_DIESEL * 100)
       : null;
 
+// Lo que se guarda en el teléfono. El cambio contra el día anterior lo trae la página de favoritos.
+const favorito = {
+  id: segmentoPermiso(e.permiso),
+  nombre: rotulo(nombre).titulo,
+  lugar: mun,
+  ruta,
+  fecha: fecha || null,
+  precios: Object.fromEntries(
+    precios.map((p) => [
+      p.producto,
+      [p.centavos, fueraDeRango(p.banderas) ? 1 : 0, avisosDe(p).map((a) => a.corto), null],
+    ]),
+  ),
+};
+
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const migas = [
   { nombre: 'Inicio', ruta: '/' },
@@ -283,6 +299,7 @@ const ld = [
             para llegar ni gasolineras cercanas.
           </p>
         )}
+        <Guardar estacion={favorito} />
       </Fragment>
     </Letrero>
 

@@ -50,11 +50,17 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
 }) => {
   await page.goto('/');
   const accesos = page.getByRole('navigation', { name: 'Herramientas' });
-  await expect(accesos.getByRole('link')).toHaveText(['Calcular mi tanque', 'Facturar mi carga']);
-  await expect(accesos).toContainText('40 litros de regular: $956.00');
+  await expect(accesos.getByRole('link')).toHaveText([
+    'Calcular mi tanque',
+    'Facturar mi carga',
+    'Mis gasolineras',
+  ]);
+  await expect(accesos).toContainText('40 litros de regular al promedio nacional: $956.00');
   const y = async (l: Locator) => (await l.boundingBox())!.y;
   const placa = (await page.locator('.placa').boundingBox())!;
-  expect((await y(accesos)) - (placa.y + placa.height)).toBeLessThan(40);
+  const hueco = (await y(accesos)) - (placa.y + placa.height);
+  expect(hueco).toBeGreaterThanOrEqual(0);
+  expect(hueco).toBeLessThan(40);
   expect(await y(accesos)).toBeLessThan(
     await y(page.getByRole('heading', { name: 'Precio promedio en México' })),
   );

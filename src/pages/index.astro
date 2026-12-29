@@ -46,8 +46,8 @@ const accesos = [
   {
     titulo: 'Calcular mi tanque',
     detalle:
-      promedio.regular !== undefined
-        ? `${litros} litros de regular: ${pesos(promedio.regular * litros)}`
+      promedio.regular !== undefined && fecha
+        ? `${litros} litros de regular al promedio nacional: ${pesos(promedio.regular * litros)}`
         : 'Cuánto cuesta llenarlo en tu estado',
     ruta: '/calculadora/',
     icono: 'tanque' as const,
@@ -57,6 +57,12 @@ const accesos = [
     detalle: `Portal y pasos de ${marcas} marcas`,
     ruta: '/facturacion/',
     icono: 'factura' as const,
+  },
+  {
+    titulo: 'Mis gasolineras',
+    detalle: 'Guarda las tuyas y mira si subieron o bajaron',
+    ruta: '/favoritos/',
+    icono: 'estrella' as const,
   },
 ];
 const descripcion =
