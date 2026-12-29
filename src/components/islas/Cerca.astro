@@ -1,0 +1,380 @@
+---
+// Isla de «cerca de mí» (RF-006, RN-06). La ubicación se pide al tocar el botón, vive en una
+// variable y no se escribe en la URL, el almacenamiento, la consola ni un mensaje. Se descargan
+// zonas de un grado y la distancia se calcula aquí (src/lib/cerca/zonas.ts).
+import parametros from '../../../config/parametros.json';
+
+const COMBUSTIBLES = [
+  ['regular', 'Regular'],
+  ['premium', 'Premium'],
+  ['diesel', 'Diésel'],
+] as const;
+---
+
+<div
+  class="cerca"
+  data-cerca
+  data-radio={parametros.CERCA_RADIO_KM}
+  data-espera={parametros.CERCA_ESPERA_MS}
+>
+  <section class="placa" aria-labelledby="titulo">
+    <h1 id="titulo">Gasolineras cerca de mí</h1>
+    <p class="bajada">
+      Las más cercanas a ti, de la más barata a la más cara, en {parametros.CERCA_RADIO_KM} km a la
+      redonda.
+    </p>
+    <div class="opciones con-js" role="group" aria-label="Combustible">
+      {COMBUSTIBLES.map(([valor, nombre]) => (
+        <button
+          type="button"
+          data-combustible={valor}
+          aria-pressed={valor === 'regular' ? 'true' : 'false'}
+        >
+          {nombre}
+        </button>
+      ))}
+    </div>
+    <p class="accion con-js">
+      <button type="button" class="boton principal" data-ubicar>
+        Usar mi ubicación
+      </button>
+    </p>
+    <p class="privado con-js">
+      Pedimos los precios de una zona amplia, de unos 100 km por lado. Tu ubicación exacta se queda
+      en tu teléfono.
+    </p>
+    <noscript>
+      <p class="privado">Para calcular qué te queda cerca hace falta JavaScript.</p>
+    </noscript>
+  </section>
+
+  <p class="estado" role="status"></p>
+
+  <section class="resultado" aria-labelledby="resultado" hidden>
+    <h2 id="resultado">Las más cercanas a ti</h2>
+    <p class="nota" data-fecha></p>
+    <ol class="tarjeta"></ol>
+    <p class="nota">Distancia en línea recta; por calle suele ser más.</p>
+    <p class="nota" data-denue hidden>
+      Calles y colonias. Fuente: INEGI, DENUE, edición de <span></span>. gasofacil las asoció a cada
+      estación por cercanía y ajustó su formato, así que pueden no ser exactas.
+    </p>
+  </section>
+
+  <template>
+    <li>
+      <div class="quien">
+        <a class="titulo" href="/">
+          Gasolinera
+        </a>
+        <span class="detalle"></span>
+      </div>
+      <div class="cuanto">
+        <span class="precio"></span>
+      </div>
+    </li>
+  </template>
+
+  {/* El buscador por lugar. Mientras bajan los precios no está: así vuelve a salir debajo de la lista o del
+      mensaje sin que nada visible se mueva (RNF-02). */}
+  <div class="abajo">
+    <slot />
+  </div>
+</div>
+
+<script>
+  import {
+    masCercanas,
+    zonasDe,
+    type Combustible,
+    type EstacionZona,
+    type RespuestaZona,
+  } from '../../lib/cerca/zonas';
+  import { distancia, fechaLarga, pesos } from '../../lib/presentacion';
+
+  const LLAVE = 'gasofacil:combustible';
+  const raiz = document.querySelector<HTMLElement>('[data-cerca]');
+  if (raiz) {
+    const $ = <T extends Element>(s: string) => raiz.querySelector<T>(s)!;
+    const boton = $<HTMLButtonElement>('[data-ubicar]');
+    const estado = $<HTMLElement>('.estado');
+    const resultado = $<HTMLElement>('.resultado');
+    const lista = $<HTMLOListElement>('ol');
+    const molde = $<HTMLTemplateElement>('template');
+    const opciones = [...raiz.querySelectorAll<HTMLButtonElement>('[data-combustible]')];
+
+    let combustible: Combustible = 'regular';
+    let punto: { lat: number; lon: number } | null = null;
+    let estaciones: EstacionZona[] = [];
+    // Volver a tocar mientras el permiso sigue sin contestar empieza otra; la anterior ya no cuenta.
+    let busqueda = 0;
+    const espera = Number(raiz.dataset.espera);
+    /** Si alguien ya usa el buscador no se le quita, aunque se mueva: perdería el foco y el teclado. */
+    const escribiendo = () => $('.abajo').contains(document.activeElement);
+
+    const elegir = (c: string | null) => {
+      if (c !== 'regular' && c !== 'premium' && c !== 'diesel') return;
+      combustible = c;
+      for (const o of opciones)
+        o.setAttribute('aria-pressed', String(o.dataset.combustible === combustible));
+    };
+    try {
+      elegir(localStorage.getItem(LLAVE));
+    } catch {
+      // Sin almacenamiento se queda en regular.
+    }
+
+    const nombreDe = { regular: 'regular', premium: 'premium', diesel: 'diésel' };
+    const decir = (texto: string) => {
+      estado.textContent = texto;
+    };
+    const fallar = (texto: string) => {
+      punto = null;
+      estaciones = [];
+      // Si había lista, el buscador sale de la página un cuadro y vuelve arriba: no se desliza.
+      if (!resultado.hidden && !escribiendo()) raiz.classList.add('buscando');
+      resultado.hidden = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('buscando')));
+      decir(texto);
+    };
+
+    function pintar() {
+      if (!punto) return;
+      const filas = masCercanas(estaciones, punto, combustible).map((c) => {
+        const li = molde.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        const [, , nombre, detalle, ruta] = c.estacion;
+        const enlace = li.querySelector('a')!;
+        enlace.textContent = nombre;
+        if (ruta) enlace.href = ruta;
+        else enlace.removeAttribute('href');
+        const lejos = distancia(c.metros);
+        li.querySelector('.detalle')!.textContent = detalle ? `${lejos}, ${detalle}` : lejos;
+        li.querySelector('.precio')!.textContent = pesos(c.precio[0]);
+        for (const aviso of c.precio[2]) {
+          const s = document.createElement('span');
+          s.className = 'aviso';
+          s.textContent = aviso;
+          li.querySelector<HTMLElement>('.cuanto')!.appendChild(s);
+        }
+        return li;
+      });
+      lista.replaceChildren(...filas);
+      resultado.hidden = filas.length === 0;
+      raiz!.classList.remove('buscando');
+      decir(
+        filas.length === 0
+          ? `No hay gasolineras con ${nombreDe[combustible]} en ${raiz!.dataset.radio ?? ''} km a la redonda.`
+          : `${filas.length === 1 ? '1 gasolinera' : `${filas.length} gasolineras`} con ${nombreDe[combustible]}, la más barata primero.`,
+      );
+    }
+
+    const posicion = () =>
+      new Promise<GeolocationPosition>((bien, mal) => {
+        navigator.geolocation.getCurrentPosition(bien, mal, {
+          enableHighAccuracy: false,
+          timeout: espera,
+          maximumAge: 0,
+        });
+      });
+
+    async function buscar() {
+      if (!('geolocation' in navigator))
+        return fallar('Tu navegador no puede dar tu ubicación. Busca tu municipio aquí abajo.');
+      // El lugar se aparta en el toque y ya no se suelta: el pie no se mueve después.
+      raiz!.classList.add('apartada');
+      const turno = ++busqueda;
+      decir('Buscando tu ubicación…');
+      let aqui: { lat: number; lon: number };
+      try {
+        const { coords } = await posicion();
+        if (turno !== busqueda) return;
+        aqui = { lat: coords.latitude, lon: coords.longitude };
+      } catch (e) {
+        if (turno !== busqueda) return;
+        const codigo = (e as GeolocationPositionError).code;
+        return fallar(
+          codigo === 1
+            ? 'No diste permiso para usar tu ubicación. Puedes activarlo en tu navegador o buscar tu municipio aquí abajo.'
+            : codigo === 3
+              ? 'Tu ubicación tardó demasiado. Inténtalo otra vez o busca tu municipio aquí abajo.'
+              : 'No pudimos saber dónde estás. Revisa que la ubicación de tu teléfono esté encendida o busca tu municipio aquí abajo.',
+        );
+      }
+      const zonas = zonasDe(aqui.lat, aqui.lon);
+      if (!zonas) return fallar('gasofacil solo tiene datos de México, y parece que estás fuera.');
+      // Hasta aquí el buscador sigue a la mano: el aviso de permiso puede quedarse sin contestar.
+      if (!escribiendo()) raiz!.classList.add('buscando');
+      // Sin `disabled`, para que el foco no se pierda mientras bajan los precios.
+      boton.setAttribute('aria-disabled', 'true');
+      decir('Buscando los precios de tu zona…');
+      try {
+        const partes = await Promise.all(
+          zonas.map(async (z) => {
+            const r = await fetch(`/cerca/${z}.json`, {
+              credentials: 'omit',
+              // Sin tope en navegadores viejos que no lo tienen, en lugar de fallar siempre.
+              signal: AbortSignal.timeout?.(espera),
+            });
+            if (!r.ok) throw new Error('zona');
+            return (await r.json()) as RespuestaZona;
+          }),
+        );
+        punto = aqui;
+        estaciones = partes.flatMap((p) => p.estaciones);
+        // La más vieja de las cuatro: nunca se dice una fecha más nueva que la de algún precio.
+        const fecha = partes.flatMap((p) => p.fecha ?? []).sort()[0];
+        $('[data-fecha]').textContent = fecha ? `Dato de la CNE del ${fechaLarga(fecha)}` : '';
+        const edicion = partes.map((p) => p.edicion).find(Boolean);
+        const denue = $<HTMLElement>('[data-denue]');
+        denue.hidden = !edicion;
+        denue.querySelector('span')!.textContent = edicion ?? '';
+        pintar();
+      } catch {
+        fallar('No pudimos bajar los precios. Revisa tu conexión e inténtalo otra vez.');
+      }
+      boton.removeAttribute('aria-disabled');
+    }
+
+    boton.addEventListener('click', () => {
+      if (boton.getAttribute('aria-disabled') !== 'true') void buscar();
+    });
+    for (const o of opciones)
+      o.addEventListener('click', () => {
+        elegir(o.dataset.combustible ?? null);
+        try {
+          localStorage.setItem(LLAVE, combustible);
+        } catch {
+          // Sin almacenamiento la elección vale solo en esta página.
+        }
+        // Si están bajando los precios, la lista saldrá ya con este combustible.
+        if (boton.getAttribute('aria-disabled') !== 'true') pintar();
+      });
+  }
+</script>
+
+<style>
+  .cerca {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  .cerca.apartada {
+    align-content: start;
+    min-height: 100svh;
+  }
+  .buscando .abajo {
+    display: none;
+  }
+  .abajo {
+    margin-top: var(--espacio-2);
+  }
+  .cerca > * {
+    min-width: 0;
+  }
+  p,
+  h1 {
+    margin: 0;
+  }
+  .bajada {
+    margin: var(--espacio-3) 0 var(--espacio-4);
+    font-size: 1.125rem;
+  }
+  .accion {
+    display: flex;
+    margin-top: var(--espacio-3);
+  }
+  .boton[aria-disabled='true'] {
+    opacity: 0.7;
+  }
+  .privado {
+    margin-top: var(--espacio-3);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  /* En la placa las opciones son botones, no enlaces: los mismos colores que en el municipio. */
+  .placa .opciones button {
+    color: var(--color-placa-texto);
+  }
+  .placa .opciones button:hover {
+    background: var(--color-placa);
+  }
+  .placa .opciones button[aria-pressed='true'] {
+    background: var(--color-placa-texto);
+    color: var(--color-placa);
+  }
+  .estado {
+    min-height: 1.5em;
+    font-weight: 600;
+  }
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  ol {
+    margin: var(--espacio-3) 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: 68px;
+    padding: var(--espacio-3) var(--espacio-4);
+  }
+  li + li {
+    border-top: 1px solid var(--color-borde);
+  }
+  li:has(a[href]):hover {
+    background: var(--color-fondo);
+  }
+  .quien {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .titulo {
+    color: var(--color-texto);
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  /* Toda la fila es el objetivo táctil del enlace, no solo el texto. */
+  .titulo[href]::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+  .titulo:focus-visible {
+    outline: none;
+  }
+  .titulo:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: -3px;
+  }
+  .detalle {
+    margin-top: 2px;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .cuanto {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-end;
+    gap: 2px;
+    max-width: 50%;
+    text-align: right;
+  }
+  .precio {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+  .cuanto :global(.aviso) {
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+</style>

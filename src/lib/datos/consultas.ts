@@ -8,7 +8,8 @@
 // muestra con su aviso (RN-02) pero no cuenta en promedios, posición, mínimo ni orden (decisión de
 // Sergio, 2026-12-17).
 import parametros from '../../../config/parametros.json';
-import { tienePunto } from '../banderas';
+import { tienePunto, type Medianas, type Mediana } from '../banderas';
+import { distanciaM } from '../cerca/zonas';
 import type { PuntoDiario } from '../grafica';
 
 /** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
@@ -68,6 +69,8 @@ export interface Cercana {
   dir_edicion: string | null;
   /** Banderas de la estación (PREMIUM_MENOR_REGULAR y las de ubicación). */
   estacion_banderas: string;
+  /** Clave INEGI de su municipio, para su mediana. */
+  cvegeo: string | null;
   distancia_m: number;
 }
 
@@ -84,6 +87,8 @@ export interface Ficha {
   };
   posicion: { lugar: number; total: number } | null;
   cercanas: Cercana[];
+  /** Medianas del municipio propio y de los de las cercanas, por clave INEGI. */
+  medianas: Record<string, Medianas>;
   historial: { producto: Producto; desde: string; hasta: string; centavos: number }[];
 }
 
@@ -136,7 +141,7 @@ JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AN
   cercanas: `
 SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.lat, e.lon, e.dir_edicion,
        e.banderas AS estacion_banderas, en.slug AS estado_slug, m.slug AS municipio_slug,
-       p.centavos AS regular, p.banderas AS regular_banderas
+       e.cve_ent || e.cve_mun AS cvegeo, p.centavos AS regular, p.banderas AS regular_banderas
 FROM estaciones_publicas e
 LEFT JOIN entidades en ON en.cve_ent = e.cve_ent
 LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
@@ -253,20 +258,44 @@ WHERE m.cve_ent BETWEEN '01' AND '32'
   AND a.ambito = 'municipio' AND a.clave = m.cvegeo AND a.producto = 'regular'
   AND a.fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND a.n > 0`,
+
+  // Las activas de una zona de un grado (ADR-16), por el índice de latitud. ?1 y ?2 son su esquina
+  // suroeste.
+  zona: `
+SELECT e.permiso, e.lat, e.lon, e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia,
+       e.dir_edicion, e.banderas AS estacion_banderas, e.cve_ent || e.cve_mun AS cvegeo,
+       en.slug AS estado_slug, m.slug AS municipio_slug,
+       p.centavos AS regular, p.banderas AS regular_banderas,
+       pp.centavos AS premium, pp.banderas AS premium_banderas,
+       pd.centavos AS diesel, pd.banderas AS diesel_banderas
+FROM estaciones_publicas e
+LEFT JOIN entidades en ON en.cve_ent = e.cve_ent
+LEFT JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+LEFT JOIN precios_actuales p
+  ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
+LEFT JOIN precios_actuales pp
+  ON pp.place_id = e.place_id AND pp.producto = 'premium' AND pp.ausente_desde IS NULL
+LEFT JOIN precios_actuales pd
+  ON pd.place_id = e.place_id AND pd.producto = 'diesel' AND pd.ausente_desde IS NULL
+WHERE e.lat >= ?1 AND e.lat < ?1 + 1 AND e.lon >= ?2 AND e.lon < ?2 + 1 AND e.baja IS NULL
+ORDER BY e.place_id`,
+
+  // La mediana de varios municipios y combustibles (dos arreglos JSON), del último día con agregados
+  // hasta la fecha del dato: si un día faltan, el aviso de precio atípico no desaparece. Una más
+  // vieja que TENDENCIA_DIAS ya no sirve para juzgar. Por llave: una fila por municipio y combustible.
+  medianas: `
+SELECT a.clave, a.producto, a.mediana, a.n
+FROM json_each(?1) c CROSS JOIN json_each(?2) q CROSS JOIN agregados_diarios a
+WHERE a.ambito = 'municipio' AND a.clave = c.value AND a.producto = q.value
+  AND a.fecha_cne = (
+    SELECT MAX(x.fecha_cne) FROM agregados_diarios x
+    WHERE x.ambito = 'municipio' AND x.clave = c.value AND x.producto = q.value
+      AND x.fecha_cne <= (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada'))
+  AND a.fecha_cne > (SELECT date(MAX(fecha_cne), ?3) FROM ingestas WHERE estado = 'cargada')
+  AND a.mediana IS NOT NULL`,
 } as const;
 
-const RADIO_TIERRA_M = 6371000;
 const KM_POR_GRADO = 111.32;
-
-/** Distancia en metros entre dos puntos (haversine). */
-export function distanciaM(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad;
-  const dLon = (lon2 - lon1) * rad;
-  const a =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
-  return Math.round(2 * RADIO_TIERRA_M * Math.asin(Math.sqrt(a)));
-}
 
 const porProducto = (filas: unknown[], campo: 'centavos' | 'n' = 'centavos') =>
   Object.fromEntries(
@@ -388,6 +417,10 @@ export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise
     posicion:
       pos && pos.lugar !== null && pos.total > 0 ? { lugar: pos.lugar, total: pos.total } : null,
     cercanas,
+    medianas: await leerMedianas(db, [
+      ...(ent && mun ? [`${ent}${mun}`] : []),
+      ...cercanas.flatMap((c) => c.cvegeo ?? []),
+    ]),
     historial: historial!.results as Ficha['historial'],
   };
 }
@@ -416,6 +449,7 @@ export interface PaginaMunicipio {
   estado: Lugar;
   municipio: Lugar;
   estaciones: EstacionLista[];
+  medianas: Medianas;
 }
 
 /** Municipio por slugs, con sus estaciones activas ordenadas por la regular. */
@@ -431,14 +465,16 @@ export async function leerMunicipio(
       Record<'cve_ent' | 'ent_nombre' | 'ent_slug' | 'cve_mun' | 'mun_nombre' | 'mun_slug', string>
     >();
   if (!l) return null;
-  const { results } = await db
-    .prepare(CONSULTAS_SITIO.estacionesMunicipio)
-    .bind(l.cve_ent, l.cve_mun)
-    .all<EstacionLista>();
+  const cvegeo = `${l.cve_ent}${l.cve_mun}`;
+  const [{ results }, medianas] = await Promise.all([
+    db.prepare(CONSULTAS_SITIO.estacionesMunicipio).bind(l.cve_ent, l.cve_mun).all<EstacionLista>(),
+    leerMedianas(db, [cvegeo]),
+  ]);
   return {
     estado: { cve: l.cve_ent, nombre: l.ent_nombre, slug: l.ent_slug },
     municipio: { cve: l.cve_mun, nombre: l.mun_nombre, slug: l.mun_slug },
     estaciones: results,
+    medianas: medianas[cvegeo] ?? {},
   };
 }
 
@@ -455,6 +491,8 @@ export interface PaginaEstado {
   municipios: MunicipioResumen[];
   /** Promedio estatal por producto, con las mismas reglas que la ficha. */
   promedio: Partial<Record<Producto, number>>;
+  /** Mediana de la regular en sus municipios, por clave INEGI (estado y municipio). */
+  medianas: Record<string, Medianas>;
 }
 
 /** Estado por slug, con sus municipios que tienen estaciones activas. */
@@ -489,6 +527,11 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
       estacion_banderas: m.regular_min === null ? null : m.estacion_banderas,
     })),
     promedio: porProducto(prom!.results),
+    medianas: await leerMedianas(
+      db,
+      results.map((m) => `${e.cve_ent}${m.mun_cve}`),
+      ['regular'],
+    ),
   };
 }
 
@@ -555,4 +598,50 @@ export interface LugarBuscador {
 /** Municipios con estaciones que venden regular, para el buscador. */
 export async function leerLugares(db: BaseDatos): Promise<LugarBuscador[]> {
   return (await db.prepare(CONSULTAS_SITIO.lugares).all<LugarBuscador>()).results;
+}
+
+export type EstacionZonaFila = Omit<EstacionLista, 'place_id'> & {
+  cvegeo: string | null;
+  estado_slug: string | null;
+  municipio_slug: string | null;
+};
+
+export interface DatosZona {
+  fecha: string | null;
+  filas: EstacionZonaFila[];
+  medianas: Record<string, Medianas>;
+}
+
+/** Las estaciones activas de una zona de un grado, por su esquina suroeste (RF-006). */
+export async function leerZona(db: BaseDatos, lat: number, lon: number): Promise<DatosZona> {
+  const [fecha, { results: filas }] = await Promise.all([
+    leerFechaDato(db),
+    db.prepare(CONSULTAS_SITIO.zona).bind(lat, lon).all<EstacionZonaFila>(),
+  ]);
+  const medianas = await leerMedianas(
+    db,
+    filas.flatMap((f) => f.cvegeo ?? []),
+  );
+  return { fecha, filas, medianas };
+}
+
+/** Mediana y número de estaciones por combustible de cada municipio, por clave INEGI. */
+export async function leerMedianas(
+  db: BaseDatos,
+  claves: string[],
+  productos: Producto[] = ['regular', 'premium', 'diesel'],
+): Promise<Record<string, Medianas>> {
+  const por: Record<string, Medianas> = {};
+  if (claves.length === 0) return por;
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.medianas)
+    .bind(
+      JSON.stringify([...new Set(claves)]),
+      JSON.stringify(productos),
+      `-${parametros.TENDENCIA_DIAS} days`,
+    )
+    .all<{ clave: string; producto: Producto } & Mediana>();
+  for (const { clave, producto, mediana, n } of results)
+    (por[clave] ??= {})[producto] = { mediana, n };
+  return por;
 }

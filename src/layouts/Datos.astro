@@ -13,14 +13,25 @@ interface Props {
   ld?: unknown[];
   /** La portada y el 404 traen su propio buscador grande. */
   buscador?: boolean;
+  /** Ninguna petición ni enlace de la página dice de dónde viene (`/cerca/`, RN-06). */
+  sinReferrer?: boolean;
 }
-const { titulo, descripcion, indexar, migas, ld = [], buscador = true } = Astro.props;
+const {
+  titulo,
+  descripcion,
+  indexar,
+  migas,
+  ld = [],
+  buscador = true,
+  sinReferrer = false,
+} = Astro.props;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
 ---
 
 <Base titulo={titulo} descripcion={descripcion} indexar={indexar}>
   <Fragment slot="head">
+    {sinReferrer && <meta name="referrer" content="no-referrer" />}
     {bloques.map((b) => (
       <script type="application/ld+json" set:html={scriptLd(b)} />
     ))}

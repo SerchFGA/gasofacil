@@ -36,7 +36,14 @@ const minimo = minimos.length ? Math.min(...minimos) : null;
 const dondeMinimo = municipios.find((m) => m.regular_min === minimo);
 // RF-003 y RN-02: aquí no hay lista de estaciones, así que el aviso va junto a cada mínimo.
 const avisosDe = (m: (typeof municipios)[number]) =>
-  avisosPrecio('regular', m.regular_banderas, m.estacion_banderas);
+  m.regular_min === null
+    ? []
+    : avisosPrecio(
+        'regular',
+        { centavos: m.regular_min, banderas: m.regular_banderas },
+        m.estacion_banderas,
+        pagina.medianas[`${estado.cve}${m.cve}`]?.regular,
+      );
 const minimoDudoso = dondeMinimo !== undefined && hayDuda(avisosDe(dondeMinimo));
 const fecha = fechaDato ?? '';
 const ruta = `/gasolineras/${estado.slug}/`;
