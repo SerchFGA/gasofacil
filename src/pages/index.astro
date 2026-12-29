@@ -85,6 +85,7 @@ const ld = [
                   <button
                     type="button"
                     data-elegir={p.producto}
+                    disabled
                     aria-pressed={p.producto === 'regular' ? 'true' : 'false'}
                   >
                     {p.nombre}
@@ -154,6 +155,11 @@ const ld = [
   const LLAVE = 'gasofacil:combustible';
   let producto = 'regular';
   let orden = 'nombre';
+
+  // Sin JS estos botones no harían nada: el servidor los manda apagados y aquí se prenden.
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-elegir]')
+    .forEach((b) => (b.disabled = false));
 
   function ordenar() {
     const lista = document.querySelector('[data-lista-estados]')!;

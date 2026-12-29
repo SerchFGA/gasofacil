@@ -123,4 +123,6 @@ INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero,
 SELECT 100 + i, 'denue-2026-05-v4', 0, CASE WHEN i <= 5 THEN 'CALLE' END, CASE WHEN i <= 5 THEN 'CORREGIDORA' END, CASE WHEN i <= 5 THEN i * 10 END, CASE WHEN i = 5 THEN 'COLONIA' END, CASE WHEN i = 5 THEN 'EL ÁLAMO' END, NULL, 12 FROM n;
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 24)
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) SELECT 100 + i, 'regular', 2390, '2026-12-20', '' FROM n;
-INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n) VALUES ('estado', '22', 'regular', '2026-12-23', 2390, 2390, 2390, 24), ('municipio', '22014', 'regular', '2026-12-23', 2390, 2390, 2390, 24);
+INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n) VALUES ('estado', '22', 'regular', '2026-12-23', 2390, 2390, 2390, 24), ('municipio', '22014', 'regular', '2026-12-23', 2390, 2390, 2390, 24),
+-- El día anterior, para que su regular tenga gráfica y su premium no.
+('municipio', '22014', 'regular', '2026-12-22', 2390, 2390, 2390, 24);

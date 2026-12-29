@@ -3,7 +3,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
-import { CONSULTAS_SITIO, leerPromedioPais, leerTendencia } from '../../src/lib/datos/consultas';
+import {
+  CONSULTAS_SITIO,
+  leerEstado,
+  leerLugares,
+  leerPromedioEstados,
+  leerPromedioPais,
+  leerTendencia,
+} from '../../src/lib/datos/consultas';
 import { posicionesDiarias, resumenTendencia, trazoDiario } from '../../src/lib/grafica';
 import parametros from '../../config/parametros.json';
 import { d1Binding } from './apoyo/d1-binding';
@@ -169,6 +176,28 @@ describe('lectura de los agregados', () => {
       .all();
     expect(guardados).toHaveLength(20);
     expect(guardados).toEqual(reales);
+  });
+
+  it('el inicio y la página del estado dicen el mismo promedio, y el buscador lista sus lugares', async () => {
+    const otra = abrirSqlite(':memory:');
+    aplicarMigraciones(otra, 'migrations');
+    otra.exec(readFileSync('tests/fixtures/sitio/semilla.sql', 'utf8'));
+    const db = d1Binding(otra);
+    const estados = await leerPromedioEstados(db);
+    for (const [slug, cve] of [
+      ['baja-california', '02'],
+      ['queretaro', '22'],
+    ] as const) {
+      const pagina = await leerEstado(db, slug);
+      expect(estados[cve]).toEqual(pagina!.promedio);
+    }
+    const lugares = await leerLugares(db);
+    expect(lugares).toContainEqual({
+      cve_ent: '22',
+      nombre: 'Querétaro',
+      slug: 'queretaro',
+      n: 24,
+    });
   });
 });
 

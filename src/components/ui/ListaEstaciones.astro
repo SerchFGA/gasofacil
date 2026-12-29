@@ -2,7 +2,13 @@
 // Lista de estaciones con su precio (municipio y cercanas de la ficha). Recibe filas ya armadas;
 // cada bandera lleva su aviso, y un precio fuera de rango no lleva semáforo (RF-003, RN-02).
 import Semaforo from './Semaforo.astro';
-import { pesos, plano, rotulo, type Semaforo as Valor } from '../../lib/presentacion';
+import {
+  FILAS_A_LA_VISTA,
+  pesos,
+  plano,
+  rotulo,
+  type Semaforo as Valor,
+} from '../../lib/presentacion';
 
 export interface FilaEstacion {
   nombre: string;
@@ -20,14 +26,14 @@ export interface FilaEstacion {
 interface Props {
   filas: FilaEstacion[];
   producto: string;
-  /** Con JS, la lista larga empieza plegada y se puede filtrar (FiltroLista.astro). */
+  /** Con JS, la lista larga empieza plegada y se puede filtrar (Filtro.astro). */
   plegable?: boolean;
 }
 const { filas, producto, plegable = false } = Astro.props;
 ---
 
 <ol class:list={['lista', 'tarjeta', { plegada: plegable }]}>
-  {filas.map((f) => {
+  {filas.map((f, i) => {
     const { titulo, sinCalle } = rotulo(f.nombre, true);
     const detalle = sinCalle
       ? f.detalle
@@ -35,7 +41,10 @@ const { filas, producto, plegable = false } = Astro.props;
         : 'Sin calle registrada'
       : f.detalle;
     return (
-      <li class="fila" data-texto={plegable ? plano(`${f.nombre} ${f.detalle ?? ''}`) : undefined}>
+      <li
+        class:list={['fila', { resto: i >= FILAS_A_LA_VISTA }]}
+        data-texto={plegable ? plano(`${f.nombre} ${f.detalle ?? ''}`) : undefined}
+      >
         <div class="quien">
           {f.ruta ? <a href={f.ruta}>{titulo}</a> : <span class="titulo">{titulo}</span>}
           {detalle && <span class="detalle">{detalle}</span>}
@@ -138,7 +147,7 @@ const { filas, producto, plegable = false } = Astro.props;
     font-size: var(--texto-menor);
   }
   /* Sin JS se ven todas; el pliegue ya viene puesto al pintar, así que no mueve la página. */
-  :global(html.js) .plegada > .fila:nth-child(n + 21) {
+  :global(html.js) .plegada > .resto {
     display: none;
   }
 </style>

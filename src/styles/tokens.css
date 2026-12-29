@@ -52,6 +52,7 @@
   --radio-placa: 1.375rem;
   --objetivo-tactil: 44px;
   --sombra: 0 1px 2px rgb(16 28 48 / 6%), 0 4px 16px rgb(16 28 48 / 5%);
+  --sombra-elegido: 0 1px 3px rgb(16 28 48 / 18%);
   --sombra-flotante: 0 12px 32px rgb(16 28 48 / 22%);
 
   /* Overpass sale de la letra de las señales de carretera (licencia OFL, alojada aquí). */

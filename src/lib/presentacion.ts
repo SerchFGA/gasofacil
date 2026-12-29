@@ -95,3 +95,6 @@ export function distancia(metros: number): string {
   if (m === 0) return 'a menos de 10 m';
   return m < 1000 ? `a ${m} m` : `a ${(metros / 1000).toFixed(1)} km`;
 }
+
+/** Filas que una lista larga de estaciones deja a la vista antes de «Ver las N». */
+export const FILAS_A_LA_VISTA = 20;

@@ -17,7 +17,7 @@ test('el buscador sugiere sin acentos, se maneja con teclado y abre el municipio
   const opciones = page.getByRole('option');
   await expect(opciones).toHaveCount(1);
   await expect(opciones.first()).toContainText('Tijuana');
-  await expect(opciones.first()).toContainText('Baja California');
+  await expect(opciones.first()).toHaveAccessibleName('Tijuana Baja California');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await campo.press('ArrowDown');
   await expect(opciones.first()).toHaveAttribute('aria-selected', 'true');
@@ -104,6 +104,32 @@ test('el tanque recalcula con los litros elegidos y los recuerda en otra página
   await expect(tanque).toContainText('por 60 litros');
 });
 
+test('el tanque y la gráfica responden aunque la página abra en un combustible que no los trae', async ({
+  page,
+}) => {
+  // Querétaro no tiene premium: ni tanque ni gráfica hasta cambiar a regular sin recargar.
+  await page.goto('/gasolineras/queretaro/queretaro/?producto=premium');
+  const tanque = page.locator('[data-tanque]');
+  await expect(tanque).toHaveCount(0);
+  await expect(page.locator('[data-serie]')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Regular' }).click();
+  await page.getByRole('slider', { name: 'Ajusta a tu tanque' }).fill('60');
+  await expect(tanque).toContainText('$1,434.00');
+  const svg = page.locator('[data-serie] svg');
+  await svg.scrollIntoViewIfNeeded();
+  const c = (await svg.boundingBox())!;
+  await page.mouse.move(c.x + 8, c.y + c.height / 2);
+  await expect(page.locator('.tendencia .punto')).toHaveText('22 dic: $23.90');
+});
+
+test('la lista abierta sigue abierta al cambiar el orden', async ({ page }) => {
+  await page.goto('/gasolineras/queretaro/queretaro/');
+  await page.getByRole('button', { name: 'Ver las 24 estaciones' }).click();
+  await page.getByRole('link', { name: 'Por nombre' }).click();
+  await expect(page).toHaveURL(/orden=nombre/);
+  await expect(page.locator('ol.lista li:visible')).toHaveCount(24);
+});
+
 test('la cuenta del tanque lleva el aviso del precio del que sale (RN-02)', async ({ page }) => {
   await page.goto('/gasolineras/baja-california/tecate/');
   await expect(page.locator('[data-tanque]')).toContainText('⚠ Cambio brusco');
@@ -150,10 +176,12 @@ test('sin JavaScript están las listas y los enlaces, y no los controles que no 
   const page = await contexto.newPage();
   await page.goto('/');
   await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('button', { disabled: false })).toHaveCount(0);
   await page.getByRole('link', { name: 'Baja California' }).click();
   await expect(page).toHaveURL(ESTADO);
   await page.goto(MUNICIPIO);
   await expect(page.getByRole('slider')).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveCount(0);
   await page.getByRole('link', { name: 'Diésel' }).click();
   await expect(page).toHaveURL(`${MUNICIPIO}?producto=diesel`);
   await expect(page.locator('ol.lista li').first()).toContainText('$25.86');

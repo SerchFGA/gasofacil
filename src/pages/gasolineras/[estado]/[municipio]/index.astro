@@ -20,7 +20,14 @@ import {
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
-import { estaciones, fechaLarga, pesos, rotulo, semaforo } from '../../../../lib/presentacion';
+import {
+  FILAS_A_LA_VISTA,
+  estaciones,
+  fechaLarga,
+  pesos,
+  rotulo,
+  semaforo,
+} from '../../../../lib/presentacion';
 import { descripcionMunicipio, tituloMunicipio } from '../../../../lib/seo/textos';
 import { rutaFicha } from '../../../../lib/seo/urls';
 
@@ -104,8 +111,8 @@ filas.sort((a, b) =>
       (a.centavos ?? 0) - (b.centavos ?? 0) ||
       a.nombre.localeCompare(b.nombre, 'es-MX'),
 );
-// Con pocas estaciones no hace falta plegar ni filtrar: 20 son las que ListaEstaciones deja a la vista.
-const plegable = filas.length > 20;
+// Con pocas estaciones no hace falta plegar ni filtrar.
+const plegable = filas.length > FILAS_A_LA_VISTA;
 const masBarata = filas.find((f) => f.centavos !== null && !f.dudoso && f.centavos === minimo);
 
 // Las que empatan con la más barata: se dice, para no presentar una como la única.
@@ -293,6 +300,10 @@ const indexar =
 </Datos>
 
 <script>
+  // Estos dos van siempre: la página puede abrir sin tanque o sin gráfica y recibirlos después.
+  import '../../../../lib/cliente/tanque';
+  import '../../../../lib/cliente/tendencia';
+
   // Cambiar de combustible o de orden sin recargar ni perder el lugar: se pide la misma página que
   // abriría el enlace y se cambia solo el contenido. Si algo falla, el enlace navega normal.
   let ultimo: AbortController | null = null;
@@ -311,7 +322,10 @@ const indexar =
       if (!nuevo) throw new Error('sin contenido');
       if (control.signal.aborted) return;
       const busqueda = document.querySelector<HTMLInputElement>('#filtro')?.value ?? '';
+      const abierta = document.querySelector<HTMLElement>('[data-ver-todas]')?.dataset.abierta;
       main.replaceChildren(...nuevo.childNodes);
+      const mas = document.querySelector<HTMLElement>('[data-ver-todas]');
+      if (mas && abierta) mas.dataset.abierta = abierta;
       const filtro = document.querySelector<HTMLInputElement>('#filtro');
       if (filtro) filtro.value = busqueda;
       document.dispatchEvent(new Event('gasofacil:vista'));

@@ -12,8 +12,13 @@ export const GET: APIRoute = async (contexto) => {
   const db = baseDatos();
   const [estados, municipios] = await Promise.all([leerEntidades(db), leerLugares(db)]);
   cachear(contexto, []);
-  return Response.json({
-    estados: estados.map((e) => [e.cve, e.nombre, e.slug]),
-    municipios: municipios.map((m) => [m.cve_ent, m.nombre, m.slug, m.n]),
-  });
+  // Siempre fuera del buscador, también cuando SITIO_INDEXABLE se prenda: es un dato, no una página.
+  const headers = { 'X-Robots-Tag': 'noindex' };
+  return Response.json(
+    {
+      estados: estados.map((e) => [e.cve, e.nombre, e.slug]),
+      municipios: municipios.map((m) => [m.cve_ent, m.nombre, m.slug, m.n]),
+    },
+    { headers },
+  );
 };

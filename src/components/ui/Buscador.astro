@@ -130,7 +130,8 @@ const { grande = false } = Astro.props;
           nombre.textContent = o.nombre;
           const donde = document.createElement('span');
           donde.textContent = o.donde;
-          li.replaceChildren(nombre, donde);
+          // El espacio no se ve, pero sin él un lector de pantalla pega las dos palabras.
+          li.replaceChildren(nombre, document.createTextNode(' '), donde);
           return li;
         }),
       );
