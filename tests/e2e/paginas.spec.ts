@@ -264,6 +264,24 @@ test('una dirección sin calle también lleva su fuente del DENUE (RN-09)', asyn
   ).toBeVisible();
 });
 
+test('cada promedio dice de cuántas gasolineras sale (RF-005)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Precio promedio en México' })).toContainText(
+    'Promedio de 47 gasolineras con regular, 14 con premium y 14 con diésel.',
+  );
+  await page.goto('/gasolineras/baja-california/');
+  await expect(page.locator('.placa')).toContainText('de 16 gasolineras con regular');
+  await page.goto(MUNICIPIO);
+  await expect(page.locator('.placa')).toContainText(/de \d+ gasolineras con regular/);
+  await page.goto(FICHA);
+  await expect(page.getByRole('region', { name: 'Contra las demás' })).toContainText(
+    'de 16 gasolineras con regular',
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(sobra).toBeLessThanOrEqual(0);
+});
+
 test('con una sola estación no hay promedio ni lugar en el municipio: serían la estación misma', async ({
   page,
 }) => {
