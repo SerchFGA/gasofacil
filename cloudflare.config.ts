@@ -3,7 +3,9 @@ import * as entrypoint from './src/worker.ts' with { type: 'cf-worker' };
 
 // Worker de producción (T-013 bloque 2, ADR-14). D1 sin `dev.remote`: en local el binding apunta
 // a la base local de `.cloudflare/state`, nunca a producción. El cron purga la caché de páginas
-// cuando la ingesta publica una versión nueva (src/worker.ts). Solo workers.dev hasta el dominio.
+// cuando la ingesta publica una versión nueva (src/worker.ts). Solo responde en gasofacil.mx: en
+// workers.dev sería una copia del sitio para los buscadores. `www` y gasofacil.com redirigen con
+// una regla de su zona en Cloudflare (T-010).
 export default defineConfig({
   worker: {
     name: 'gasofacil',
@@ -15,7 +17,8 @@ export default defineConfig({
       DB: bindings.d1({ id: 'f3f0170b-886b-4048-aa78-d0402a4329c2' }),
     },
     triggers: [triggers.scheduled({ schedule: '*/15 * * * *' })],
-    workersDev: true,
+    domains: ['gasofacil.mx'],
+    workersDev: false,
     previewUrls: false,
     cache: { enabled: true },
     // Sin registro por visita: guardaba la IP y la ubicación aproximada de cada una. Quedan los
