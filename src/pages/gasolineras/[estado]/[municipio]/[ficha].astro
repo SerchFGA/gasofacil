@@ -10,6 +10,7 @@ import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import FuenteOsm from '../../../../components/ui/FuenteOsm.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
   completarFicha,
@@ -34,6 +35,7 @@ import {
   rotulo,
   semaforo,
 } from '../../../../lib/presentacion';
+import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
 import { rutaFicha, segmentoPermiso, separarSegmentoFicha } from '../../../../lib/seo/urls';
@@ -201,7 +203,7 @@ const direccion = [
   .join(', ');
 // Sin un punto que sirva (en (0, 0) o que la CNE ya no reporta): sin navegación ni `geo`.
 const punto = tienePunto(e);
-const destino = punto ? `${e.lat},${e.lon}` : null;
+const llegar = punto ? puntoParaLlegar(e.lat!, e.lon!) : null;
 // Con una sola estación, el promedio y el lugar en el municipio son la estación misma.
 const conMunicipio = (ficha.promedios.municipioN.regular ?? 0) > 1;
 const hayDireccion = Boolean(e.calle || e.colonia || e.cp);
@@ -280,16 +282,20 @@ const ld = [
       <h1>{rotulo(nombre).titulo}</h1>
       <p class="direccion">{direccion}</p>
       <Fragment slot="acciones">
-        {destino ? (
+        {llegar ? (
           <nav class="ir" aria-label="Cómo llegar">
             <a
               class="boton principal"
-              href={`https://www.google.com/maps/dir/?api=1&destination=${destino}`}
+              href={`https://www.google.com/maps/dir/?api=1&destination=${llegar.destino}`}
               rel="noopener"
             >
               Ir con Google Maps
             </a>
-            <a class="boton" href={`https://waze.com/ul?ll=${destino}&navigate=yes`} rel="noopener">
+            <a
+              class="boton"
+              href={`https://waze.com/ul?ll=${llegar.destino}&navigate=yes`}
+              rel="noopener"
+            >
               Ir con Waze
             </a>
           </nav>
@@ -299,6 +305,7 @@ const ld = [
             para llegar ni gasolineras cercanas.
           </p>
         )}
+        {llegar?.osm && <FuenteOsm />}
         <Guardar estacion={favorito} />
       </Fragment>
     </Letrero>
