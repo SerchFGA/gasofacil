@@ -1,5 +1,35 @@
 @import './tokens.css';
 
+/* Los ajustes de altura centran las mayúsculas en su línea: la fuente viene cargada hacia arriba. */
+@font-face {
+  font-family: 'Overpass';
+  src: url('./fuentes/overpass-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  ascent-override: 96%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+/* Respaldo con el ancho de Overpass, para que la página no se mueva cuando llega la fuente. */
+@font-face {
+  font-family: 'Overpass respaldo';
+  src: local('Arial'), local('Roboto');
+  font-weight: 100 600;
+  size-adjust: 98%;
+  ascent-override: 98%;
+  descent-override: 30.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Overpass respaldo';
+  src: local('Arial Bold'), local('Roboto Bold');
+  font-weight: 700 900;
+  size-adjust: 85%;
+  ascent-override: 113%;
+  descent-override: 35.3%;
+  line-gap-override: 0%;
+}
+
 *,
 *::before,
 *::after {
@@ -8,7 +38,7 @@
 html {
   font-family: var(--fuente);
   font-size: var(--texto-base);
-  line-height: 1.5;
+  line-height: 1.45;
   background: var(--color-fondo);
   color: var(--color-texto);
   -webkit-text-size-adjust: 100%;
@@ -18,10 +48,202 @@ body {
 }
 a {
   color: var(--color-marca);
+  text-underline-offset: 0.2em;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+h2 {
+  margin: 0;
+  font-size: var(--texto-seccion);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+[hidden] {
+  display: none !important;
 }
 :focus-visible {
   outline: 3px solid var(--color-marca);
   outline-offset: 2px;
+}
+
+/* La placa: el filete blanco interior es el de las señales. */
+.placa {
+  position: relative;
+  padding: var(--espacio-6) var(--espacio-5);
+  border-radius: var(--radio-placa);
+  background: var(--color-placa);
+  color: var(--color-placa-texto);
+  box-shadow:
+    inset 0 0 0 5px var(--color-placa),
+    inset 0 0 0 7px var(--color-placa-texto);
+}
+.placa a {
+  color: inherit;
+}
+.placa :focus-visible {
+  outline-color: var(--color-placa-texto);
+}
+.placa h1 {
+  margin: 0;
+  font-size: var(--texto-titulo);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 40rem) {
+  .placa {
+    padding: var(--espacio-8);
+  }
+}
+
+.tarjeta {
+  padding: var(--espacio-4);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra);
+}
+
+.precio {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Botones de la placa. */
+.boton {
+  display: inline-flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  min-height: 48px;
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 2px solid var(--color-placa-texto);
+  border-radius: var(--radio);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    transform 0.1s;
+}
+.boton:active {
+  transform: scale(0.98);
+}
+.placa .boton.principal {
+  background: var(--color-placa-texto);
+  color: var(--color-placa);
+}
+.placa .boton.principal:hover {
+  background: var(--color-placa-suave);
+}
+.placa .boton:not(.principal):hover {
+  background: var(--color-placa-honda);
+}
+
+/* Opciones que se excluyen entre sí (combustible, orden): enlaces o botones. */
+.opciones {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  border-radius: var(--radio);
+  background: var(--color-hundido);
+  list-style: none;
+}
+.opciones > li {
+  display: flex;
+  flex: 1;
+}
+.opciones a,
+.opciones button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--objetivo-tactil);
+  padding: 0 var(--espacio-3);
+  border: 0;
+  border-radius: calc(var(--radio) - 3px);
+  background: transparent;
+  color: var(--color-texto);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.opciones :is(a, button):hover {
+  background: var(--color-borde);
+}
+.opciones :is([aria-current='true'], [aria-pressed='true']) {
+  background: var(--color-elegido);
+  color: var(--color-marca);
+  font-weight: 800;
+  box-shadow: var(--sombra-elegido);
+}
+.placa .opciones {
+  background: var(--color-placa-honda);
+}
+.placa .opciones a {
+  color: var(--color-placa-texto);
+}
+.placa .opciones a:hover {
+  background: var(--color-placa);
+}
+.placa .opciones a[aria-current='true'] {
+  background: var(--color-placa-texto);
+  color: var(--color-placa);
+}
+
+/* Campo de texto de filtros y buscador. */
+.campo {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+}
+.campo::placeholder {
+  color: var(--color-texto-suave);
+  opacity: 1;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Los controles que solo sirven con JS no se muestran sin él (la clase la pone Base.astro). */
+html:not(.js) .con-js {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0.18s;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {

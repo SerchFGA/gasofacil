@@ -269,6 +269,6 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   expect(await descripcion()).not.toContain('$');
   // Un asentamiento que no es colonia se nombra por su tipo.
   await page.goto('/gasolineras/jalisco/guadalajara/');
-  await expect(page.getByText('Fraccionamiento Arcos')).toBeVisible();
+  await expect(page.locator('ol.lista').getByText('Fraccionamiento Arcos')).toBeVisible();
   await expect(page.getByText('1 estación en Guadalajara, Jalisco')).toBeVisible();
 });

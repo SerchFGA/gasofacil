@@ -177,8 +177,8 @@ WHERE en.slug = ?1 AND m.slug = ?2`,
 
   // Las válidas primero, de la regular más barata a la más cara; sin precio o FUERA_DE_RANGO al final.
   estacionesMunicipio: `
-SELECT e.place_id, e.permiso, e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia, e.dir_edicion,
-       e.banderas AS estacion_banderas, p.centavos AS regular, p.banderas AS regular_banderas,
+SELECT e.place_id, e.permiso, e.lat, e.lon, e.tipo_vial, e.calle, e.numero, e.tipo_asent, e.colonia,
+       e.dir_edicion, e.banderas AS estacion_banderas, p.centavos AS regular, p.banderas AS regular_banderas,
        pp.centavos AS premium, pp.banderas AS premium_banderas,
        pd.centavos AS diesel, pd.banderas AS diesel_banderas
 FROM estaciones_publicas e
@@ -234,6 +234,25 @@ SELECT producto, promedio AS centavos FROM agregados_diarios
 WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND promedio IS NOT NULL`,
+
+  // El promedio de cada estado en la fecha del dato, por su llave (32 claves por 3 productos). Con
+  // una sola estación el promedio es ella misma: no cuenta.
+  promedioEstados: `
+SELECT clave, producto, promedio AS centavos FROM agregados_diarios
+WHERE ambito = 'estado' AND clave IN (SELECT cve_ent FROM entidades WHERE cve_ent BETWEEN '01' AND '32')
+  AND producto IN ('regular', 'premium', 'diesel')
+  AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND n > 1 AND promedio IS NOT NULL`,
+
+  // Los municipios con gasolineras para el buscador, por la llave de los agregados del día: no
+  // recorre estaciones. Uno que solo venda diésel no sale aquí; se llega por la página del estado.
+  lugares: `
+SELECT m.nombre, m.slug, m.cve_ent, a.n
+FROM municipios m CROSS JOIN agregados_diarios a
+WHERE m.cve_ent BETWEEN '01' AND '32'
+  AND a.ambito = 'municipio' AND a.clave = m.cvegeo AND a.producto = 'regular'
+  AND a.fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND a.n > 0`,
 } as const;
 
 const RADIO_TIERRA_M = 6371000;
@@ -376,6 +395,8 @@ export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise
 export interface EstacionLista {
   place_id: number;
   permiso: string;
+  lat: number | null;
+  lon: number | null;
   tipo_vial: string | null;
   calle: string | null;
   numero: string | null;
@@ -510,4 +531,28 @@ export async function leerTendencia(
 export async function leerPromedioPais(db: BaseDatos): Promise<Partial<Record<Producto, number>>> {
   const { results } = await db.prepare(CONSULTAS_SITIO.promedioPais).all();
   return porProducto(results);
+}
+
+/** Promedio de cada estado por producto en la fecha del dato, por clave de entidad. */
+export async function leerPromedioEstados(
+  db: BaseDatos,
+): Promise<Record<string, Partial<Record<Producto, number>>>> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.promedioEstados)
+    .all<{ clave: string; producto: Producto; centavos: number }>();
+  const por: Record<string, Partial<Record<Producto, number>>> = {};
+  for (const r of results) (por[r.clave] ??= {})[r.producto] = r.centavos;
+  return por;
+}
+
+export interface LugarBuscador {
+  nombre: string;
+  slug: string;
+  cve_ent: string;
+  n: number;
+}
+
+/** Municipios con estaciones que venden regular, para el buscador. */
+export async function leerLugares(db: BaseDatos): Promise<LugarBuscador[]> {
+  return (await db.prepare(CONSULTAS_SITIO.lugares).all<LugarBuscador>()).results;
 }

@@ -4,8 +4,11 @@ import {
   ahorro,
   distancia,
   edicionDenue,
+  fechaCorta,
   fechaLarga,
   pesos,
+  plano,
+  rotulo,
   semaforo,
 } from '../../src/lib/presentacion';
 import {
@@ -118,5 +121,30 @@ describe('títulos y descripciones', () => {
     expect(distancia(344)).toBe('a 340 m');
     expect(distancia(996)).toBe('a 1.0 km');
     expect(distancia(1250)).toBe('a 1.3 km');
+  });
+});
+
+describe('rótulo en pantalla', () => {
+  it('el permiso va sin su terminación, y la calle tal cual', () => {
+    expect(rotulo('Gasolinera PL/19027/EXP/ES/2016')).toEqual({
+      titulo: 'Gasolinera PL/19027',
+      sinCalle: true,
+    });
+    // CNE/PL/708 y PL/708 son permisos distintos: el prefijo se queda.
+    expect(rotulo('Gasolinera CNE/PL/708/EXP/ES/2026', true).titulo).toBe('Gasolinera CNE/PL/708');
+    expect(rotulo('Gasolinera Av. Juárez 107')).toEqual({
+      titulo: 'Gasolinera Av. Juárez 107',
+      sinCalle: false,
+    });
+  });
+  it('en una lista la calle va sin «Gasolinera»', () => {
+    expect(rotulo('Gasolinera Av. Juárez 107', true).titulo).toBe('Av. Juárez 107');
+  });
+  it('un permiso con otra forma se muestra completo', () => {
+    expect(rotulo('Gasolinera XX-1').titulo).toBe('Gasolinera XX-1');
+  });
+  it('fecha corta y texto plano para filtrar', () => {
+    expect(fechaCorta('2026-12-05')).toBe('5 dic');
+    expect(plano('  Michoacán ÑUÑO ')).toBe('michoacan nuno');
   });
 });

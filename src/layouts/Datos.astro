@@ -1,6 +1,7 @@
 ---
-// Plantilla de las páginas de datos (T-013): cabecera, migas, JSON-LD y pie con la fuente.
+// Plantilla de las páginas de datos (T-013): cabecera con el buscador, migas, JSON-LD y pie.
 import Base from './Base.astro';
+import Buscador from '../components/ui/Buscador.astro';
 import Migas from '../components/ui/Migas.astro';
 import { migasLd, scriptLd } from '../lib/seo/jsonld';
 
@@ -10,8 +11,10 @@ interface Props {
   indexar: boolean;
   migas: { nombre: string; ruta: string }[];
   ld?: unknown[];
+  /** La portada y el 404 traen su propio buscador grande. */
+  buscador?: boolean;
 }
-const { titulo, descripcion, indexar, migas, ld = [] } = Astro.props;
+const { titulo, descripcion, indexar, migas, ld = [], buscador = true } = Astro.props;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
 ---
@@ -24,8 +27,12 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
   </Fragment>
   <header class="cabecera">
     <a class="marca" href="/">
-      gasofacil<span>.mx</span>
+      <img src="/favicon.svg" alt="" width="32" height="32" />
+      <span>
+        gasofacil<span class="mx">.mx</span>
+      </span>
     </a>
+    {buscador && <Buscador />}
   </header>
   <main class="contenido">
     {migas.length > 1 && <Migas migas={migas} />}
@@ -43,40 +50,63 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
   .cabecera,
   .contenido,
   .pie {
-    max-width: 44rem;
+    max-width: 70rem;
     margin: 0 auto;
-    padding-left: var(--espacio-4);
-    padding-right: var(--espacio-4);
+    padding-right: var(--espacio-3);
+    padding-left: var(--espacio-3);
   }
   .cabecera {
-    padding-top: var(--espacio-3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: 64px;
+    padding-top: var(--espacio-2);
+    padding-bottom: var(--espacio-2);
   }
   .marca {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
+    gap: var(--espacio-2);
     min-height: var(--objetivo-tactil);
-    font-weight: 800;
-    font-size: 1.125rem;
     color: var(--color-texto);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     text-decoration: none;
   }
-  .marca span {
+  .marca img {
+    display: block;
+  }
+  .mx {
     color: var(--color-marca);
   }
   .contenido {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espacio-6);
-    padding-bottom: var(--espacio-8);
+    padding-bottom: var(--espacio-12);
   }
   .pie {
-    border-top: 1px solid var(--color-borde);
     padding-top: var(--espacio-4);
     padding-bottom: var(--espacio-8);
-    font-size: 0.8125rem;
+    border-top: 1px solid var(--color-borde);
     color: var(--color-texto-suave);
+    font-size: 0.8125rem;
   }
   .pie p {
+    max-width: 44rem;
     margin: 0;
+  }
+  @media (max-width: 24.5rem) {
+    .mx {
+      display: none;
+    }
+  }
+  @media (min-width: 40rem) {
+    .cabecera,
+    .contenido,
+    .pie {
+      padding-right: var(--espacio-6);
+      padding-left: var(--espacio-6);
+    }
   }
 </style>

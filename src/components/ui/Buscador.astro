@@ -1,0 +1,258 @@
+---
+// Buscador de estado o municipio: lista de sugerencias con teclado (patrón combobox de la ARIA).
+// Los lugares se bajan al enfocar el campo y se filtran en el teléfono. Uno por página.
+interface Props {
+  /** En la portada va grande y con su etiqueta a la vista. */
+  grande?: boolean;
+}
+const { grande = false } = Astro.props;
+---
+
+<div class:list={['buscador', 'con-js', { grande }]} data-buscador>
+  <label for="buscar" class={grande ? 'etiqueta' : 'solo-lector'}>
+    Busca tu municipio o estado
+  </label>
+  <div class="caja">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5"></circle>
+      <path d="m15.5 15.5 5 5"></path>
+    </svg>
+    <input
+      id="buscar"
+      class="campo"
+      type="text"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="sugerencias"
+      aria-autocomplete="list"
+      autocomplete="off"
+      autocapitalize="words"
+      spellcheck="false"
+      enterkeyhint="go"
+      placeholder={grande ? 'Por ejemplo, Zapopan' : 'Tu municipio'}
+    />
+    <ul id="sugerencias" role="listbox" aria-label="Lugares" hidden></ul>
+    <p class="aviso" role="status"></p>
+  </div>
+</div>
+
+<script>
+  import { plano } from '../../lib/presentacion';
+
+  interface Opcion {
+    nombre: string;
+    donde: string;
+    ruta: string;
+    clave: string;
+    n: number;
+  }
+  const APODOS: Record<string, string> = { '09': 'cdmx df', '15': 'edomex' };
+  const MAXIMO = 7;
+
+  const raiz = document.querySelector<HTMLElement>('[data-buscador]');
+  if (raiz) {
+    const campo = raiz.querySelector('input')!;
+    const lista = raiz.querySelector('ul')!;
+    const aviso = raiz.querySelector('p')!;
+    let lugares: Opcion[] | null = null;
+    let pedido: Promise<void> | null = null;
+    let actuales: Opcion[] = [];
+    let activa = -1;
+
+    const cargar = () =>
+      (pedido ??= fetch('/lugares.json')
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((cuerpo) => {
+          const d = cuerpo as {
+            estados: [string, string, string][];
+            municipios: [string, string, string, number][];
+          };
+          const estado = new Map(d.estados.map((e) => [e[0], e]));
+          lugares = [
+            ...d.estados.map(([cve, nombre, slug]) => ({
+              nombre,
+              donde: 'Estado',
+              ruta: `/gasolineras/${slug}/`,
+              clave: `${plano(nombre)} ${APODOS[cve] ?? ''}`,
+              n: Infinity,
+            })),
+            ...d.municipios.map(([cve, nombre, slug, n]) => ({
+              nombre,
+              donde: estado.get(cve)![1],
+              ruta: `/gasolineras/${estado.get(cve)![2]}/${slug}/`,
+              clave: plano(nombre),
+              n,
+            })),
+          ];
+        })
+        .catch(() => {
+          pedido = null;
+          aviso.textContent = 'No se pudo cargar la lista. Revisa tu conexión y vuelve a escribir.';
+        }));
+
+    const cerrar = () => {
+      lista.hidden = true;
+      activa = -1;
+      campo.setAttribute('aria-expanded', 'false');
+      campo.removeAttribute('aria-activedescendant');
+    };
+    const marcar = (i: number) => {
+      activa = i;
+      [...lista.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === i)));
+      if (i >= 0) campo.setAttribute('aria-activedescendant', `lugar-${i}`);
+      else campo.removeAttribute('aria-activedescendant');
+    };
+    const pintar = async () => {
+      if (plano(campo.value) === '') {
+        aviso.textContent = '';
+        return cerrar();
+      }
+      if (!lugares) await cargar();
+      const q = plano(campo.value);
+      if (!lugares || q === '') return;
+      // Primero lo que empieza igual, luego una palabra que empieza igual; entre iguales, el
+      // lugar con más gasolineras.
+      const puntos = (o: Opcion) => (o.clave.startsWith(q) ? 0 : o.clave.includes(` ${q}`) ? 1 : 9);
+      actuales = lugares
+        .filter((o) => puntos(o) < 9)
+        .sort((a, b) => puntos(a) - puntos(b) || (a.n === b.n ? 0 : b.n - a.n))
+        .slice(0, MAXIMO);
+      aviso.textContent = actuales.length
+        ? ''
+        : 'Ningún lugar empieza así. Prueba con el nombre del municipio o del estado.';
+      if (actuales.length === 0) return cerrar();
+      lista.replaceChildren(
+        ...actuales.map((o, i) => {
+          const li = document.createElement('li');
+          li.id = `lugar-${i}`;
+          li.setAttribute('role', 'option');
+          const nombre = document.createElement('strong');
+          nombre.textContent = o.nombre;
+          const donde = document.createElement('span');
+          donde.textContent = o.donde;
+          // El espacio no se ve, pero sin él un lector de pantalla pega las dos palabras.
+          li.replaceChildren(nombre, document.createTextNode(' '), donde);
+          return li;
+        }),
+      );
+      lista.hidden = false;
+      campo.setAttribute('aria-expanded', 'true');
+      marcar(-1);
+    };
+    const ir = (o: Opcion | undefined) => {
+      if (o) location.assign(o.ruta);
+    };
+
+    campo.addEventListener('focus', () => void cargar());
+    campo.addEventListener('input', () => void pintar());
+    campo.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return cerrar();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!lista.hidden) ir(actuales[Math.max(activa, 0)]);
+        return;
+      }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || lista.hidden) return;
+      e.preventDefault();
+      const total = actuales.length;
+      marcar(e.key === 'ArrowDown' ? (activa + 1) % total : activa <= 0 ? total - 1 : activa - 1);
+    });
+    // `mousedown` se frena para que el campo no pierda el foco antes del clic.
+    lista.addEventListener('mousedown', (e) => e.preventDefault());
+    lista.addEventListener('click', (e) => {
+      const li = (e.target as Element).closest('li');
+      if (li) ir(actuales[[...lista.children].indexOf(li)]);
+    });
+    campo.addEventListener('blur', cerrar);
+  }
+</script>
+
+<style>
+  .buscador {
+    flex: 1;
+    max-width: 22rem;
+  }
+  .buscador.grande {
+    max-width: none;
+  }
+  .etiqueta {
+    display: block;
+    margin-bottom: var(--espacio-2);
+    font-weight: 700;
+  }
+  .caja {
+    position: relative;
+  }
+  svg {
+    position: absolute;
+    top: 50%;
+    left: var(--espacio-3);
+    translate: 0 -50%;
+    fill: none;
+    stroke: var(--color-texto-suave);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  input {
+    padding-left: 2.5rem;
+  }
+  .grande input {
+    min-height: 56px;
+    border-color: transparent;
+    font-size: 1.125rem;
+  }
+  ul {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + var(--espacio-1));
+    right: 0;
+    left: 0;
+    margin: 0;
+    padding: var(--espacio-1);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    color: var(--color-texto);
+    box-shadow: var(--sombra-flotante);
+    list-style: none;
+  }
+  /* Las opciones las crea el script: sin el alcance de Astro. */
+  ul :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--espacio-3);
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-1) var(--espacio-3);
+    border-radius: calc(var(--radio) - 4px);
+    cursor: pointer;
+  }
+  ul :global(li:hover),
+  ul :global(li[aria-selected='true']) {
+    background: var(--color-hundido);
+  }
+  ul :global(span) {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .aviso {
+    margin: 0;
+    font-size: var(--texto-menor);
+  }
+  .aviso:not(:empty) {
+    margin-top: var(--espacio-2);
+  }
+  /* En la cabecera el aviso flota: no empuja la página. */
+  .buscador:not(.grande) .aviso:not(:empty) {
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    left: 0;
+    padding: var(--espacio-3);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra-flotante);
+  }
+</style>

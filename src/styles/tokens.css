@@ -1,56 +1,95 @@
-/* Tokens de diseño de gasofacil.mx (skill sistema-diseno). Ningún color fuera de aquí. */
+/* Tokens de diseño de gasofacil.mx (skill sistema-diseno). Ningún color fuera de aquí.
+   La idea: la señal azul de servicios de la carretera. La placa da la respuesta de cada página;
+   todo lo demás es fondo sobrio para que los precios se lean. */
 :root {
   color-scheme: light dark;
-  --color-fondo: #f7f7f4;
+  --color-fondo: #f1f4f9;
   --color-superficie: #ffffff;
-  --color-texto: #16181d;
-  --color-texto-suave: #545b66;
-  --color-borde: #dcdfe4;
-  --color-marca: #0b5fff;
+  --color-hundido: #e6ebf3;
+  --color-texto: #101c30;
+  --color-texto-suave: #4a586e;
+  --color-borde: #d3dbe7;
+  --color-elegido: #ffffff;
+  --color-control: #77849a;
+  --color-marca: #0a4fa8;
   --color-marca-texto: #ffffff;
   /* Semáforo: solo para barato, normal y caro, siempre con icono y texto. */
-  --color-barato: #11804a;
-  --color-normal: #8a6a00;
-  --color-caro: #b3261e;
+  --color-barato: #0b6b3c;
+  --color-barato-fondo: #def3e6;
+  --color-normal: #6d5300;
+  --color-normal-fondo: #f8edcb;
+  --color-caro: #a8221a;
+  --color-caro-fondo: #fce4e1;
+
+  /* La placa: azul de señal con filete blanco, igual en claro y oscuro. */
+  --color-placa: #0a4a9e;
+  --color-placa-honda: #083c82;
+  --color-placa-texto: #ffffff;
+  --color-placa-suave: #cfe0f7;
+  --color-placa-linea: #4f82c4;
+  /* El semáforo sobre la placa va en una etiqueta blanca. */
+  --color-placa-barato: #0b6b3c;
+  --color-placa-normal: #6d5300;
+  --color-placa-caro: #a8221a;
+
+  /* Mapa de precios: un solo tono, del más barato (claro) al más caro (oscuro). */
+  --color-mapa-1: #cfe0f5;
+  --color-mapa-2: #9dbfe8;
+  --color-mapa-3: #6397d6;
+  --color-mapa-4: #2f6dbb;
+  --color-mapa-5: #0b3f86;
+  --color-mapa-sin: #dfe4ec;
 
   --espacio-1: 0.25rem;
   --espacio-2: 0.5rem;
   --espacio-3: 0.75rem;
   --espacio-4: 1rem;
+  --espacio-5: 1.25rem;
   --espacio-6: 1.5rem;
   --espacio-8: 2rem;
+  --espacio-12: 3rem;
   --radio: 0.75rem;
+  --radio-placa: 1.375rem;
   --objetivo-tactil: 44px;
+  --sombra: 0 1px 2px rgb(16 28 48 / 6%), 0 4px 16px rgb(16 28 48 / 5%);
+  --sombra-elegido: 0 1px 3px rgb(16 28 48 / 18%);
+  --sombra-flotante: 0 12px 32px rgb(16 28 48 / 22%);
 
-  /* El letrero de precios: panel oscuro como el de la carretera, igual en claro y oscuro. */
-  --color-letrero: #15181d;
-  --color-letrero-texto: #f4f1e6;
-  --color-letrero-suave: #b5bac3;
-  --color-letrero-linea: #2c313a;
-  --color-letrero-barato: #4cc38a;
-  --color-letrero-normal: #e0b84a;
-  --color-letrero-caro: #ff8a80;
-
-  /* Cifras de precio: monoespaciada del sistema, sin archivo de fuente que retrase el LCP. */
-  --fuente-cifras:
-    ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
-  --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --texto-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
-  --texto-precio: clamp(2.25rem, 1.8rem + 2vw, 3.25rem);
-  --texto-titulo: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  /* Overpass sale de la letra de las señales de carretera (licencia OFL, alojada aquí). */
+  --fuente:
+    'Overpass', 'Overpass respaldo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --texto-menor: 0.875rem;
+  --texto-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --texto-seccion: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  --texto-titulo: clamp(1.75rem, 1.4rem + 1.7vw, 2.5rem);
+  --texto-precio: clamp(3.5rem, 2.9rem + 3vw, 4.75rem);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-tema='claro']) {
-    --color-fondo: #0f1115;
-    --color-superficie: #171a20;
-    --color-texto: #eef0f3;
-    --color-texto-suave: #a7afba;
-    --color-borde: #2a2f38;
-    --color-marca: #6f9bff;
-    --color-marca-texto: #0f1115;
-    --color-barato: #4cc38a;
-    --color-normal: #e0b84a;
-    --color-caro: #ff8a80;
+  :root {
+    --color-fondo: #0b1220;
+    --color-superficie: #141d2e;
+    --color-hundido: #1d283c;
+    --color-texto: #edf2fa;
+    --color-texto-suave: #a9b6ca;
+    --color-borde: #28354b;
+    --color-elegido: #33445f;
+    --color-control: #7688a5;
+    --color-marca: #8fbcff;
+    --color-marca-texto: #0b1220;
+    --color-barato: #6fd6a0;
+    --color-barato-fondo: #123526;
+    --color-normal: #e8c763;
+    --color-normal-fondo: #362c0e;
+    --color-caro: #ff9f96;
+    --color-caro-fondo: #43191a;
+    --color-mapa-1: #234268;
+    --color-mapa-2: #2f5f99;
+    --color-mapa-3: #4a86cc;
+    --color-mapa-4: #83b2ec;
+    --color-mapa-5: #cfe2fb;
+    --color-mapa-sin: #1d283c;
+    --sombra: none;
+    --sombra-flotante: 0 12px 32px rgb(0 0 0 / 55%);
   }
 }

@@ -4,12 +4,13 @@
 // desde los agregados diarios (sale sola cuando hay al menos dos días escritos).
 import Datos from '../../../layouts/Datos.astro';
 import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
+import Filtro from '../../../components/ui/Filtro.astro';
 import Tendencia from '../../../components/ui/Tendencia.astro';
 import parametros from '../../../../config/parametros.json';
 import { leerEstado, leerFechaDato, leerTendencia } from '../../../lib/datos/consultas';
 import { avisosEnFrase, avisosPrecio, hayDuda } from '../../../lib/banderas';
 import { baseDatos, cachear } from '../../../lib/datos/entorno';
-import { estaciones, pesos } from '../../../lib/presentacion';
+import { estaciones, fechaLarga, pesos, plano } from '../../../lib/presentacion';
 import { datasetLd } from '../../../lib/seo/jsonld';
 import { descripcionEstado, tituloEstado } from '../../../lib/seo/textos';
 
@@ -77,106 +78,260 @@ const ld = fecha
   ]}
   ld={ld}
 >
-  <header>
-    <h1>Gasolineras en {estado.nombre}</h1>
-    <p class="sub">
-      {estaciones(total)} en {municipios.length}{' '}
-      {municipios.length === 1 ? 'municipio' : 'municipios'}
-    </p>
-  </header>
-
-  {minimo !== null && dondeMinimo && (
-    <p class="destacado">
-      La regular más barata del estado está en{' '}
-      <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
-      <strong class="cifra">{pesos(minimo)}</strong>
-      {`${avisosEnFrase(avisosDe(dondeMinimo))}.`}
-      {pagina.promedio.regular !== undefined && (
-        <>
-          {' '}
-          El promedio de la regular en {estado.nombre} es de{' '}
-          <strong class="cifra">{pesos(pagina.promedio.regular)}</strong>.
-        </>
-      )}
-    </p>
-  )}
-
-  <Tendencia titulo={`Promedio de la regular en ${estado.nombre}`} puntos={tendencia} />
-
-  <section aria-labelledby="municipios">
-    <h2 id="municipios">Municipios</h2>
-    <ul class="municipios">
-      {municipios.map((m) => (
-        <li>
-          <a href={`${ruta}${m.slug}/`}>{m.nombre}</a>
-          <span class="dato">
-            {estaciones(m.estaciones)}
-            {m.regular_min !== null && (
-              <>
-                , regular desde <span class="cifra">{pesos(m.regular_min)}</span>
-                {avisosEnFrase(avisosDe(m))}
-              </>
-            )}
+  <div class="rejilla">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Gasolineras en {estado.nombre}</h1>
+      <p class="sub">
+        {estaciones(total)} en {municipios.length}{' '}
+        {municipios.length === 1 ? 'municipio' : 'municipios'}
+      </p>
+      {minimo !== null && dondeMinimo && (
+        <p class="destacado">
+          La regular más barata está en{' '}
+          <a href={`${ruta}${dondeMinimo.slug}/`}>{dondeMinimo.nombre}</a>, a{' '}
+          <span class="cifra">
+            <strong class="precio">{pesos(minimo)}</strong>
+            <span class:list={{ punto: avisosDe(dondeMinimo).length === 0 }}>
+              {`${avisosEnFrase(avisosDe(dondeMinimo))}.`}
+            </span>
           </span>
-        </li>
-      ))}
-    </ul>
-  </section>
+        </p>
+      )}
+      {pagina.promedio.regular !== undefined && (
+        <p class="promedio">
+          <span>Promedio en el estado</span>
+          <strong class="precio">{pesos(pagina.promedio.regular)}</strong>
+        </p>
+      )}
+      {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
+    </section>
 
-  <FuenteCNE fecha={fecha} />
+    <section class="listado" aria-labelledby="municipios">
+      <div class="barra">
+        <h2 id="municipios">Elige tu municipio</h2>
+        {municipios.length > 1 && (
+          <div class="opciones con-js" role="group" aria-label="Orden de la lista">
+            <button type="button" data-orden="nombre" aria-pressed="true">
+              Por nombre
+            </button>
+            <button type="button" data-orden="precio" aria-pressed="false">
+              Por precio
+            </button>
+          </div>
+        )}
+      </div>
+      {municipios.length > 10 && (
+        <Filtro
+          lista=".municipios"
+          etiqueta={`Busca un municipio de ${estado.nombre}`}
+          ejemplo="Busca un municipio"
+        />
+      )}
+      <ul class="municipios tarjeta">
+        {municipios.map((m) => (
+          <li data-texto={plano(m.nombre)} data-precio={m.regular_min ?? ''}>
+            <span class="quien">
+              <a href={`${ruta}${m.slug}/`}>{m.nombre}</a>
+              <span class="dato">{estaciones(m.estaciones)}</span>
+            </span>
+            {m.regular_min !== null && (
+              <span class="cuanto">
+                <span class="dato">Regular desde</span>
+                <span>
+                  <span class="precio">{pesos(m.regular_min)}</span>
+                  {avisosEnFrase(avisosDe(m)) && (
+                    <span class="aviso">{avisosEnFrase(avisosDe(m))}</span>
+                  )}
+                </span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="aparte">
+      <Tendencia titulo={`Promedio de la regular en ${estado.nombre}`} puntos={tendencia} />
+      <FuenteCNE fecha={fecha} />
+    </div>
+  </div>
 </Datos>
 
+<script>
+  // Ordena la lista que ya está en la página. El servidor la manda por nombre.
+  document.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLElement>('[data-orden]');
+    if (!boton) return;
+    const lista = document.querySelector('.municipios')!;
+    const precio = (li: HTMLElement) => Number(li.dataset.precio) || Infinity;
+    const filas = [...(lista.children as HTMLCollectionOf<HTMLElement>)].sort((a, b) => {
+      const nombre = a.dataset.texto!.localeCompare(b.dataset.texto!, 'es-MX');
+      if (boton.dataset.orden === 'nombre') return nombre;
+      const [x, y] = [precio(a), precio(b)];
+      return x === y ? nombre : x - y;
+    });
+    lista.replaceChildren(...filas);
+    document
+      .querySelectorAll('[data-orden]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b === boton)));
+  });
+</script>
+
 <style>
-  h1 {
-    font-size: var(--texto-titulo);
-    line-height: 1.15;
+  .rejilla {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  .rejilla > * {
+    min-width: 0;
+  }
+  p {
     margin: 0;
   }
-  h2 {
-    font-size: 1.125rem;
-    margin: 0 0 var(--espacio-3);
+  .sub,
+  .fecha,
+  .promedio span {
+    color: var(--color-placa-suave);
   }
   .sub {
-    margin: var(--espacio-2) 0 0;
-    color: var(--color-texto-suave);
+    margin-top: var(--espacio-1);
   }
   .destacado {
-    margin: 0;
+    margin-top: var(--espacio-5);
     font-size: 1.125rem;
   }
-  .cifra {
-    font-family: var(--fuente-cifras);
-    font-variant-numeric: tabular-nums;
+  .destacado a {
     font-weight: 700;
   }
+  .cifra {
+    display: block;
+    font-weight: 700;
+  }
+  /* Sin aviso, el punto final va del tamaño de la cifra. */
+  .cifra .precio,
+  .cifra .punto {
+    font-size: var(--texto-precio);
+    line-height: 1.15;
+  }
+  .promedio {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: var(--espacio-3);
+    padding-top: var(--espacio-3);
+    border-top: 1px solid var(--color-placa-linea);
+  }
+  .promedio .precio {
+    font-size: 1.375rem;
+  }
+  .fecha {
+    margin-top: var(--espacio-3);
+    font-size: var(--texto-menor);
+  }
+  .listado {
+    display: grid;
+    gap: var(--espacio-3);
+    align-content: start;
+    margin-top: var(--espacio-3);
+  }
+  .barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+  }
   .municipios {
-    list-style: none;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    list-style: none;
   }
   .municipios li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: 68px;
+    padding: var(--espacio-3) var(--espacio-4);
+    border-bottom: 1px solid var(--color-borde);
+    transition: background-color 0.15s;
+  }
+  .municipios li:last-child {
+    border-bottom: 0;
+  }
+  .municipios li:hover {
+    background: var(--color-fondo);
+  }
+  .municipios li:active {
+    background: var(--color-hundido);
+  }
+  .quien,
+  .cuanto {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    min-height: var(--objetivo-tactil);
-    padding: var(--espacio-2) 0;
-    border-top: 1px solid var(--color-borde);
-    position: relative;
   }
-  .municipios li:first-child {
-    border-top: 0;
+  .quien {
+    min-width: 0;
+  }
+  .cuanto {
+    flex-shrink: 0;
+    align-items: flex-end;
+    max-width: 50%;
+    text-align: right;
   }
   .municipios a {
-    font-weight: 600;
+    color: var(--color-texto);
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
   }
   /* Toda la fila es el objetivo táctil del enlace, no solo el texto. */
   .municipios a::after {
-    content: '';
     position: absolute;
     inset: 0;
+    content: '';
+  }
+  .municipios a:focus-visible {
+    outline: none;
+  }
+  .municipios a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: -3px;
   }
   .dato {
-    font-size: 0.875rem;
     color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+  }
+  .municipios .precio {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+  .aviso {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  .aparte {
+    display: grid;
+    gap: var(--espacio-4);
+    align-content: start;
+  }
+  @media (min-width: 60rem) {
+    .rejilla {
+      grid-template: 'placa lista' auto 'aparte lista' 1fr / 25rem 1fr;
+      gap: var(--espacio-5) var(--espacio-8);
+    }
+    .placa {
+      grid-area: placa;
+    }
+    .aparte {
+      grid-area: aparte;
+    }
+    .listado {
+      grid-area: lista;
+      margin-top: 0;
+    }
   }
 </style>

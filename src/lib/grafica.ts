@@ -59,23 +59,52 @@ export interface PuntoDiario {
   centavos: number;
 }
 
+export interface LienzoDiario {
+  ancho: number;
+  alto: number;
+  /**
+   * El eje abarca al menos estos centavos, centrado: así un cambio de un centavo se ve pequeño y no
+   * como una subida que cruza la gráfica.
+   */
+  rangoVisual?: number;
+}
+
+function escalaDiaria(p: PuntoDiario[], l: LienzoDiario) {
+  const x0 = dia(p[0]!.fecha);
+  const x1 = dia(p[p.length - 1]!.fecha);
+  const minimo = Math.min(...p.map((q) => q.centavos));
+  const maximo = Math.max(...p.map((q) => q.centavos));
+  const rango = Math.max(maximo - minimo, l.rangoVisual ?? 0);
+  const base = (maximo + minimo) / 2 - rango / 2;
+  return {
+    minimo,
+    maximo,
+    x: (f: string) => r(x1 === x0 ? 0 : ((dia(f) - x0) / (x1 - x0)) * l.ancho),
+    y: (c: number) => r(rango === 0 ? l.alto / 2 : l.alto - ((c - base) / rango) * l.alto),
+  };
+}
+
+/** Dónde cae cada día en el lienzo de `trazoDiario`, en el orden de `puntos` (por fecha). */
+export function posicionesDiarias(
+  puntos: PuntoDiario[],
+  l: LienzoDiario,
+): { x: number; y: number }[] {
+  if (puntos.length === 0) return [];
+  const e = escalaDiaria(puntos, l);
+  return puntos.map((q) => ({ x: e.x(q.fecha), y: e.y(q.centavos) }));
+}
+
 /**
  * Línea de un valor por día (RF-005). Un día sin dato es un hueco: la línea se corta en vez de
  * unir los vecinos, y un día aislado queda como punto (`h0` con remate redondo).
  */
 export function trazoDiario(
   puntos: PuntoDiario[],
-  l: { ancho: number; alto: number },
+  l: LienzoDiario,
 ): Pick<Trazo, 'd' | 'minimo' | 'maximo'> {
   if (puntos.length === 0) return { d: '', minimo: null, maximo: null };
   const p = [...puntos].sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const x0 = dia(p[0]!.fecha);
-  const x1 = dia(p[p.length - 1]!.fecha);
-  const minimo = Math.min(...p.map((q) => q.centavos));
-  const maximo = Math.max(...p.map((q) => q.centavos));
-  const x = (f: string) => r(x1 === x0 ? 0 : ((dia(f) - x0) / (x1 - x0)) * l.ancho);
-  const y = (c: number) =>
-    r(maximo === minimo ? l.alto / 2 : l.alto - ((c - minimo) / (maximo - minimo)) * l.alto);
+  const { minimo, maximo, x, y } = escalaDiaria(p, l);
   const seguido = (i: number) =>
     i > 0 && i < p.length && dia(p[i]!.fecha) - dia(p[i - 1]!.fecha) === 1;
   const d = p

@@ -1,14 +1,17 @@
 ---
-// Inicio (T-013): qué es gasofacil, el promedio nacional desde los agregados diarios (si ya hay de
-// la fecha del dato) y los estados. «Cerca de mí» llega con el bloque 3. Hasta el dominio, noindex
+// Inicio (T-013): el buscador, el promedio nacional desde los agregados diarios (si ya hay de la
+// fecha del dato) y los estados en mapa y en lista. «Cerca de mí» llega con el bloque 3. Hasta el dominio, noindex
 // (SITIO_INDEXABLE).
 import Datos from '../layouts/Datos.astro';
+import Buscador from '../components/ui/Buscador.astro';
 import FuenteCNE from '../components/ui/FuenteCNE.astro';
+import MapaPrecios from '../components/ui/MapaPrecios.astro';
 import Tendencia from '../components/ui/Tendencia.astro';
 import parametros from '../../config/parametros.json';
 import {
   leerEntidades,
   leerFechaDato,
+  leerPromedioEstados,
   leerPromedioPais,
   leerTendencia,
 } from '../lib/datos/consultas';
@@ -22,17 +25,20 @@ export const prerender = false;
 if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 
 const db = baseDatos();
-const [entidades, fecha, promedio, tendencia] = await Promise.all([
+const [entidades, fecha, promedio, porEstado, tendencia] = await Promise.all([
   leerEntidades(db),
   leerFechaDato(db),
   leerPromedioPais(db),
+  leerPromedioEstados(db),
   leerTendencia(db, 'pais', 'MX', 'regular'),
 ]);
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
-const promedios = (['regular', 'premium', 'diesel'] as const).flatMap((p) => {
+const PRODUCTOS = ['regular', 'premium', 'diesel'] as const;
+const promedios = PRODUCTOS.flatMap((p) => {
   const c = promedio[p];
-  return c === undefined ? [] : [{ nombre: NOMBRES[p], centavos: c }];
+  return c === undefined ? [] : [{ producto: p, nombre: NOMBRES[p], centavos: c }];
 });
+const estados = entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }));
 const descripcion =
   promedio.regular !== undefined && fecha
     ? `La regular promedia ${pesos(promedio.regular)} en México al ${fechaLarga(fecha)}. Compara gasolina y diésel por estación con el dato diario de la CNE.`
@@ -53,103 +59,310 @@ const ld = [
   indexar={parametros.SITIO_INDEXABLE}
   migas={[{ nombre: 'Inicio', ruta: '/' }]}
   ld={ld}
+  buscador={false}
 >
-  <header class="portada">
-    <h1>Dónde cargar más barato</h1>
-    <p class="bajada">
-      El precio de la regular, la premium y el diésel en cada gasolinera de México, comparado con
-      las de al lado y con el promedio de tu municipio.
-    </p>
-    {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
-  </header>
-
-  {promedios.length > 0 && (
-    <section aria-labelledby="pais">
-      <h2 id="pais">Precio promedio en México</h2>
-      <dl class="promedios">
-        {promedios.map((p) => (
-          <div>
-            <dt>{p.nombre}</dt>
-            <dd>{pesos(p.centavos)}</dd>
-          </div>
-        ))}
-      </dl>
+  <div class="portada">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">¿Dónde cargas más barato?</h1>
+      <p class="bajada">
+        Compara el precio de cada gasolinera de tu municipio, con el dato oficial de cada día.
+      </p>
+      <Buscador grande />
+      <p class="atajo">
+        <a href="#estados">O elige tu estado</a>
+      </p>
+      {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
     </section>
-  )}
 
-  <section aria-labelledby="estados">
-    <h2 id="estados">Elige tu estado</h2>
-    <ul class="estados">
-      {entidades.map((e) => (
-        <li>
+    <div class="pais" data-pais data-producto="regular">
+      {promedios.length > 0 && (
+        <section aria-labelledby="promedio">
+          <h2 id="promedio">Precio promedio en México</h2>
+          <dl class="promedios">
+            {promedios.map((p) => (
+              <div class="tarjeta">
+                <dt>
+                  <button
+                    type="button"
+                    data-elegir={p.producto}
+                    disabled
+                    aria-pressed={p.producto === 'regular' ? 'true' : 'false'}
+                  >
+                    {p.nombre}
+                  </button>
+                </dt>
+                <dd class="precio">{pesos(p.centavos)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <MapaPrecios estados={estados} />
+    </div>
+  </div>
+
+  <section
+    class="estados"
+    id="estados"
+    aria-labelledby="titulo-estados"
+    data-pais
+    data-producto="regular"
+  >
+    <div class="barra">
+      <h2 id="titulo-estados">Elige tu estado</h2>
+      <div class="opciones con-js" role="group" aria-label="Orden de los estados">
+        <button type="button" data-orden="nombre" aria-pressed="true">
+          Por nombre
+        </button>
+        <button type="button" data-orden="precio" aria-pressed="false">
+          Por precio
+        </button>
+      </div>
+    </div>
+    <ul data-lista-estados>
+      {estados.map((e) => (
+        <li
+          class="tarjeta"
+          data-nombre={e.nombre}
+          data-regular={e.precios.regular}
+          data-premium={e.precios.premium}
+          data-diesel={e.precios.diesel}
+        >
           <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a>
+          {PRODUCTOS.map(
+            (p) =>
+              e.precios[p] !== undefined && (
+                <span class="precio" data-de={p}>
+                  {pesos(e.precios[p]!)}
+                </span>
+              ),
+          )}
         </li>
       ))}
     </ul>
+    <p class="nota">Promedio por litro en cada estado.</p>
   </section>
 
-  <Tendencia titulo="Promedio de la regular en México" puntos={tendencia} />
-
-  <FuenteCNE fecha={fecha ?? ''} />
+  <div class="cierre">
+    <Tendencia titulo="Promedio de la regular en México" puntos={tendencia} />
+    <FuenteCNE fecha={fecha ?? ''} />
+  </div>
 </Datos>
 
+<script>
+  // El combustible elegido cambia a la vez el mapa y la lista: los tres precios ya están en la
+  // página y el CSS muestra el de `data-producto`.
+  const LLAVE = 'gasofacil:combustible';
+  let producto = 'regular';
+  let orden = 'nombre';
+
+  // Sin JS estos botones no harían nada: el servidor los manda apagados y aquí se prenden.
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-elegir]')
+    .forEach((b) => (b.disabled = false));
+
+  function ordenar() {
+    const lista = document.querySelector('[data-lista-estados]')!;
+    const precio = (li: HTMLElement) => Number(li.dataset[producto]) || Infinity;
+    const filas = [...(lista.children as HTMLCollectionOf<HTMLElement>)].sort((a, b) => {
+      const nombre = a.dataset.nombre!.localeCompare(b.dataset.nombre!, 'es-MX');
+      const [x, y] = [precio(a), precio(b)];
+      return orden === 'nombre' || x === y ? nombre : x - y;
+    });
+    lista.replaceChildren(...filas);
+  }
+  function elegir(nuevo: string) {
+    if (!document.querySelector(`[data-elegir="${nuevo}"]`)) return;
+    producto = nuevo;
+    document
+      .querySelectorAll<HTMLElement>('[data-pais]')
+      .forEach((n) => (n.dataset.producto = nuevo));
+    document
+      .querySelectorAll<HTMLElement>('[data-elegir]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.elegir === nuevo)));
+    if (orden === 'precio') ordenar();
+    document.dispatchEvent(new Event('gasofacil:combustible'));
+  }
+  document.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLElement>('[data-elegir], [data-orden]');
+    if (boton?.dataset.elegir) {
+      elegir(boton.dataset.elegir);
+      try {
+        localStorage.setItem(LLAVE, producto);
+      } catch {
+        // Sin almacenamiento la elección vale solo en esta visita.
+      }
+    } else if (boton?.dataset.orden) {
+      orden = boton.dataset.orden;
+      document
+        .querySelectorAll('[data-orden]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b === boton)));
+      ordenar();
+    }
+  });
+  try {
+    const guardado = localStorage.getItem(LLAVE);
+    if (guardado) elegir(guardado);
+  } catch {
+    // Igual que arriba.
+  }
+</script>
+
 <style>
-  .portada h1 {
-    font-size: var(--texto-titulo);
-    line-height: 1.1;
+  p {
     margin: 0;
   }
+  .portada {
+    display: grid;
+    gap: var(--espacio-6);
+  }
+  .portada > * {
+    min-width: 0;
+  }
+  /* Las sugerencias del buscador se abren encima de lo que sigue. */
+  .placa {
+    z-index: 2;
+  }
+  .placa h1 {
+    font-size: clamp(2.25rem, 2rem + 1.2vw, 2.875rem);
+    line-height: 1.02;
+  }
   .bajada {
-    margin: var(--espacio-3) 0 0;
-    color: var(--color-texto-suave);
+    margin: var(--espacio-3) 0 var(--espacio-5);
+    font-size: 1.125rem;
+  }
+  .atajo a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .fecha {
-    margin: var(--espacio-2) 0 0;
-    font-size: 0.875rem;
-    color: var(--color-texto-suave);
-  }
-  h2 {
-    font-size: 1.125rem;
-    margin: 0 0 var(--espacio-3);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
   }
   .promedios {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--espacio-2);
-    margin: 0;
+    margin: var(--espacio-3) 0 0;
   }
-  .promedios dt {
-    font-size: 0.875rem;
+  .promedios > div {
+    position: relative;
+    padding: var(--espacio-3);
+    border-width: 2px;
+  }
+  .promedios > div:has([aria-pressed='true']) {
+    border-color: var(--color-marca);
+  }
+  .promedios button {
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+    font-weight: 600;
+  }
+  .promedios button[aria-pressed='true'] {
+    color: var(--color-marca);
+    font-weight: 800;
+  }
+  /* Todo el recuadro es el botón. */
+  .promedios button::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radio);
+    content: '';
+  }
+  .promedios button:focus-visible {
+    outline: none;
+  }
+  .promedios button:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: 2px;
   }
   .promedios dd {
     margin: 0;
-    font-family: var(--fuente-cifras);
-    font-variant-numeric: tabular-nums;
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: clamp(1.25rem, 1rem + 1.3vw, 1.75rem);
+    line-height: 1.2;
   }
   .estados {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: var(--espacio-2);
+    margin-top: var(--espacio-8);
+    scroll-margin-top: var(--espacio-4);
   }
-  .estados a {
+  .barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+  }
+  .estados ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--espacio-2);
+    margin: var(--espacio-3) 0;
+    padding: 0;
+    list-style: none;
+  }
+  .estados li {
+    position: relative;
     display: flex;
     align-items: center;
-    min-height: var(--objetivo-tactil);
-    padding: var(--espacio-2) var(--espacio-3);
-    border: 1px solid var(--color-borde);
-    border-radius: var(--radio);
-    background: var(--color-superficie);
-    color: var(--color-texto);
-    text-decoration: none;
-    font-weight: 600;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: 56px;
+    padding: var(--espacio-2) var(--espacio-4);
+    box-shadow: none;
+    transition: border-color 0.15s;
   }
-  .estados a:hover {
+  .estados li:hover {
     border-color: var(--color-marca);
+  }
+  .estados li:active {
+    background: var(--color-hundido);
+  }
+  .estados li a {
+    color: var(--color-texto);
+    font-weight: 700;
+    line-height: 1.25;
+    text-decoration: none;
+  }
+  .estados li a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radio);
+    content: '';
+  }
+  .estados li a:focus-visible {
+    outline: none;
+  }
+  .estados li a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+  }
+  .estados[data-producto='regular'] .precio:not([data-de='regular']),
+  .estados[data-producto='premium'] .precio:not([data-de='premium']),
+  .estados[data-producto='diesel'] .precio:not([data-de='diesel']) {
+    display: none;
+  }
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .cierre {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+    margin-top: var(--espacio-8);
+  }
+  @media (min-width: 60rem) {
+    .portada {
+      grid-template-columns: 27rem 1fr;
+      gap: var(--espacio-8);
+      align-items: start;
+    }
+    .placa h1 {
+      margin-top: var(--espacio-4);
+    }
   }
 </style>

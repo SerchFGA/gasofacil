@@ -1,0 +1,196 @@
+---
+// Mapa de México por precio promedio, en SVG generado en servidor. Cada estado va en uno de cinco
+// grupos del mismo tamaño, del más barato al más caro, por producto. Es la versión visual de la
+// lista de estados del inicio, que trae los mismos enlaces y precios: por eso va oculto al lector
+// de pantalla y fuera del tabulador.
+import { CONTORNOS, MAPA_ALTO, MAPA_ANCHO } from '../../lib/mapa-estados';
+import { pesos } from '../../lib/presentacion';
+
+type Producto = 'regular' | 'premium' | 'diesel';
+interface Props {
+  estados: {
+    cve: string;
+    nombre: string;
+    slug: string;
+    precios: Partial<Record<Producto, number>>;
+  }[];
+}
+const { estados } = Astro.props;
+const PRODUCTOS: Producto[] = ['regular', 'premium', 'diesel'];
+const GRUPOS = 5;
+const orden = Object.fromEntries(
+  PRODUCTOS.map((p) => [
+    p,
+    estados
+      .map((e) => e.precios[p])
+      .filter((c): c is number => c !== undefined)
+      .sort((a, b) => a - b),
+  ]),
+) as Record<Producto, number[]>;
+/** Del 1 (más barato) al 5; dos estados con el mismo precio caen en el mismo grupo. */
+const grupo = (p: Producto, c: number | undefined) =>
+  c === undefined ? 0 : Math.floor((orden[p].indexOf(c) / orden[p].length) * GRUPOS) + 1;
+const conPrecio = PRODUCTOS.some((p) => orden[p].length >= GRUPOS);
+---
+
+{conPrecio && (
+  <div class="mapa" aria-hidden="true" data-mapa>
+    <p class="lectura">
+      <span>Toca un estado para ver sus gasolineras</span>
+    </p>
+    <svg viewBox={`-2 -2 ${MAPA_ANCHO + 4} ${MAPA_ALTO + 4}`}>
+      {estados.map(
+        (e) =>
+          CONTORNOS[e.cve] && (
+            <a
+              href={`/gasolineras/${e.slug}/`}
+              tabindex="-1"
+              data-nombre={e.nombre}
+              data-regular={e.precios.regular === undefined ? undefined : pesos(e.precios.regular)}
+              data-premium={e.precios.premium === undefined ? undefined : pesos(e.precios.premium)}
+              data-diesel={e.precios.diesel === undefined ? undefined : pesos(e.precios.diesel)}
+              class={PRODUCTOS.map((p) => `${p}-${grupo(p, e.precios[p])}`).join(' ')}
+            >
+              <path d={CONTORNOS[e.cve]} />
+            </a>
+          ),
+      )}
+    </svg>
+    <p class="leyenda">
+      <span>Más barato</span>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <i style={`background: var(--color-mapa-${n})`}></i>
+      ))}
+      <span>Más caro</span>
+    </p>
+  </div>
+)}
+
+<script>
+  // Con el ratón encima, la línea de arriba dice el estado y su promedio. En el celular el toque
+  // lleva directo al estado.
+  const mapa = document.querySelector<HTMLElement>('[data-mapa]');
+  if (mapa) {
+    const lectura = mapa.querySelector('.lectura span')!;
+    const inicial = lectura.textContent;
+    let actual: SVGAElement | null = null;
+    const decir = () => {
+      const producto = mapa.closest<HTMLElement>('[data-pais]')!.dataset.producto!;
+      lectura.textContent = actual
+        ? `${actual.dataset.nombre}: ${actual.dataset[producto] ?? 'sin promedio'}`
+        : inicial;
+      lectura.classList.toggle('dato', actual !== null);
+    };
+    mapa.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      actual = (e.target as Element).closest<SVGAElement>('a');
+      decir();
+    });
+    mapa.addEventListener('pointerleave', () => {
+      actual = null;
+      decir();
+    });
+    document.addEventListener('gasofacil:combustible', decir);
+  }
+</script>
+
+<style>
+  .mapa {
+    margin-top: var(--espacio-4);
+  }
+  p {
+    margin: 0;
+  }
+  .lectura {
+    min-height: 1.75rem;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .lectura .dato {
+    color: var(--color-texto);
+    font-size: 1.125rem;
+    font-weight: 800;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 644 / 425;
+  }
+  a path {
+    fill: var(--color-mapa-sin);
+    stroke: var(--color-fondo);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+    transition: fill 0.2s;
+  }
+  a:hover path {
+    stroke: var(--color-texto);
+    stroke-width: 2;
+  }
+  .leyenda {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: var(--espacio-2);
+    color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+  }
+  .leyenda span:first-child {
+    margin-right: var(--espacio-2);
+  }
+  .leyenda span:last-child {
+    margin-left: var(--espacio-2);
+  }
+  .leyenda i {
+    width: 1.5rem;
+    height: 0.75rem;
+  }
+</style>
+<style is:global>
+  [data-producto='regular'] .mapa .regular-1 path {
+    fill: var(--color-mapa-1);
+  }
+  [data-producto='regular'] .mapa .regular-2 path {
+    fill: var(--color-mapa-2);
+  }
+  [data-producto='regular'] .mapa .regular-3 path {
+    fill: var(--color-mapa-3);
+  }
+  [data-producto='regular'] .mapa .regular-4 path {
+    fill: var(--color-mapa-4);
+  }
+  [data-producto='regular'] .mapa .regular-5 path {
+    fill: var(--color-mapa-5);
+  }
+  [data-producto='premium'] .mapa .premium-1 path {
+    fill: var(--color-mapa-1);
+  }
+  [data-producto='premium'] .mapa .premium-2 path {
+    fill: var(--color-mapa-2);
+  }
+  [data-producto='premium'] .mapa .premium-3 path {
+    fill: var(--color-mapa-3);
+  }
+  [data-producto='premium'] .mapa .premium-4 path {
+    fill: var(--color-mapa-4);
+  }
+  [data-producto='premium'] .mapa .premium-5 path {
+    fill: var(--color-mapa-5);
+  }
+  [data-producto='diesel'] .mapa .diesel-1 path {
+    fill: var(--color-mapa-1);
+  }
+  [data-producto='diesel'] .mapa .diesel-2 path {
+    fill: var(--color-mapa-2);
+  }
+  [data-producto='diesel'] .mapa .diesel-3 path {
+    fill: var(--color-mapa-3);
+  }
+  [data-producto='diesel'] .mapa .diesel-4 path {
+    fill: var(--color-mapa-4);
+  }
+  [data-producto='diesel'] .mapa .diesel-5 path {
+    fill: var(--color-mapa-5);
+  }
+</style>
