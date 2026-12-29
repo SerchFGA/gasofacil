@@ -19,6 +19,8 @@
     "scripts/ingesta/**",
     "scripts/geografia/**",
     "scripts/directorio/**",
+    "scripts/navegacion/**",
+    "src/lib/navegacion/**",
     "config/**",
     "planeacion/00-fundamentos.md",
     "package.json",

@@ -30,6 +30,18 @@ describe('elegirPuntos', () => {
   it('no lo mueve si el DENUE queda lejos de los dos, aunque quede menos lejos de OpenStreetMap', () => {
     expect(elegir([CNE], [m(0, 45)], [m(60, 60)])).toEqual([]);
   });
+  it('no lo mueve si OpenStreetMap coincide más con la CNE que con el DENUE', () => {
+    expect(elegir([CNE], [m(0, 20)], [m(0, 62)])).toEqual([]);
+  });
+  it('no cuenta dos veces un punto de OpenStreetMap copiado del DENUE', () => {
+    expect(elegir([CNE], [m(0, 45)], [m(0, 45)])).toEqual([]);
+  });
+  it('revisa los alrededores también desde el punto nuevo', () => {
+    expect(elegir([CNE, m(0, 180)], [m(0, 45)], [m(5, 40)])).toEqual([]);
+    expect(elegir([CNE], [m(0, 45), m(0, 180)], [m(5, 40)])).toEqual([]);
+    expect(elegir([CNE], [m(0, 45)], [m(5, 40), m(0, 180)])).toEqual([]);
+    expect(elegir([CNE], [m(0, 45)], [m(5, 40), m(0, -140)])).toEqual([]);
+  });
   it('no lo mueve si hay otra estación u otra gasolinera cerca: podría ser la de enfrente', () => {
     expect(elegir([CNE, m(0, 90)], [m(0, 45)], [m(5, 40)])).toEqual([]);
     expect(elegir([CNE], [m(0, 45), m(0, -60)], [m(5, 40)])).toEqual([]);
@@ -56,6 +68,7 @@ describe('leerOsm', () => {
       { abandoned: 'yes' },
       // Copiada del DENUE: no puede ser una segunda opinión junto al DENUE.
       { source: 'INEGI:DENUE:2026-11' },
+      { 'source:position': 'INEGI' },
     ];
     expect(
       leerOsm({ elements: tags.map((t, i) => nodo(i, m(0, i * 500), t)) }, parametros),
@@ -79,6 +92,10 @@ describe('puntoParaLlegar', () => {
       destino: '19.02497,-98.25162',
       osm: true,
     });
+  });
+  it('el archivo se armó con los parámetros de hoy: si cambia uno, hay que regenerarlo', () => {
+    const de = Object.entries(parametros).filter(([k]) => k.startsWith('NAVEGACION_'));
+    expect(datos.parametros).toEqual(Object.fromEntries(de));
   });
   it('el archivo trae solo coordenadas de México, su licencia y su fecha', () => {
     expect(datos.licencia).toContain('ODbL');

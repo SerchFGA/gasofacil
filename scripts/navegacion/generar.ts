@@ -3,6 +3,8 @@
 //   node scripts/navegacion/generar.ts --sqlite .local/navegacion.db \
 //     --extracto .local/denue/denue-468411.csv.gz --osm <respuesta de Overpass>.json
 //
+// La base sale de `pnpm ingesta --descargar --sqlite .local/navegacion.db`, con el dato del día: la
+// llave es el punto exacto de la CNE.
 // La respuesta de Overpass sale de esta consulta (https://overpass-api.de/api/interpreter):
 //   [out:json][timeout:90];area["ISO3166-1"="MX"][admin_level=2]->.m;
 //   nwr["amenity"="fuel"](area.m);out center tags;
@@ -65,8 +67,11 @@ writeFileSync(
       descripcion:
         'Punto de la CNE y el de OpenStreetMap que lo reemplaza en los enlaces para llegar. Lo arma scripts/navegacion/generar.ts.',
       licencia:
-        '© colaboradores de OpenStreetMap, Open Database License (ODbL) 1.0: https://www.openstreetmap.org/copyright',
+        'Los puntos de reemplazo: © colaboradores de OpenStreetMap, Open Database License (ODbL) 1.0: https://www.openstreetmap.org/copyright. Las llaves son los puntos que publica la CNE.',
       fecha_osm: crudo.osm3s.timestamp_osm_base.slice(0, 10),
+      parametros: Object.fromEntries(
+        Object.entries(n).filter(([k]) => k.startsWith('NAVEGACION_')),
+      ),
       puntos,
     },
     null,

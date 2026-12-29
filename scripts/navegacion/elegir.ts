@@ -13,12 +13,14 @@ export interface UmbralesNavegacion {
   /** Lo que se puede mover el pin: menos no se nota y más es otro lugar. */
   NAVEGACION_MIN_M: number;
   NAVEGACION_MAX_M: number;
-  /** Radio donde se busca la única unidad del DENUE, desde el punto medio para no favorecer a nadie. */
+  /** Radio, desde los dos puntos, donde se busca la única unidad del DENUE. */
   NAVEGACION_TESTIGO_M: number;
   /** Lo más lejos que puede quedar el DENUE del punto de OpenStreetMap para decir que coinciden. */
   NAVEGACION_ACUERDO_M: number;
   /** Un nodo a esta distancia de un polígono es la misma gasolinera dibujada dos veces. */
   NAVEGACION_REPETIDO_M: number;
+  /** Más cerca que esto del DENUE es una copia suya, no otra opinión. */
+  NAVEGACION_COPIA_M: number;
   /** Cuánto más cerca de OpenStreetMap que de la CNE tiene que estar el DENUE. */
   NAVEGACION_VENTAJA_M: number;
 }
@@ -66,7 +68,8 @@ export function leerOsm(
     if (t.access === 'private' || t.access === 'no' || t.disused === 'yes' || t.abandoned === 'yes')
       continue;
     // Copiada del INEGI: junto al DENUE sería la misma fuente contada dos veces.
-    if (/INEGI|DENUE/i.test(t.source ?? '')) continue;
+    if (Object.entries(t).some(([k, v]) => k.startsWith('source') && /INEGI|DENUE/i.test(v)))
+      continue;
     const p = e.center ?? e;
     if (p.lat === undefined || p.lon === undefined) continue;
     (e.type === 'node' ? nodos : areas).push({ lat: p.lat, lon: p.lon });
@@ -85,15 +88,22 @@ export function elegirPuntos(
   return fuentes.cne.flatMap((e) => {
     const [o, ...otras] = osm.cerca(e, u.NAVEGACION_AISLADA_M);
     if (!o || otras.length > 0) return [];
+    if (osm.cerca(o, u.NAVEGACION_AISLADA_M).length !== 1) return [];
     if (cne.cerca(e, u.NAVEGACION_AISLADA_M).length !== 1) return [];
     if (cne.cerca(o, u.NAVEGACION_AISLADA_M).length !== 1) return [];
     const movida = distancia(e, o);
     if (movida < u.NAVEGACION_MIN_M || movida > u.NAVEGACION_MAX_M) return [];
-    const medio = { lat: (e.lat + o.lat) / 2, lon: (e.lon + o.lon) / 2 };
-    const testigos = denue.cerca(medio, u.NAVEGACION_TESTIGO_M);
+    const testigos = [
+      ...new Set([
+        ...denue.cerca(e, u.NAVEGACION_TESTIGO_M),
+        ...denue.cerca(o, u.NAVEGACION_TESTIGO_M),
+      ]),
+    ];
     if (testigos.length !== 1) return [];
     const acuerdo = distancia(o, testigos[0]!);
-    if (acuerdo > u.NAVEGACION_ACUERDO_M) return [];
+    if (acuerdo > u.NAVEGACION_ACUERDO_M || acuerdo < u.NAVEGACION_COPIA_M) return [];
+    // Dos de tres: el par que más coincide tiene que ser OpenStreetMap con el DENUE.
+    if (acuerdo >= movida) return [];
     const ventaja = distancia(e, testigos[0]!) - acuerdo;
     return ventaja >= u.NAVEGACION_VENTAJA_M ? [{ cne: e, osm: o }] : [];
   });
