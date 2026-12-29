@@ -212,7 +212,8 @@ const COMBUSTIBLES = [
           zonas.map(async (z) => {
             const r = await fetch(`/cerca/${z}.json`, {
               credentials: 'omit',
-              signal: AbortSignal.timeout(espera),
+              // Sin tope en navegadores viejos que no lo tienen, en lugar de fallar siempre.
+              signal: AbortSignal.timeout?.(espera),
             });
             if (!r.ok) throw new Error('zona');
             return (await r.json()) as RespuestaZona;
