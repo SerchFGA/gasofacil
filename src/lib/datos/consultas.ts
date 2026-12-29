@@ -249,6 +249,30 @@ WHERE ambito = 'estado' AND clave IN (SELECT cve_ent FROM entidades WHERE cve_en
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND n > 1 AND promedio IS NOT NULL`,
 
+  // Sitemaps (T-010): las activas de un estado con su último cambio de precio, por el índice de
+  // municipio. Qué se indexa lo decide `esIndexable`, la misma regla de la ficha.
+  sitemapFichas: `
+SELECT e.permiso, e.cve_mun, e.tipo_vial, e.calle, e.numero,
+       en.slug AS estado_slug, m.slug AS municipio_slug,
+       (SELECT MAX(p.desde) FROM precios_actuales p
+        WHERE p.place_id = e.place_id AND ${VIGENTE}) AS cambio
+FROM estaciones_publicas e
+JOIN entidades en ON en.cve_ent = e.cve_ent
+JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+WHERE e.cve_ent = ?1 AND e.baja IS NULL
+ORDER BY e.place_id`,
+
+  // Estados y municipios con algún precio vigente. Lee las del país por índice, una vez por caché.
+  sitemapGeografia: `
+SELECT en.slug AS estado_slug, m.slug AS municipio_slug, MAX(p.desde) AS cambio
+FROM entidades en
+CROSS JOIN municipios m ON m.cve_ent = en.cve_ent
+CROSS JOIN estaciones_ubicacion e ON e.cve_ent = m.cve_ent AND e.cve_mun = m.cve_mun AND e.baja IS NULL
+CROSS JOIN precios_actuales p ON p.place_id = e.place_id AND ${VIGENTE}
+WHERE en.cve_ent BETWEEN '01' AND '32'
+GROUP BY en.cve_ent, m.cve_mun
+ORDER BY en.slug, m.slug`,
+
   // Los municipios con gasolineras para el buscador, por la llave de los agregados del día: no
   // recorre estaciones. Uno que solo venda diésel no sale aquí; se llega por la página del estado.
   lugares: `

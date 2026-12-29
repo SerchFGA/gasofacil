@@ -4,14 +4,14 @@
       "startServerCommand": "pnpm sembrar && pnpm preview",
       "url": [
         "http://localhost:4321/",
+        "http://localhost:4321/cerca/",
         "http://localhost:4321/gasolineras/baja-california/",
         "http://localhost:4321/gasolineras/baja-california/tijuana/",
         "http://localhost:4321/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/"
       ],
       "numberOfRuns": 1,
       "settings": {
-        "onlyCategories": ["performance", "accessibility", "seo", "best-practices"],
-        "skipAudits": ["is-crawlable"]
+        "onlyCategories": ["performance", "accessibility", "seo", "best-practices"]
       }
     },
     "assert": {

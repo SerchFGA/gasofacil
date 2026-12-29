@@ -15,7 +15,7 @@ async function sinViolaciones(page: Page) {
 
 test('el inicio lista los estados, dice la fecha del dato y pasa axe', async ({ page }) => {
   const r = await page.goto('/');
-  expect(r!.headers()['x-robots-tag']).toBe('noindex');
+  expect(r!.headers()['x-robots-tag']).toBeUndefined();
   await expect(page).toHaveTitle(/gasofacil/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-MX');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -64,8 +64,8 @@ test('la tendencia del municipio sigue al combustible elegido, y su tabla trae c
 test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ page }) => {
   const r = await page.goto(FICHA);
   expect(r!.status()).toBe(200);
-  expect(r!.headers()['x-robots-tag']).toBe('noindex');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  expect(r!.headers()['x-robots-tag']).toBeUndefined();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gasolinera Av. Juarez 107');
   await expect(page.locator('.letrero').getByText('$23.09')).toBeVisible();
   await expect(page.getByText(/Dato de la CNE del 23 de diciembre de 2026/)).toBeVisible();
@@ -271,4 +271,56 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   await page.goto('/gasolineras/jalisco/guadalajara/');
   await expect(page.locator('ol.lista').getByText('Fraccionamiento Arcos')).toBeVisible();
   await expect(page.getByText('1 estación en Guadalajara, Jalisco')).toBeVisible();
+});
+
+test('sin calle, con parámetros o inexistente no se indexa (RN-05)', async ({ page }) => {
+  const robots = () => page.locator('meta[name="robots"]').getAttribute('content');
+  await page.goto('/gasolineras/baja-california/tecate/gasolinera-pl-9012-exp-es-2016/');
+  expect(await robots()).toBe('noindex,follow');
+  await page.goto(`${MUNICIPIO}?producto=diesel`);
+  expect(await robots()).toBe('noindex,follow');
+  expect((await page.goto('/no-existe/'))!.status()).toBe(404);
+  expect(await robots()).toBe('noindex,follow');
+});
+
+test('robots.txt lleva al índice, y lo que anuncian los sitemaps responde 200, es canónico y se indexa (RF-009)', async ({
+  request,
+}) => {
+  const locs = (xml: string) =>
+    [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname);
+  expect(await (await request.get('/robots.txt')).text()).toContain(
+    'Sitemap: https://gasofacil.mx/sitemap.xml',
+  );
+  const indice = await request.get('/sitemap.xml');
+  expect(indice.headers()['content-type']).toContain('application/xml');
+  const partes = locs(await indice.text());
+  expect(partes).toContain('/sitemap-estaciones-02.xml');
+  const rutas: string[] = [];
+  for (const p of partes) {
+    const r = await request.get(p);
+    expect(r.status(), p).toBe(200);
+    rutas.push(...locs(await r.text()));
+  }
+  expect(new Set(rutas).size).toBe(rutas.length);
+  expect(rutas).toEqual(expect.arrayContaining(['/', '/cerca/', ESTADO, MUNICIPIO, FICHA]));
+  // Una de cada tres basta para no alargar la prueba; las primeras traen inicio, estado y municipio.
+  for (const ruta of rutas.filter((_, i) => i < 6 || i % 3 === 0)) {
+    const r = await request.get(ruta, { maxRedirects: 0 });
+    expect(r.status(), ruta).toBe(200);
+    expect(r.headers()['x-robots-tag'], ruta).toBeUndefined();
+    const html = await r.text();
+    expect(html, ruta).toContain('content="index,follow"');
+    expect(html, ruta).toContain(`<link rel="canonical" href="https://gasofacil.mx${ruta}"`);
+  }
+  expect((await request.get('/sitemap-estaciones-99.xml')).status()).toBe(404);
+  expect((await request.get('/sitemap.xml?a=1', { maxRedirects: 0 })).status()).toBe(301);
+});
+
+test('solo «cerca de mí» puede pedir la ubicación (RN-06)', async ({ request }) => {
+  const politica = async (r: string) => (await request.get(r)).headers()['permissions-policy'];
+  expect(await politica('/cerca/')).toContain('geolocation=(self)');
+  for (const r of ['/', FICHA, '/lugares.json'])
+    expect(await politica(r), r).toContain('geolocation=()');
+  const r301 = await request.get('/cerca/?a=1', { maxRedirects: 0 });
+  expect(r301.headers()['x-content-type-options']).toBe('nosniff');
 });
