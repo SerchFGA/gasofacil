@@ -11,7 +11,12 @@ const COMBUSTIBLES = [
 ] as const;
 ---
 
-<div class="cerca" data-cerca data-radio={parametros.CERCA_RADIO_KM}>
+<div
+  class="cerca"
+  data-cerca
+  data-radio={parametros.CERCA_RADIO_KM}
+  data-espera={parametros.CERCA_ESPERA_MS}
+>
   <section class="placa" aria-labelledby="titulo">
     <h1 id="titulo">Gasolineras cerca de mí</h1>
     <p class="bajada">
@@ -103,6 +108,9 @@ const COMBUSTIBLES = [
     let estaciones: EstacionZona[] = [];
     // Volver a tocar mientras el permiso sigue sin contestar empieza otra; la anterior ya no cuenta.
     let busqueda = 0;
+    const espera = Number(raiz.dataset.espera);
+    /** Si alguien ya usa el buscador no se le quita, aunque se mueva: perdería el foco y el teclado. */
+    const escribiendo = () => $('.abajo').contains(document.activeElement);
 
     const elegir = (c: string | null) => {
       if (c !== 'regular' && c !== 'premium' && c !== 'diesel') return;
@@ -124,7 +132,7 @@ const COMBUSTIBLES = [
       punto = null;
       estaciones = [];
       // Si había lista, el buscador sale de la página un cuadro y vuelve arriba: no se desliza.
-      if (!resultado.hidden) raiz.classList.add('buscando');
+      if (!resultado.hidden && !escribiendo()) raiz.classList.add('buscando');
       resultado.hidden = true;
       requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('buscando')));
       decir(texto);
@@ -164,7 +172,7 @@ const COMBUSTIBLES = [
       new Promise<GeolocationPosition>((bien, mal) => {
         navigator.geolocation.getCurrentPosition(bien, mal, {
           enableHighAccuracy: false,
-          timeout: 10_000,
+          timeout: espera,
           maximumAge: 0,
         });
       });
@@ -195,16 +203,17 @@ const COMBUSTIBLES = [
       const zonas = zonasDe(aqui.lat, aqui.lon);
       if (!zonas) return fallar('gasofacil solo tiene datos de México, y parece que estás fuera.');
       // Hasta aquí el buscador sigue a la mano: el aviso de permiso puede quedarse sin contestar.
-      // Si alguien ya escribe en él, no se le quita.
-      if (!raiz!.querySelector('.abajo')!.contains(document.activeElement))
-        raiz!.classList.add('buscando');
+      if (!escribiendo()) raiz!.classList.add('buscando');
       // Sin `disabled`, para que el foco no se pierda mientras bajan los precios.
       boton.setAttribute('aria-disabled', 'true');
       decir('Buscando los precios de tu zona…');
       try {
         const partes = await Promise.all(
           zonas.map(async (z) => {
-            const r = await fetch(`/cerca/${z}.json`, { credentials: 'omit' });
+            const r = await fetch(`/cerca/${z}.json`, {
+              credentials: 'omit',
+              signal: AbortSignal.timeout(espera),
+            });
             if (!r.ok) throw new Error('zona');
             return (await r.json()) as RespuestaZona;
           }),

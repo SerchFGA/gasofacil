@@ -330,7 +330,9 @@ test('con el aviso de permiso sin contestar sigue el buscador, y se puede volver
     const original = Geolocation.prototype.getCurrentPosition;
     let veces = 0;
     Geolocation.prototype.getCurrentPosition = function (...a) {
+      // La primera contesta tarde, cuando la segunda ya dio la lista.
       if (++veces > 1) original.apply(this, a);
+      else (window as unknown as { tarde: () => void }).tarde = () => a[1]?.({ code: 1 } as never);
     };
   });
   await page.goto('/cerca/');
@@ -341,6 +343,41 @@ test('con el aviso de permiso sin contestar sigue el buscador, y se puede volver
   await expect(boton).not.toHaveAttribute('aria-disabled', 'true');
   await boton.click();
   await expect(filas(page)).toHaveCount(20);
+  await page.evaluate(() => (window as unknown as { tarde: () => void }).tarde());
+  await page.waitForTimeout(100);
+  await expect(filas(page).first()).toBeVisible();
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('la más barata primero');
+});
+
+test('un error no le quita el teclado a quien ya escribe su municipio', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/cerca/');
+  const boton = page.getByRole('button', { name: BOTON });
+  await boton.click();
+  await expect(filas(page)).toHaveCount(20);
+  await page.evaluate(() => {
+    Geolocation.prototype.getCurrentPosition = (_bien, mal) =>
+      void setTimeout(() => mal?.({ code: 3 } as never), 1500);
+  });
+  await boton.click();
+  await page.getByRole('combobox').fill('Zapo');
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('tardó demasiado');
+  await page.waitForTimeout(100);
+  await expect(page.getByRole('combobox')).toBeFocused();
+});
+
+test('si la red se cuelga lo dice y devuelve el buscador', async ({ page, context }) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/cerca/');
+  await page.route('**/cerca/*.json', () => {});
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(page.locator('[data-cerca] > [role=status]')).toContainText('Revisa tu conexión', {
+    timeout: 15_000,
+  });
+  await expect(page.getByRole('combobox')).toBeVisible();
 });
 
 test('cambiar de combustible mientras bajan los precios no corta la búsqueda', async ({
