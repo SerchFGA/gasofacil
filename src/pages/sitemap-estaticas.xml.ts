@@ -1,4 +1,4 @@
-// Páginas sin dato propio en la ruta: el inicio, «cerca de mí» y las guías de facturación, con la
+// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora y las guías de facturación, con la
 // fecha en que se verificó cada una.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
@@ -18,7 +18,13 @@ export const GET: APIRoute = (contexto) =>
         .sort()
         .at(-1) ?? null;
     return urlset(
-      [{ ruta: '/' }, { ruta: '/cerca/' }, { ruta: '/facturacion/', cambio: ultima }, ...guias],
+      [
+        { ruta: '/' },
+        { ruta: '/cerca/' },
+        { ruta: '/calculadora/' },
+        { ruta: '/facturacion/', cambio: ultima },
+        ...guias,
+      ],
       sitio,
     );
   });

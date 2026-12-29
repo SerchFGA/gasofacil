@@ -1,0 +1,363 @@
+---
+// Calculadora de llenar el tanque (T-011, RF-008): litros por el promedio de la zona elegida. Los
+// promedios de cada estado ya van en la tabla; con JS se ajusta sin pedir nada al servidor, y los
+// litros y el combustible se recuerdan en el teléfono con las mismas llaves del resto del sitio.
+import Datos from '../layouts/Datos.astro';
+import FuenteCNE from '../components/ui/FuenteCNE.astro';
+import parametros from '../../config/parametros.json';
+import {
+  leerEntidades,
+  leerFechaDato,
+  leerPromedioEstados,
+  leerPromedioPais,
+} from '../lib/datos/consultas';
+import { baseDatos, cachear } from '../lib/datos/entorno';
+import { fechaLarga, pesos } from '../lib/presentacion';
+import { calculadoraLd } from '../lib/seo/jsonld';
+import { descripcionCalculadora, TITULO_CALCULADORA } from '../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [entidades, fecha, pais, porEstado] = await Promise.all([
+  leerEntidades(db),
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  leerPromedioEstados(db),
+]);
+cachear(Astro, []);
+
+const litros = parametros.LITROS_TANQUE_REFERENCIA;
+const PRODUCTOS = [
+  { id: 'regular', nombre: 'Regular' },
+  { id: 'premium', nombre: 'Premium' },
+  { id: 'diesel', nombre: 'Diésel' },
+] as const;
+const costo = (c: number | undefined) => (c === undefined ? 'Sin dato' : pesos(c * litros));
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+---
+
+<Datos
+  titulo={TITULO_CALCULADORA}
+  descripcion={descripcionCalculadora(litros, pais.regular, fecha)}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Calculadora', ruta: '/calculadora/' },
+  ]}
+  ld={[calculadoraLd(sitio)]}
+>
+  <div class="pagina" data-calculadora>
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">¿Cuánto cuesta llenar el tanque?</h1>
+      <p class="precio total" data-total>
+        {costo(pais.regular)}
+      </p>
+      <p>
+        <span data-litros>{litros}</span> litros de <span data-combustible>regular</span> al precio
+        promedio de <span data-lugar>México</span>
+        <span data-unitario>
+          {pais.regular !== undefined && `: ${pesos(pais.regular)} por litro`}
+        </span>
+        .
+      </p>
+      {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
+      <p class="ir" data-ir hidden>
+        <a class="boton principal" href="/">
+          Ver la más barata
+        </a>
+      </p>
+    </section>
+
+    <section class="tarjeta controles con-js" aria-label="Ajusta la cuenta">
+      <div class="litros">
+        <label for="litros">Litros</label>
+        {/* Los topes son los del control de Tanque: de una moto grande a una camioneta. */}
+        <input
+          class="campo"
+          id="litros"
+          type="number"
+          inputmode="numeric"
+          min="10"
+          max="120"
+          step="1"
+          value={litros}
+        />
+        <input
+          id="deslizador"
+          type="range"
+          min="10"
+          max="120"
+          step="1"
+          value={litros}
+          aria-label="Ajustar litros"
+        />
+      </div>
+      <div class="opciones" role="group" aria-label="Combustible">
+        {PRODUCTOS.map((p) => (
+          <button
+            type="button"
+            data-elegir={p.id}
+            aria-pressed={p.id === 'regular' ? 'true' : 'false'}
+          >
+            {p.nombre}
+          </button>
+        ))}
+      </div>
+      <div>
+        <label for="zona">Zona</label>
+        <select class="campo" id="zona" autocomplete="off">
+          <option
+            value=""
+            data-regular={pais.regular}
+            data-premium={pais.premium}
+            data-diesel={pais.diesel}
+          >
+            Todo México
+          </option>
+          {entidades.map((e) => (
+            <option value={e.slug}>{e.nombre}</option>
+          ))}
+        </select>
+      </div>
+      <p class="solo-lector" role="status" data-aviso></p>
+    </section>
+
+    <section aria-labelledby="estados">
+      <h2 id="estados">Lo que cuesta en cada estado</h2>
+      <table class="tarjeta">
+        <caption>
+          {/* En una pieza: el compilador quita los espacios entre etiquetas dentro de la tabla. */}
+          <span data-cuenta>{`${litros} litros de regular`}</span>, al promedio de cada estado.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Estado</th>
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entidades.map((e) => (
+            <tr
+              data-estado={e.slug}
+              data-regular={porEstado[e.cve]?.regular}
+              data-premium={porEstado[e.cve]?.premium}
+              data-diesel={porEstado[e.cve]?.diesel}
+            >
+              <th scope="row">
+                <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a>
+              </th>
+              <td class="precio">{costo(porEstado[e.cve]?.regular)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+    <FuenteCNE fecha={fecha ?? ''} />
+  </div>
+</Datos>
+
+<script>
+  import { pesos } from '../lib/presentacion';
+
+  const NOMBRES: Record<string, string> = {
+    regular: 'regular',
+    premium: 'premium',
+    diesel: 'diésel',
+  };
+  const raiz = document.querySelector<HTMLElement>('[data-calculadora]')!;
+  const campo = raiz.querySelector<HTMLInputElement>('#litros')!;
+  const deslizador = raiz.querySelector<HTMLInputElement>('#deslizador')!;
+  // Los tipos de Workers redefinen `Element` y chocan con el de <select>.
+  const zona = raiz.querySelector('#zona') as unknown as HTMLSelectElement;
+  const filas = [...raiz.querySelectorAll<HTMLElement>('tr[data-estado]')];
+  const pon = (sel: string, texto: string) =>
+    raiz.querySelectorAll(sel).forEach((n) => (n.textContent = texto));
+  const leer = (llave: string) => {
+    try {
+      return localStorage.getItem(llave);
+    } catch {
+      return null; // Sin almacenamiento la cuenta vale solo en esta visita.
+    }
+  };
+  const guardar = (llave: string, valor: string) => {
+    try {
+      localStorage.setItem(llave, valor);
+    } catch {
+      // Igual que arriba.
+    }
+  };
+  const [min, max] = [Number(campo.min), Number(campo.max)];
+  const cabe = (n: number) => Number.isInteger(n) && n >= min && n <= max;
+
+  let litros = Number(campo.defaultValue);
+  let producto = 'regular';
+
+  function pintar() {
+    const costo = (n: HTMLElement) => {
+      const c = n.dataset[producto];
+      return c === undefined ? 'Sin dato' : pesos(Number(c) * litros);
+    };
+    const fila = filas.find((f) => f.dataset.estado === zona.value);
+    const origen = fila ?? zona.options[0]!;
+    const lugar = fila ? zona.selectedOptions[0]!.text.trim() : 'México';
+    const c = origen.dataset[producto];
+    pon('[data-total]', costo(origen));
+    pon('[data-litros]', String(litros));
+    pon('[data-combustible]', NOMBRES[producto]!);
+    pon('[data-cuenta]', `${litros} litros de ${NOMBRES[producto]}`);
+    pon('[data-lugar]', lugar);
+    pon('[data-unitario]', c === undefined ? '' : `: ${pesos(Number(c))} por litro`);
+    for (const f of filas) f.querySelector('td')!.textContent = costo(f);
+    raiz
+      .querySelectorAll<HTMLElement>('[data-elegir]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.elegir === producto)));
+    deslizador.value = String(litros);
+    deslizador.setAttribute('aria-valuetext', `${litros} litros`);
+    const ir = raiz.querySelector<HTMLElement>('[data-ir]')!;
+    ir.hidden = !fila;
+    if (fila) {
+      const enlace = ir.querySelector('a')!;
+      enlace.href = `/gasolineras/${zona.value}/`;
+      enlace.textContent = `Ver la más barata en ${lugar}`;
+    }
+  }
+  // El total se anuncia al terminar de ajustar, no en cada paso del deslizador.
+  const anunciar = () =>
+    pon('[data-aviso]', `Total: ${raiz.querySelector('[data-total]')!.textContent!.trim()}`);
+
+  raiz.addEventListener('input', (e) => {
+    if (e.target === zona) return;
+    const n = Number((e.target as HTMLInputElement).value);
+    if (!cabe(n)) return; // A medio escribir se queda la última cuenta buena.
+    litros = n;
+    if (e.target === deslizador) campo.value = String(n);
+    guardar('gasofacil:litros', String(n));
+    pintar();
+  });
+  raiz.addEventListener('change', (e) => {
+    if (e.target === campo) {
+      const n = Math.round(Number(campo.value));
+      if (campo.value !== '' && Number.isFinite(n)) litros = Math.min(max, Math.max(min, n));
+      campo.value = String(litros);
+      guardar('gasofacil:litros', campo.value);
+    }
+    pintar();
+    anunciar();
+  });
+  raiz.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLElement>('[data-elegir]');
+    if (!boton) return;
+    producto = boton.dataset.elegir!;
+    guardar('gasofacil:combustible', producto);
+    pintar();
+    anunciar();
+  });
+
+  const antes = Number(leer('gasofacil:litros'));
+  if (cabe(antes)) litros = antes;
+  campo.value = String(litros);
+  const combustible = leer('gasofacil:combustible');
+  if (combustible && combustible in NOMBRES) producto = combustible;
+  pintar();
+</script>
+
+<style>
+  p {
+    margin: 0;
+  }
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  .total {
+    margin: var(--espacio-2) 0;
+    font-size: clamp(2.75rem, 2.2rem + 3vw, 4rem);
+    line-height: 1.1;
+  }
+  .fecha {
+    margin-top: var(--espacio-2);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .ir {
+    display: flex;
+    margin-top: var(--espacio-4);
+  }
+  .controles {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  label {
+    font-weight: 700;
+  }
+  select {
+    display: block;
+    margin-top: var(--espacio-1);
+    font: inherit;
+  }
+  .litros {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 var(--espacio-4);
+    align-items: center;
+  }
+  .litros label {
+    grid-column: 1 / -1;
+    margin-bottom: var(--espacio-1);
+  }
+  .litros .campo {
+    width: 5.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  #deslizador {
+    width: 100%;
+    height: var(--objetivo-tactil);
+    margin: 0;
+    accent-color: var(--color-marca);
+    cursor: pointer;
+  }
+  table {
+    width: 100%;
+    margin-top: var(--espacio-3);
+    padding: var(--espacio-2) var(--espacio-4);
+    border-spacing: 0;
+  }
+  caption {
+    padding-bottom: var(--espacio-2);
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+    text-align: left;
+  }
+  th {
+    font-weight: 600;
+    text-align: left;
+  }
+  th:last-child,
+  td {
+    text-align: right;
+  }
+  thead th {
+    padding: var(--espacio-2) 0;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  tbody > tr > * {
+    border-top: 1px solid var(--color-borde);
+  }
+  tbody a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+  }
+  td {
+    white-space: nowrap;
+  }
+</style>

@@ -82,3 +82,14 @@ export function tituloGuia(marca: string): string {
 
 export const descripcionGuia = (marca: string, plazo: string | null) =>
   `Factura tu carga en ${marca}: portal oficial, datos que pide y pasos.${plazo ? ` Plazo: ${plazo.toLowerCase()}.` : ''} Verificado en el sitio de la marca.`;
+
+export const TITULO_CALCULADORA = `¿Cuánto cuesta llenar el tanque? Calculadora${MARCA}`;
+
+export const descripcionCalculadora = (
+  litros: number,
+  centavos: number | undefined,
+  fecha: string | null,
+) =>
+  centavos !== undefined && fecha
+    ? `Llenar ${litros} litros de regular cuesta ${pesos(centavos * litros)} en promedio en México al ${fechaLarga(fecha)}. Calcula el tuyo por estado y combustible.`
+    : 'Calcula cuánto cuesta llenar tu tanque de regular, premium o diésel con el precio promedio de tu estado.';
