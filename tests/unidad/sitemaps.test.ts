@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import parametros from '../../config/parametros.json';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import { leerFichasSitemap, leerGeografiaSitemap } from '../../src/lib/datos/sitemaps';
-import { politicaPermisos } from '../../src/lib/seo/cabeceras';
+import { cabecerasDe, politicaPermisos } from '../../src/lib/seo/cabeceras';
 import { indiceSitemaps, urlset } from '../../src/lib/seo/sitemaps';
 import { d1Binding } from './apoyo/d1-binding';
 
@@ -87,7 +87,7 @@ describe('fichas de un estado', () => {
 });
 
 describe('geografía', () => {
-  it('estados y municipios con estaciones; el estado lleva el cambio más nuevo de los suyos', async () => {
+  it('estados y municipios con algún precio; el estado lleva el cambio más nuevo de los suyos', async () => {
     db.exec("UPDATE precios_actuales SET desde = '2026-12-16'");
     db.exec("UPDATE precios_actuales SET desde = '2026-12-22' WHERE place_id = 11");
     db.exec(
@@ -100,6 +100,12 @@ describe('geografía', () => {
       { ruta: '/gasolineras/baja-california/tijuana/', cambio: '2026-12-16' },
     ]);
     expect(g.map((x) => x.ruta)).not.toContain('/gasolineras/baja-california/vacio/');
+    // Con estaciones pero sin precio vigente sería una página delgada.
+    db.exec(`UPDATE precios_actuales SET ausente_desde = '2026-12-23' WHERE place_id IN
+      (SELECT place_id FROM estaciones WHERE cve_ent = '02' AND cve_mun = '003')`);
+    expect((await leerGeografiaSitemap(d1 as never)).map((x) => x.ruta)).not.toContain(
+      '/gasolineras/baja-california/tecate/',
+    );
   });
 });
 
@@ -108,5 +114,13 @@ describe('permiso de ubicación', () => {
     expect(politicaPermisos('/cerca/')).toContain('geolocation=(self)');
     for (const r of ['/', '/gasolineras/jalisco/', '/cerca/20_-101.json', '/no-existe/'])
       expect(politicaPermisos(r), r).toContain('geolocation=()');
+  });
+});
+
+describe('cabeceras', () => {
+  it('sin indexar, toda respuesta lleva noindex; indexable, ninguna', () => {
+    expect(cabecerasDe('/', false)['X-Robots-Tag']).toBe('noindex');
+    expect(cabecerasDe('/', true)).not.toHaveProperty('X-Robots-Tag');
+    expect(cabecerasDe('/', true)['Content-Security-Policy']).toBe("frame-ancestors 'none'");
   });
 });

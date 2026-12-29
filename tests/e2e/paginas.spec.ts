@@ -283,7 +283,7 @@ test('sin calle, con parámetros o inexistente no se indexa (RN-05)', async ({ p
   expect(await robots()).toBe('noindex,follow');
 });
 
-test('robots.txt lleva al índice, y todo lo que anuncian los sitemaps responde 200 y se indexa (RF-009)', async ({
+test('robots.txt lleva al índice, y lo que anuncian los sitemaps responde 200, es canónico y se indexa (RF-009)', async ({
   request,
 }) => {
   const locs = (xml: string) =>
@@ -307,7 +307,10 @@ test('robots.txt lleva al índice, y todo lo que anuncian los sitemaps responde 
   for (const ruta of rutas.filter((_, i) => i < 6 || i % 3 === 0)) {
     const r = await request.get(ruta, { maxRedirects: 0 });
     expect(r.status(), ruta).toBe(200);
-    expect(await r.text(), ruta).toContain('content="index,follow"');
+    expect(r.headers()['x-robots-tag'], ruta).toBeUndefined();
+    const html = await r.text();
+    expect(html, ruta).toContain('content="index,follow"');
+    expect(html, ruta).toContain(`<link rel="canonical" href="https://gasofacil.mx${ruta}"`);
   }
   expect((await request.get('/sitemap-estaciones-99.xml')).status()).toBe(404);
   expect((await request.get('/sitemap.xml?a=1', { maxRedirects: 0 })).status()).toBe(301);
@@ -316,5 +319,8 @@ test('robots.txt lleva al índice, y todo lo que anuncian los sitemaps responde 
 test('solo «cerca de mí» puede pedir la ubicación (RN-06)', async ({ request }) => {
   const politica = async (r: string) => (await request.get(r)).headers()['permissions-policy'];
   expect(await politica('/cerca/')).toContain('geolocation=(self)');
-  for (const r of ['/', FICHA]) expect(await politica(r), r).toContain('geolocation=()');
+  for (const r of ['/', FICHA, '/lugares.json'])
+    expect(await politica(r), r).toContain('geolocation=()');
+  const r301 = await request.get('/cerca/?a=1', { maxRedirects: 0 });
+  expect(r301.headers()['x-content-type-options']).toBe('nosniff');
 });

@@ -43,15 +43,15 @@ export async function leerFichasSitemap(db: BaseDatos, ent: string): Promise<Ent
     }));
 }
 
-/** Estados y municipios con estaciones activas, cada uno con su último cambio de precio. */
+/** Estados y municipios con algún precio vigente, cada uno con su último cambio de precio. */
 export async function leerGeografiaSitemap(db: BaseDatos): Promise<EntradaSitemap[]> {
   const { results } = await db
     .prepare(CONSULTAS_SITIO.sitemapGeografia)
-    .all<{ estado_slug: string; municipio_slug: string; cambio: string | null }>();
-  const estados = new Map<string, { cambio: string | null; municipios: EntradaSitemap[] }>();
+    .all<{ estado_slug: string; municipio_slug: string; cambio: string }>();
+  const estados = new Map<string, { cambio: string; municipios: EntradaSitemap[] }>();
   for (const f of results) {
-    const e = estados.get(f.estado_slug) ?? { cambio: null, municipios: [] };
-    if (f.cambio && (!e.cambio || f.cambio > e.cambio)) e.cambio = f.cambio;
+    const e = estados.get(f.estado_slug) ?? { cambio: f.cambio, municipios: [] };
+    if (f.cambio > e.cambio) e.cambio = f.cambio;
     e.municipios.push({
       ruta: `/gasolineras/${f.estado_slug}/${f.municipio_slug}/`,
       cambio: f.cambio,

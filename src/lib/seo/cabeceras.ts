@@ -3,3 +3,13 @@
 export function politicaPermisos(ruta: string): string {
   return `geolocation=(${ruta === '/cerca/' ? 'self' : ''}), camera=(), microphone=(), payment=()`;
 }
+
+/** Cabeceras de toda respuesta del Worker. Sin indexar, `noindex` también en lo que no es HTML. */
+export function cabecerasDe(ruta: string, indexable: boolean): Record<string, string> {
+  return {
+    ...(indexable ? {} : { 'X-Robots-Tag': 'noindex' }),
+    'Permissions-Policy': politicaPermisos(ruta),
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+  };
+}

@@ -4,14 +4,12 @@
 // ninguna página se puede meter en el marco de otro sitio.
 import { defineMiddleware } from 'astro:middleware';
 import parametros from '../config/parametros.json';
-import { politicaPermisos } from './lib/seo/cabeceras';
+import { cabecerasDe } from './lib/seo/cabeceras';
 
 export const onRequest = defineMiddleware(async (contexto, siguiente) => {
   const ruta = contexto.url.pathname;
   const respuesta = await siguiente();
-  if (!parametros.SITIO_INDEXABLE) respuesta.headers.set('X-Robots-Tag', 'noindex');
-  respuesta.headers.set('Permissions-Policy', politicaPermisos(ruta));
-  respuesta.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
-  respuesta.headers.set('X-Content-Type-Options', 'nosniff');
+  for (const [nombre, valor] of Object.entries(cabecerasDe(ruta, parametros.SITIO_INDEXABLE)))
+    respuesta.headers.set(nombre, valor);
   return respuesta;
 });

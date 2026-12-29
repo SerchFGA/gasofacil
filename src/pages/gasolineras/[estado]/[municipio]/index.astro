@@ -150,9 +150,12 @@ const migas = [
   { nombre: estado.nombre, ruta: `/gasolineras/${estado.slug}/` },
   { nombre: municipio.nombre, ruta: base },
 ];
-// Solo la vista por omisión se indexa; las variantes con parámetros apuntan a ella.
+// Solo la vista por omisión se indexa, y solo si hay algún precio: las variantes con parámetros
+// apuntan a ella. La misma regla que el sitemap de geografía.
 const indexar =
-  parametros.SITIO_INDEXABLE && Astro.url.search === '' && pagina.estaciones.length > 0;
+  parametros.SITIO_INDEXABLE &&
+  Astro.url.search === '' &&
+  pagina.estaciones.some((e) => (e.regular ?? e.premium ?? e.diesel) !== null);
 ---
 
 <Datos

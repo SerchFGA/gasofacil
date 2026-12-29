@@ -262,13 +262,13 @@ JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
 WHERE e.cve_ent = ?1 AND e.baja IS NULL
 ORDER BY e.place_id`,
 
-  // Estados y municipios con estaciones activas. Lee las del país por índice, una vez por caché.
+  // Estados y municipios con algún precio vigente. Lee las del país por índice, una vez por caché.
   sitemapGeografia: `
 SELECT en.slug AS estado_slug, m.slug AS municipio_slug, MAX(p.desde) AS cambio
 FROM entidades en
 CROSS JOIN municipios m ON m.cve_ent = en.cve_ent
 CROSS JOIN estaciones_ubicacion e ON e.cve_ent = m.cve_ent AND e.cve_mun = m.cve_mun AND e.baja IS NULL
-LEFT JOIN precios_actuales p ON p.place_id = e.place_id AND ${VIGENTE}
+CROSS JOIN precios_actuales p ON p.place_id = e.place_id AND ${VIGENTE}
 WHERE en.cve_ent BETWEEN '01' AND '32'
 GROUP BY en.cve_ent, m.cve_mun
 ORDER BY en.slug, m.slug`,
