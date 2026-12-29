@@ -1,6 +1,6 @@
 ---
 // Inicio (T-013): el buscador, el promedio nacional desde los agregados diarios (si ya hay de la
-// fecha del dato) y los estados en mapa y en lista. «Cerca de mí» llega con el bloque 3. Hasta el dominio, noindex
+// fecha del dato) y los estados en mapa y en lista. Hasta el dominio, noindex
 // (SITIO_INDEXABLE).
 import Datos from '../layouts/Datos.astro';
 import Buscador from '../components/ui/Buscador.astro';
@@ -66,6 +66,11 @@ const ld = [
       <h1 id="titulo">¿Dónde cargas más barato?</h1>
       <p class="bajada">
         Compara el precio de cada gasolinera de tu municipio, con el dato oficial de cada día.
+      </p>
+      <p class="cerca con-js">
+        <a class="boton principal" href="/cerca/">
+          Gasolineras cerca de mí
+        </a>
       </p>
       <Buscador grande />
       <p class="atajo">
@@ -230,6 +235,10 @@ const ld = [
   .bajada {
     margin: var(--espacio-3) 0 var(--espacio-5);
     font-size: 1.125rem;
+  }
+  .cerca {
+    display: flex;
+    margin-bottom: var(--espacio-4);
   }
   .atajo a {
     display: inline-flex;

@@ -18,7 +18,13 @@ import {
   type Producto,
 } from '../../../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
-import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib/banderas';
+import {
+  avisosPrecio,
+  esAtipicoBajo,
+  fueraDeRango,
+  hayDuda,
+  tienePunto,
+} from '../../../../lib/banderas';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
 import {
   FILAS_A_LA_VISTA,
@@ -87,7 +93,10 @@ const filas = pagina.estaciones.map((e) => {
   });
   const c = precioDe(e);
   const malo = fueraDeRango(banderasDe(e));
-  const avisos = avisosPrecio(producto, banderasDe(e), e.estacion_banderas);
+  const mediana = pagina.medianas[producto];
+  const precio = { centavos: c ?? 0, banderas: banderasDe(e) };
+  // Sin precio no hay nada que avisar.
+  const avisos = c === null ? [] : avisosPrecio(producto, precio, e.estacion_banderas, mediana);
   return {
     nombre,
     ruta: rutaFicha({ estado: estado.slug, municipio: municipio.slug, nombre, permiso: e.permiso }),
@@ -99,7 +108,10 @@ const filas = pagina.estaciones.map((e) => {
       : null,
     avisos: avisos.map((a) => a.corto),
     duda: hayDuda(avisos),
-    semaforo: c === null || malo ? null : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
+    semaforo:
+      c === null || malo || esAtipicoBajo(precio, mediana)
+        ? null
+        : semaforo(c, promSemaforo, parametros.SEMAFORO_PCT),
   };
 });
 // Válidas por precio primero; sin precio o dudosas al final (regla del 2026-12-17).

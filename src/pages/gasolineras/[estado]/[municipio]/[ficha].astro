@@ -16,7 +16,13 @@ import {
   leerFechaDato,
   type Producto,
 } from '../../../../lib/datos/consultas';
-import { avisosPrecio, fueraDeRango, hayDuda, tienePunto } from '../../../../lib/banderas';
+import {
+  avisosPrecio,
+  esAtipicoBajo,
+  fueraDeRango,
+  hayDuda,
+  tienePunto,
+} from '../../../../lib/banderas';
 import { baseDatos, cachear } from '../../../../lib/datos/entorno';
 import { esIndexable } from '../../../../lib/datos/indexacion';
 import { asentamiento, nombreMostrado } from '../../../../lib/datos/nombre';
@@ -86,6 +92,9 @@ const promedioMunicipal = (p: Producto) =>
   (ficha.promedios.municipioN[p] ?? 0) >= parametros.SEMAFORO_MIN_ESTACIONES
     ? (ficha.promedios.municipio[p] ?? null)
     : null;
+const medianas = ficha.medianas[`${base.estado.cve}${base.municipio.cve}`] ?? {};
+const avisosDe = (p: { producto: Producto; centavos: number; banderas: string }) =>
+  avisosPrecio(p.producto, p, e.banderas, medianas[p.producto]);
 const filas: FilaLetrero[] = precios.map((p) => {
   const prom = ficha.promedios.municipio[p.producto] ?? null;
   const promSemaforo = promedioMunicipal(p.producto);
@@ -94,8 +103,11 @@ const filas: FilaLetrero[] = precios.map((p) => {
     producto: p.producto,
     centavos: p.centavos,
     dudoso: malo,
-    avisos: avisosPrecio(p.producto, p.banderas, e.banderas).map((a) => a.largo),
-    semaforo: malo ? null : semaforo(p.centavos, promSemaforo, parametros.SEMAFORO_PCT),
+    avisos: avisosDe(p).map((a) => a.largo),
+    semaforo:
+      malo || esAtipicoBajo(p, medianas[p.producto])
+        ? null
+        : semaforo(p.centavos, promSemaforo, parametros.SEMAFORO_PCT),
     diferencia: malo || prom === null ? null : p.centavos - prom,
   };
 });
@@ -108,8 +120,7 @@ const fecha =
     .at(-1) ??
   '';
 // Donde no cabe el aviso (meta descripción y JSON-LD) no va un precio con duda (RN-02).
-const conDuda = (p: { producto: Producto; banderas: string }) =>
-  hayDuda(avisosPrecio(p.producto, p.banderas, e.banderas));
+const conDuda = (p: (typeof precios)[number]) => hayDuda(avisosDe(p));
 const mun = base.municipio.nombre;
 const edo = base.estado.nombre;
 
@@ -127,6 +138,8 @@ const cercanas = ficha.cercanas.map((c) => {
     permiso: c.permiso,
   });
   const malo = fueraDeRango(c.regular_banderas);
+  const precio = { centavos: c.regular ?? 0, banderas: c.regular_banderas };
+  const mediana = c.cvegeo ? ficha.medianas[c.cvegeo]?.regular : null;
   const dif = !malo && c.regular !== null && regular ? c.regular - regular.centavos : null;
   const distancia = aDistancia(c.distancia_m);
   return {
@@ -146,10 +159,13 @@ const cercanas = ficha.cercanas.map((c) => {
         : `${distancia}, ${pesos(Math.abs(dif))} ${dif < 0 ? 'más barata' : 'más cara'}`,
     centavos: c.regular,
     dudoso: malo,
-    avisos: avisosPrecio('regular', c.regular_banderas, c.estacion_banderas).map((a) => a.corto),
+    avisos:
+      c.regular === null
+        ? []
+        : avisosPrecio('regular', precio, c.estacion_banderas, mediana).map((a) => a.corto),
     // Contra el mismo promedio municipal que el letrero: el color significa lo mismo en toda la página.
     semaforo:
-      malo || c.regular === null
+      malo || c.regular === null || esAtipicoBajo(precio, mediana)
         ? null
         : semaforo(c.regular, promedioMunicipal('regular'), parametros.SEMAFORO_PCT),
   };
@@ -277,7 +293,7 @@ const ld = [
           centavos={regular.centavos}
           promedio={conMunicipio ? (ficha.promedios.municipio.regular ?? null) : null}
           lugar={mun}
-          avisos={avisosPrecio('regular', regular.banderas, e.banderas).map((a) => a.corto)}
+          avisos={avisosDe(regular).map((a) => a.corto)}
         />
       )}
 

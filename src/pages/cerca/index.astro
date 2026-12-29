@@ -1,0 +1,71 @@
+---
+// «Cerca de mí» (T-013 bloque 3, RF-006). Nunca lleva anuncios ni analítica: la lista con
+// distancias equivale a la ubicación de la persona. Por lo mismo va sin `referrer`: tocar una
+// estación diría desde dónde se llegó.
+import Datos from '../../layouts/Datos.astro';
+import Buscador from '../../components/ui/Buscador.astro';
+import Cerca from '../../components/islas/Cerca.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import parametros from '../../../config/parametros.json';
+import { cachear } from '../../lib/datos/entorno';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+cachear(Astro, []);
+---
+
+<Datos
+  titulo="Gasolineras cerca de mí: la más barata hoy | gasofacil"
+  descripcion="Encuentra la gasolinera más barata cerca de ti, con el dato oficial de cada día. Tu ubicación exacta se queda en tu teléfono."
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Cerca de mí', ruta: '/cerca/' },
+  ]}
+  buscador={false}
+  sinReferrer
+>
+  <div class="pagina">
+    <Cerca />
+    <section class="otro tarjeta" aria-labelledby="otro">
+      <h2 id="otro">¿Prefieres buscar por lugar?</h2>
+      <Buscador grande />
+      <p>
+        <a href="/#estados">Elige tu estado</a>
+      </p>
+    </section>
+    {/* La fecha del dato va en la lista: viene con los precios de cada zona. */}
+    <FuenteCNE fecha="" />
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-6);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  .otro {
+    padding: var(--espacio-4);
+  }
+  .otro h2 {
+    margin: 0 0 var(--espacio-3);
+  }
+  /* Fuera de la placa azul el campo necesita su borde para verse. */
+  .otro :global(.buscador.grande .campo) {
+    border: 1px solid var(--color-control);
+  }
+  .otro p {
+    margin: 0;
+  }
+  .otro a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

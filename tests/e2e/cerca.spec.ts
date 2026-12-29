@@ -1,0 +1,196 @@
+// T-013 bloque 3 (RF-006, RN-06): «cerca de mí» con ubicación simulada contra la semilla.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+const QUERETARO = { latitude: 20.6123, longitude: -100.4123 };
+const BOTON = 'Usar mi ubicación';
+const ubicar = async (contexto: BrowserContext, geolocation: typeof QUERETARO) => {
+  await contexto.grantPermissions(['geolocation']);
+  await contexto.setGeolocation(geolocation);
+};
+const filas = (page: Page) => page.locator('[data-cerca] ol li');
+
+test('del inicio a la lista: las más cercanas con precio, distancia y fecha', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Gasolineras cerca de mí' }).click();
+  await expect(page).toHaveURL('/cerca/');
+  await expect(filas(page)).toHaveCount(0);
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(filas(page)).toHaveCount(20);
+  await expect(filas(page).first()).toContainText('$23.90');
+  await expect(filas(page).first()).toContainText(/a \d+(\.\d)? k?m/);
+  await expect(page.locator('[data-cerca]')).toContainText('Dato de la CNE del 23 de diciembre');
+  await expect(page.locator('[data-cerca]')).toContainText('INEGI, DENUE, edición de mayo de 2026');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await filas(page).first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/gasolineras\/queretaro\/queretaro\/.+/);
+});
+
+test('en Tijuana, junto a la frontera, ordena por precio y avisa de los dudosos (RN-02)', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, { latitude: 32.53, longitude: -117.02 });
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(filas(page).first()).toContainText('$23.09');
+  await expect(filas(page).last()).toContainText('⚠ Dudoso');
+  await expect(filas(page).filter({ hasText: '$23.54' })).toContainText('⚠ Cambio brusco');
+});
+
+test('el combustible elegido cambia la lista y se recuerda', async ({ page, context }) => {
+  await ubicar(context, { latitude: 32.53, longitude: -117.02 });
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: 'Diésel' }).click();
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(filas(page).first()).toContainText('$25.86');
+  await page.getByRole('button', { name: 'Premium' }).click();
+  await expect(filas(page).first()).toContainText('$25.08');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Premium' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('sin gasolineras cerca, y fuera de México, lo dice', async ({ page, context }) => {
+  await ubicar(context, { latitude: 25.5, longitude: -101.5 });
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(page.locator('[data-cerca] [role=status]')).toContainText('No hay gasolineras');
+  const pedidos: string[] = [];
+  page.on('request', (r) => pedidos.push(r.url()));
+  await context.setGeolocation({ latitude: 40.7, longitude: -74 });
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(page.locator('[data-cerca] [role=status]')).toContainText(
+    'solo tiene datos de México',
+  );
+  expect(pedidos).toEqual([]);
+});
+
+test('sin permiso o sin red lo explica y deja el buscador de municipio', async ({
+  page,
+  context,
+}) => {
+  await context.clearPermissions();
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(page.locator('[data-cerca] [role=status]')).toContainText('No diste permiso');
+  await expect(page.getByRole('combobox')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await ubicar(context, QUERETARO);
+  await page.route('**/cerca/*.json', (r) => r.abort());
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(page.locator('[data-cerca] [role=status]')).toContainText('Revisa tu conexión');
+});
+
+test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda (RN-06)', async ({
+  browser,
+  baseURL,
+}) => {
+  const recorrido = async (geolocation: typeof QUERETARO) => {
+    const contexto = await browser.newContext({
+      baseURL,
+      geolocation,
+      permissions: ['geolocation'],
+    });
+    const page = await contexto.newPage();
+    const pedidos: string[] = [];
+    const consola: string[] = [];
+    page.on('console', (m) => consola.push(m.text()));
+    await page.goto('/cerca/');
+    await page.waitForLoadState('networkidle');
+    const antes = await page.evaluate(() => navigator.permissions.query({ name: 'geolocation' }));
+    expect(antes).toBeTruthy();
+    contexto.on('request', (r) => {
+      expect(r.method()).toBe('GET');
+      expect(r.postData()).toBeNull();
+      expect(r.headers()['referer'] ?? '').toBe('');
+      pedidos.push(r.url().replace(baseURL!, ''));
+    });
+    await page.getByRole('button', { name: BOTON }).click();
+    await expect(filas(page)).toHaveCount(20);
+    await page.getByRole('button', { name: 'Diésel' }).click();
+    await page.getByRole('button', { name: 'Regular' }).click();
+    await expect(filas(page)).toHaveCount(20);
+    const guardado = await page.evaluate(async () => ({
+      local: { ...localStorage },
+      sesion: { ...sessionStorage },
+      galletas: document.cookie,
+      historia: history.state,
+      url: location.href,
+      bases: (await indexedDB.databases()).length,
+      caches: (await caches.keys()).length,
+    }));
+    expect(guardado).toEqual({
+      local: { 'gasofacil:combustible': 'regular' },
+      sesion: {},
+      galletas: '',
+      historia: null,
+      url: `${baseURL}/cerca/`,
+      bases: 0,
+      caches: 0,
+    });
+    expect(consola).toEqual([]);
+    await contexto.close();
+    return pedidos;
+  };
+  const zonas = ['20_-101', '20_-100', '21_-101', '21_-100'].map((z) => `/cerca/${z}.json`);
+  // Lista blanca: ni una petición más. Dos puntos del mismo cuadro piden lo mismo, en el mismo orden.
+  expect(await recorrido(QUERETARO)).toEqual(zonas);
+  expect(await recorrido({ latitude: 20.6987, longitude: -100.3456 })).toEqual(zonas);
+});
+
+test('la página no manda de dónde viene quien toca una estación', async ({ page, context }) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: BOTON }).click();
+  const [pedido] = await Promise.all([
+    page.waitForRequest(/\/gasolineras\/queretaro\/queretaro\/.+/),
+    filas(page).first().getByRole('link').click(),
+  ]);
+  expect(pedido.headers()['referer'] ?? '').toBe('');
+});
+
+test('con red de 4G lenta, del toque a la lista pasan menos de 3 segundos', async ({
+  page,
+  context,
+}) => {
+  await ubicar(context, QUERETARO);
+  await page.goto('/cerca/');
+  const red = await context.newCDPSession(page);
+  await red.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  });
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(filas(page)).toHaveCount(20, { timeout: 3000 });
+});
+
+test('una zona mal escrita o fuera de México es 404, y un query va a la ruta limpia', async ({
+  request,
+}) => {
+  const r = await request.get('/cerca/20_-101.json');
+  expect(r.status()).toBe(200);
+  expect(r.headers()['x-robots-tag']).toBe('noindex');
+  expect((await r.json()).estaciones).toHaveLength(24);
+  for (const z of ['020_-101', '20.5_-101', '40_-74', 'x'])
+    expect((await request.get(`/cerca/${z}.json`)).status(), z).toBe(404);
+  expect((await request.get('/cerca/20_-101.json?a=1', { maxRedirects: 0 })).status()).toBe(301);
+  expect((await request.get('/cerca/?a=1', { maxRedirects: 0 })).status()).toBe(301);
+});
+
+test('sin JavaScript no hay botón, y sí el camino por estado', async ({ browser, baseURL }) => {
+  const contexto = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await contexto.newPage();
+  await page.goto('/cerca/');
+  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Elige tu estado' })).toBeVisible();
+  await contexto.close();
+});

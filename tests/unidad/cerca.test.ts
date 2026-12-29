@@ -1,0 +1,187 @@
+// T-013 bloque 3 (RF-006, RN-06, ADR-16): qué zonas pide el teléfono, cuáles son las más cercanas
+// y qué responde cada zona. Datos inventados (tests/fixtures/sitio/semilla.sql).
+import type { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
+import parametros from '../../config/parametros.json';
+import { armarZona } from '../../src/lib/cerca/respuesta';
+import {
+  distanciaM,
+  leerNombreZona,
+  masCercanas,
+  zonasDe,
+  type EstacionZona,
+} from '../../src/lib/cerca/zonas';
+import { CONSULTAS_SITIO, leerMedianas, leerZona } from '../../src/lib/datos/consultas';
+import { d1Binding } from './apoyo/d1-binding';
+
+describe('zonas que se piden', () => {
+  it('la propia y las tres del lado al que se acerca el punto, en orden fijo', () => {
+    expect(zonasDe(20.7, -100.4)).toEqual(['20_-101', '20_-100', '21_-101', '21_-100']);
+    expect(zonasDe(20.2, -100.8)).toEqual(['19_-102', '19_-101', '20_-102', '20_-101']);
+  });
+
+  it('dos puntos del mismo cuadro piden lo mismo', () => {
+    expect(zonasDe(20.51, -100.49)).toEqual(zonasDe(20.99, -100.01));
+  });
+
+  it('en el borde de México no pide zonas que no existen', () => {
+    // Tijuana: hacia el norte seguiría la 33, y el servidor respondería 404.
+    expect(zonasDe(32.53, -117.02)).toEqual(['32_-118', '32_-117']);
+    for (const z of zonasDe(32.53, -117.02)!) expect(leerNombreZona(z)).not.toBeNull();
+  });
+
+  it('fuera de México, o sin un número, no pide nada', () => {
+    expect(zonasDe(40.7, -74)).toBeNull();
+    expect(zonasDe(4.6, -90)).toBeNull();
+    expect(zonasDe(NaN, -100)).toBeNull();
+  });
+
+  it('el radio cabe siempre antes del borde no pedido, también donde el grado es más angosto', () => {
+    const lat = parametros.MEXICO_LAT_MAX;
+    const medioGrado = distanciaM(lat, -110, lat, -109.5);
+    expect(parametros.CERCA_RADIO_KM * 1000).toBeLessThan(medioGrado);
+  });
+
+  it('el nombre de una zona tiene una sola forma', () => {
+    expect(leerNombreZona('32_-118')).toEqual({ lat: 32, lon: -118 });
+    for (const malo of [
+      '032_-118',
+      '+32_-118',
+      '32.5_-118',
+      '32_-0',
+      '32_-0118',
+      '32',
+      '',
+      '33_-118',
+      '32_-74',
+      '32_-118 ',
+      '1e1_-100',
+    ])
+      expect(leerNombreZona(malo), malo).toBeNull();
+  });
+});
+
+describe('las más cercanas', () => {
+  const con = (lat: number, lon: number, centavos: number | null, dudoso = 0): EstacionZona => [
+    lat,
+    lon,
+    `E${lat}`,
+    null,
+    null,
+    centavos === null ? null : [centavos, dudoso, []],
+    null,
+    null,
+  ];
+
+  it('elige por distancia y ordena por precio, igual que la fuerza bruta', () => {
+    // Puntos repartidos sin azar, para que la prueba siempre sea la misma.
+    const todas = Array.from({ length: 400 }, (_, i) =>
+      con(20.5 + ((i * 37) % 400) / 1000, -100.5 + ((i * 91) % 400) / 1000, 2200 + ((i * 53) % 97)),
+    );
+    const r = masCercanas(todas, { lat: 20.7, lon: -100.3 }, 'regular');
+    const esperadas = todas
+      .map((e) => distanciaM(20.7, -100.3, e[0], e[1]))
+      .filter((d) => d <= parametros.CERCA_RADIO_KM * 1000)
+      .sort((a, b) => a - b)
+      .slice(0, parametros.CERCA_MAX_LISTA);
+    expect(r.map((x) => x.metros).sort((a, b) => a - b)).toEqual(esperadas);
+    const precios = r.map((x) => x.precio[0]);
+    expect(precios).toEqual([...precios].sort((a, b) => a - b));
+  });
+
+  it('salta las que no venden el combustible y las que quedan fuera del radio', () => {
+    const e = [con(20.7, -100.3, null), con(21.4, -100.3, 2000), con(20.71, -100.3, 2400)];
+    const r = masCercanas(e, { lat: 20.7, lon: -100.3 }, 'regular');
+    expect(r.map((x) => x.precio[0])).toEqual([2400]);
+    expect(masCercanas(e, { lat: 20.7, lon: -100.3 }, 'diesel')).toEqual([]);
+  });
+
+  it('un precio fuera de rango va al final aunque sea el menor (RN-02)', () => {
+    const e = [con(20.7, -100.3, 1, 1), con(20.71, -100.3, 2400)];
+    const r = masCercanas(e, { lat: 20.7, lon: -100.3 }, 'regular');
+    expect(r.map((x) => x.precio[0])).toEqual([2400, 1]);
+  });
+});
+
+describe('lo que responde una zona', () => {
+  let db: DatabaseSync;
+  beforeEach(() => {
+    db = abrirSqlite(':memory:');
+    aplicarMigraciones(db, 'migrations');
+    db.exec(readFileSync('tests/fixtures/sitio/semilla.sql', 'utf8'));
+  });
+  const zona = async (lat: number, lon: number) =>
+    armarZona(await leerZona(d1Binding(db), lat, lon));
+
+  it('trae las activas de la zona, con fecha, edición, nombre, enlace y precios', async () => {
+    const z = await zona(20, -101);
+    expect(z.fecha).toBe('2026-12-23');
+    expect(z.edicion).toBe('mayo de 2026');
+    expect(z.estaciones).toHaveLength(24);
+    expect(z.estaciones[4]).toEqual([
+      20.55,
+      -100.4,
+      'Calle Corregidora 50',
+      'Col. El Álamo',
+      '/gasolineras/queretaro/queretaro/calle-corregidora-50-pl-9105-exp-es-2016/',
+      [2390, 0, []],
+      null,
+      null,
+    ]);
+  });
+
+  it('no trae las de baja ni las que no tienen punto; una zona vacía es una lista vacía', async () => {
+    const texto = JSON.stringify(await zona(32, -118));
+    expect(texto).toContain('9001');
+    expect(texto).not.toContain('9016');
+    expect((await zona(25, -101)).estaciones).toEqual([]);
+    db.exec(`UPDATE estaciones SET banderas = 'SIN_UBICACION' WHERE place_id = 1`);
+    expect(JSON.stringify(await zona(32, -118))).not.toContain('9001');
+  });
+
+  it('nunca trae al permisionario (RN-03)', async () => {
+    expect(JSON.stringify(await zona(32, -118))).not.toMatch(/inventad/i);
+  });
+
+  it('cada precio llega con sus avisos, y el fuera de rango marcado', async () => {
+    const e = (await zona(32, -118)).estaciones;
+    const de = (permiso: string) => e.find((x) => x[4]?.includes(`pl-${permiso}-`))!;
+    expect(de('9015')[5]).toEqual([1, 1, ['⚠ Dudoso']]);
+    expect(de('9006')[5]).toEqual([2354, 0, ['⚠ Cambio brusco']]);
+  });
+
+  it('un precio atípico llega con su aviso aunque sea el más barato (RF-003, RN-02)', async () => {
+    db.exec(
+      `UPDATE precios_actuales SET centavos = 1865 WHERE place_id = 1 AND producto = 'regular'`,
+    );
+    const e = (await zona(32, -118)).estaciones.find((x) => x[4]?.includes('pl-9001-'))!;
+    expect(e[5]).toEqual([1865, 0, ['⚠ Muy por debajo de lo normal, confírmalo']]);
+  });
+
+  it('la consulta entra por el índice de latitud', () => {
+    const plan = (
+      db.prepare(`EXPLAIN QUERY PLAN ${CONSULTAS_SITIO.zona}`).all() as { detail: string }[]
+    )
+      .map((f) => f.detail)
+      .join(' | ');
+    expect(plan).toMatch(/idx_estaciones_lat_lon/);
+  });
+});
+
+describe('mediana de cada municipio', () => {
+  it('un día sin agregados usa el último anterior, nunca uno posterior a la fecha del dato', async () => {
+    const db = abrirSqlite(':memory:');
+    aplicarMigraciones(db, 'migrations');
+    db.exec(readFileSync('tests/fixtures/sitio/semilla.sql', 'utf8'));
+    const leer = async () => await leerMedianas(d1Binding(db), ['22014', '02004']);
+    expect((await leer())['22014']).toEqual({ regular: { mediana: 2390, n: 24 } });
+    expect((await leer())['02004']!.diesel).toEqual({ mediana: 2612, n: 11 });
+    db.exec(`DELETE FROM agregados_diarios WHERE fecha_cne = '2026-12-23';
+      INSERT INTO agregados_diarios VALUES ('municipio', '22014', 'regular', '2026-12-24', 1, 1, 1, 24);`);
+    expect((await leer())['22014']).toEqual({ regular: { mediana: 2390, n: 24 } });
+    expect((await leer())['02004']!.diesel).toEqual({ mediana: 2615, n: 11 });
+    expect(await leerMedianas(d1Binding(db), [])).toEqual({});
+  });
+});
