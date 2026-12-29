@@ -1,8 +1,24 @@
-// Páginas sin dato propio en la ruta: el inicio y «cerca de mí».
+// Páginas sin dato propio en la ruta: el inicio, «cerca de mí» y las guías de facturación, con la
+// fecha en que se verificó cada una.
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
 import { responderSitemap } from '../lib/datos/respuesta-sitemap';
 import { urlset } from '../lib/seo/sitemaps';
 
 export const prerender = false;
 export const GET: APIRoute = (contexto) =>
-  responderSitemap(contexto, (sitio) => urlset([{ ruta: '/' }, { ruta: '/cerca/' }], sitio));
+  responderSitemap(contexto, async (sitio) => {
+    const guias = (await getCollection('facturacion')).map((g) => ({
+      ruta: `/facturacion/${g.id}/`,
+      cambio: g.data.verificado_el,
+    }));
+    const ultima =
+      guias
+        .map((g) => g.cambio)
+        .sort()
+        .at(-1) ?? null;
+    return urlset(
+      [{ ruta: '/' }, { ruta: '/cerca/' }, { ruta: '/facturacion/', cambio: ultima }, ...guias],
+      sitio,
+    );
+  });

@@ -1,0 +1,192 @@
+---
+// Guía de facturación de una marca (T-011, RF-007). Página fija; el contenido vive en
+// src/content/facturacion/ y dice solo lo que publica la marca.
+import { getCollection } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+import { fechaLarga } from '../../lib/presentacion';
+import { articuloLd, preguntasLd } from '../../lib/seo/jsonld';
+import { descripcionGuia, tituloGuia } from '../../lib/seo/textos';
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const guias = (await getCollection('facturacion')).sort((a, b) => a.data.orden - b.data.orden);
+  return guias.map((guia) => ({
+    params: { marca: guia.id },
+    props: { guia, otras: guias.filter((g) => g.id !== guia.id) },
+  }));
+}
+
+interface Props {
+  guia: CollectionEntry<'facturacion'>;
+  otras: CollectionEntry<'facturacion'>[];
+}
+const { guia, otras } = Astro.props;
+const d = guia.data;
+const ruta = `/facturacion/${guia.id}/`;
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const h1 = `Cómo facturar en ${d.marca}`;
+---
+
+<Datos
+  titulo={tituloGuia(d.marca)}
+  descripcion={descripcionGuia(d.marca, d.plazo)}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Facturación', ruta: '/facturacion/' },
+    { nombre: d.marca, ruta },
+  ]}
+  ld={[articuloLd({ sitio, ruta, titulo: h1, fecha: d.verificado_el }), preguntasLd(d.preguntas)]}
+>
+  <article class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">{h1}</h1>
+      <p class="resumen">{d.resumen}</p>
+      <p class="accion">
+        <a class="boton principal" href={d.portal} rel="noopener">
+          Ir al portal de {d.marca}
+        </a>
+      </p>
+      <p class="destino">
+        {new URL(d.portal).host}, sitio de la marca. gasofacil no emite facturas.
+      </p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="plazo">
+      <h2 id="plazo">Plazo</h2>
+      <p class="plazo">{d.plazo ?? 'La marca no publica un plazo'}</p>
+      <p>{d.plazo_detalle}</p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="requisitos">
+      <h2 id="requisitos">Ten a la mano</h2>
+      <ul>
+        {d.requisitos.map((r) => (
+          <li>{r}</li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="pasos">
+      <h2 id="pasos">Pasos</h2>
+      <ol>
+        {d.pasos.map((p) => (
+          <li>{p}</li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="preguntas">
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      {d.preguntas.map((q) => (
+        <>
+          <h3>{q.p}</h3>
+          <p>{q.r}</p>
+        </>
+      ))}
+    </section>
+
+    <section class="fuentes" aria-labelledby="fuentes">
+      <h2 id="fuentes">De dónde sale</h2>
+      <p>
+        Verificado el {fechaLarga(d.verificado_el)} en el sitio de la marca. Si el portal cambió,
+        vale lo que diga el portal.
+      </p>
+      <ul>
+        {d.fuentes.map((f) => (
+          <li>
+            <a href={f.url} rel="noopener">
+              {f.nombre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <nav aria-labelledby="otras">
+      <h2 id="otras">Facturar en otra marca</h2>
+      <ul class="opciones">
+        {otras.map((o) => (
+          <li>
+            <a href={`/facturacion/${o.id}/`}>{o.data.marca}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .resumen {
+    margin: var(--espacio-3) 0 var(--espacio-4);
+    font-size: 1.125rem;
+  }
+  .accion {
+    display: flex;
+  }
+  .destino {
+    margin-top: var(--espacio-3);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+    overflow-wrap: anywhere;
+  }
+  .tarjeta {
+    padding: var(--espacio-4);
+  }
+  .tarjeta h2 {
+    margin: 0 0 var(--espacio-3);
+  }
+  .plazo {
+    margin-bottom: var(--espacio-2);
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+  .tarjeta :is(ul, ol) {
+    margin: 0;
+    padding-left: var(--espacio-5);
+  }
+  .tarjeta li + li {
+    margin-top: var(--espacio-2);
+  }
+  h3 {
+    margin: var(--espacio-4) 0 var(--espacio-1, 0.25rem);
+    font-size: 1rem;
+  }
+  h2 + h3 {
+    margin-top: 0;
+  }
+  .fuentes {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .fuentes ul {
+    margin: var(--espacio-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fuentes a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+  }
+  nav .opciones {
+    flex-wrap: wrap;
+    margin: var(--espacio-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

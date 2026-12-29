@@ -50,6 +50,10 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     <slot />
   </main>
   <footer class="pie">
+    <nav aria-label="Más de gasofacil">
+      <a href="/cerca/">Gasolineras cerca de mí</a>
+      <a href="/facturacion/">Facturar gasolina</a>
+    </nav>
     <p>
       Precios: Comisión Nacional de Energía (CNE). Direcciones: INEGI, DENUE. gasofacil no es parte
       del gobierno ni de ninguna gasolinera.
@@ -102,6 +106,18 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     border-top: 1px solid var(--color-borde);
     color: var(--color-texto-suave);
     font-size: 0.8125rem;
+  }
+  .pie nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--espacio-5);
+    margin-bottom: var(--espacio-2);
+  }
+  .pie nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .pie p {
     max-width: 44rem;
