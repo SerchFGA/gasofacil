@@ -1,0 +1,125 @@
+---
+// Accesos del inicio a la calculadora y a las guías de facturación. El pictograma imita las señales
+// de servicios de la carretera: cuadro azul con filete blanco. Todo el recuadro es el enlace.
+interface Props {
+  accesos: { titulo: string; detalle: string; ruta: string; icono: 'tanque' | 'factura' }[];
+}
+const { accesos } = Astro.props;
+---
+
+<nav aria-label="Herramientas">
+  <ul>
+    {accesos.map((a) => (
+      <li class="tarjeta">
+        <svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true">
+          <rect class="fondo" width="48" height="48" rx="9" />
+          <rect class="filete" x="3" y="3" width="42" height="42" rx="6.5" />
+          {a.icono === 'tanque' ? (
+            <>
+              {/* Bomba con el nivel a medio llenar. */}
+              <path
+                class="trazo"
+                d="M14 36V15a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 28 15v21M11.5 36h19M28 24h2.5a2 2 0 0 1 2 2v4.5a2.25 2.25 0 0 0 4.5 0V20l-4-4"
+              />
+              <path class="lleno" d="M17.5 23.5h7V32h-7z" />
+              <path class="trazo" d="M17.5 17h7" />
+            </>
+          ) : (
+            <>
+              {/* Ticket con el borde cortado y una palomita. */}
+              <path
+                class="trazo"
+                d="M14 11.5h20V37l-3.35-2.5L27.3 37 24 34.5 20.7 37l-3.35-2.5L14 37zM18.5 17.5h11"
+              />
+              <path class="trazo" d="m19 25.5 3.5 3.5 6.5-6.5" />
+            </>
+          )}
+        </svg>
+        <div>
+          <a href={a.ruta}>{a.titulo}</a>
+          <p>{a.detalle}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-3);
+    border-width: 2px;
+    transition:
+      border-color 0.15s,
+      transform 0.1s;
+  }
+  li:hover {
+    border-color: var(--color-marca);
+  }
+  li:active {
+    transform: scale(0.98);
+  }
+  svg {
+    display: block;
+    flex-shrink: 0;
+  }
+  .fondo {
+    fill: var(--color-placa);
+  }
+  .filete,
+  .trazo {
+    fill: none;
+    stroke: var(--color-placa-texto);
+  }
+  .filete {
+    stroke-width: 1.5;
+  }
+  .trazo {
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .lleno {
+    fill: var(--color-placa-texto);
+  }
+  a {
+    color: var(--color-texto);
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-decoration: none;
+  }
+  li:hover a {
+    color: var(--color-marca);
+  }
+  a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radio);
+    content: '';
+  }
+  a:focus-visible {
+    outline: none;
+  }
+  a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: 2px;
+  }
+  p {
+    margin: var(--espacio-1) 0 0;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+</style>

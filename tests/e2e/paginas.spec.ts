@@ -1,7 +1,7 @@
 // T-013 bloque 2: páginas de datos contra la D1 local sembrada con datos inventados
 // (tests/fixtures/sitio/semilla.sql, `pnpm sembrar` en el webServer de Playwright).
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const FICHA = '/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/';
 const MUNICIPIO = '/gasolineras/baja-california/tijuana/';
@@ -43,6 +43,27 @@ test('el inicio dice el promedio nacional con su fuente y dibuja la tendencia (R
     'Dato del 23 de diciembre de 2026',
   );
   await expect(page.getByRole('img', { name: /Promedio de la regular en México/ })).toBeVisible();
+});
+
+test('los accesos del inicio van justo debajo de la placa, con la cuenta del día', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const accesos = page.getByRole('navigation', { name: 'Herramientas' });
+  await expect(accesos.getByRole('link')).toHaveText(['Calcular mi tanque', 'Facturar mi carga']);
+  await expect(accesos).toContainText('40 litros de regular: $956.00');
+  const y = async (l: Locator) => (await l.boundingBox())!.y;
+  const placa = (await page.locator('.placa').boundingBox())!;
+  expect((await y(accesos)) - (placa.y + placa.height)).toBeLessThan(40);
+  expect(await y(accesos)).toBeLessThan(
+    await y(page.getByRole('heading', { name: 'Precio promedio en México' })),
+  );
+  // Todo el recuadro es el enlace, no solo su texto.
+  await accesos
+    .locator('li')
+    .first()
+    .click({ position: { x: 20, y: 20 } });
+  await expect(page).toHaveURL('/calculadora/');
 });
 
 test('la tendencia del municipio sigue al combustible elegido, y su tabla trae cada día (RF-005)', async ({
