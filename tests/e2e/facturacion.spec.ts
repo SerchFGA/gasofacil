@@ -40,6 +40,18 @@ test('la guía da el portal, el plazo, las fuentes y la fecha, y pasa axe', asyn
   expect(ancho).toBeLessThanOrEqual(0);
 });
 
+test('si no se pudo ver el plazo, la guía no afirma que la marca no lo publica', async ({
+  page,
+}) => {
+  await page.goto('/facturacion/');
+  await expect(page.locator('main [data-guias] li', { hasText: 'Hidrosina' })).toContainText(
+    'Plazo sin confirmar',
+  );
+  await page.goto('/facturacion/hidrosina/');
+  await expect(page.getByText('Plazo sin confirmar', { exact: true })).toBeVisible();
+  await expect(page.getByText(/no publica/)).toHaveCount(0);
+});
+
 test('todas las guías responden, llevan las cabeceras del sitio y van en el sitemap', async ({
   page,
   request,

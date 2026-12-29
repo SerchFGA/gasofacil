@@ -24,6 +24,12 @@ describe('guías de facturación', () => {
     }
   });
 
+  it('un plazo sin ver va nulo: no se inventa ni se muestra como plazo', () => {
+    const sinVer = guias.filter(({ t }) => campo(t, 'plazo_sin_ver') === 'true');
+    expect(sinVer.length).toBeGreaterThan(0);
+    for (const { n, t } of sinVer) expect(campo(t, 'plazo'), n).toBe('null');
+  });
+
   it('título y descripción caben en el resultado de Google', () => {
     for (const { t } of guias) {
       const marca = campo(t, 'marca');
