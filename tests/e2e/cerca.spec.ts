@@ -1,6 +1,6 @@
 // T-013 bloque 3 (RF-006, RN-06): «cerca de mí» con ubicación simulada contra la semilla.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test';
 
 const QUERETARO = { latitude: 20.6123, longitude: -100.4123 };
 const BOTON = 'Usar mi ubicación';
@@ -99,19 +99,33 @@ test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda
       permissions: ['geolocation'],
     });
     const page = await contexto.newPage();
-    const pedidos: string[] = [];
+    // Se anota desde antes de abrir la página, y se revisa al final: un `expect` dentro de un
+    // manejador de eventos podría no tumbar la prueba.
+    const todos: Request[] = [];
     const consola: string[] = [];
+    let enchufes = 0;
+    contexto.on('request', (r) => todos.push(r));
+    page.on('websocket', () => enchufes++);
     page.on('console', (m) => consola.push(m.text()));
+    // Cuenta cada vez que la página pide la ubicación, por cualquiera de los dos caminos.
+    await page.addInitScript(() => {
+      const w = window as unknown as { veces: number };
+      w.veces = 0;
+      for (const f of ['getCurrentPosition', 'watchPosition'] as const) {
+        const original = Geolocation.prototype[f] as (...a: unknown[]) => unknown;
+        Geolocation.prototype[f] = function (this: Geolocation, ...a: unknown[]) {
+          w.veces++;
+          return original.apply(this, a);
+        } as never;
+      }
+    });
+    const veces = () => page.evaluate(() => (window as unknown as { veces: number }).veces);
     await page.goto('/cerca/');
     await page.waitForLoadState('networkidle');
-    const antes = await page.evaluate(() => navigator.permissions.query({ name: 'geolocation' }));
-    expect(antes).toBeTruthy();
-    contexto.on('request', (r) => {
-      expect(r.method()).toBe('GET');
-      expect(r.postData()).toBeNull();
-      expect(r.headers()['referer'] ?? '').toBe('');
-      pedidos.push(r.url().replace(baseURL!, ''));
-    });
+    // Con el permiso ya dado, abrir la página no lee la ubicación ni pide zonas.
+    expect(await veces()).toBe(0);
+    const alAbrir = todos.length;
+    expect(todos.filter((r) => r.url().endsWith('.json'))).toEqual([]);
     await page.getByRole('button', { name: BOTON }).click();
     await expect(filas(page)).toHaveCount(20);
     await page.getByRole('button', { name: 'Diésel' }).click();
@@ -135,7 +149,25 @@ test('la ubicación no sale del teléfono: solo se piden zonas, y nada la guarda
       bases: 0,
       caches: 0,
     });
+    expect(await veces()).toBe(1);
     expect(consola).toEqual([]);
+    expect(enchufes).toBe(0);
+    const grados = [geolocation.latitude, geolocation.longitude].map((g) => Math.abs(g).toFixed(1));
+    for (const [i, r] of todos.entries()) {
+      expect(new URL(r.url()).origin).toBe(new URL(baseURL!).origin);
+      expect(r.method()).toBe('GET');
+      expect(r.postData()).toBeNull();
+      const cabeceras = await r.allHeaders();
+      // La fuente se precarga antes de leerse la etiqueta `no-referrer`: al cargar puede ir la
+      // dirección de la página, sin nada más. Desde el toque, nada.
+      const referer = cabeceras['referer'] ?? '';
+      if (i < alAbrir) expect(['', `${baseURL}/cerca/`]).toContain(referer);
+      else expect(referer).toBe('');
+      for (const g of grados) expect(JSON.stringify(cabeceras['cookie'] ?? '')).not.toContain(g);
+      // Ninguna cabecera propia: por ahí también podría salir el punto.
+      expect(Object.keys(cabeceras).filter((h) => h.startsWith('x-'))).toEqual([]);
+    }
+    const pedidos = todos.slice(alAbrir).map((r) => r.url().replace(baseURL!, ''));
     await contexto.close();
     return pedidos;
   };
@@ -180,7 +212,7 @@ test('una zona mal escrita o fuera de México es 404, y un query va a la ruta li
   expect(r.status()).toBe(200);
   expect(r.headers()['x-robots-tag']).toBe('noindex');
   expect((await r.json()).estaciones).toHaveLength(24);
-  for (const z of ['020_-101', '20.5_-101', '40_-74', 'x'])
+  for (const z of ['020_-101', '20.5_-101', '34_-118', 'x'])
     expect((await request.get(`/cerca/${z}.json`)).status(), z).toBe(404);
   expect((await request.get('/cerca/20_-101.json?a=1', { maxRedirects: 0 })).status()).toBe(301);
   expect((await request.get('/cerca/?a=1', { maxRedirects: 0 })).status()).toBe(301);
@@ -193,4 +225,47 @@ test('sin JavaScript no hay botón, y sí el camino por estado', async ({ browse
   await expect(page.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Elige tu estado' })).toBeVisible();
   await contexto.close();
+});
+
+test('un precio atípico lleva su aviso y no dice «Barato» en ninguna página (RF-003, RN-02)', async ({
+  page,
+  context,
+}) => {
+  const AVISO = '⚠ Muy por debajo de lo normal';
+  const sinCifra = async () =>
+    expect(await page.locator('meta[name="description"]').getAttribute('content')).not.toContain(
+      '19.00',
+    );
+  await page.goto('/gasolineras/queretaro/');
+  await expect(page.locator('.placa')).toContainText(AVISO);
+  await expect(page.getByRole('listitem').filter({ hasText: 'San Juan' })).toContainText(AVISO);
+  await sinCifra();
+
+  await page.goto('/gasolineras/queretaro/san-juan-del-rio/');
+  await expect(page.locator('.placa')).toContainText(AVISO);
+  await expect(page.locator('[data-tanque]')).toContainText(AVISO);
+  await expect(page.locator('ol.lista li').first()).toContainText('$19.00');
+  await expect(page.locator('ol.lista li').first()).toContainText(AVISO);
+  await expect(page.getByText('Barato', { exact: true })).toHaveCount(0);
+  await sinCifra();
+
+  // Entre las cercanas de su vecina.
+  await page.locator('ol.lista li a').nth(1).click();
+  await expect(page.locator('ol.lista li').filter({ hasText: '$19.00' })).toContainText(AVISO);
+  await expect(page.getByText('Barato', { exact: true })).toHaveCount(0);
+  // Y en la suya, que tampoco lo pone en el JSON-LD.
+  await page.locator('ol.lista li').filter({ hasText: '$19.00' }).getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('PL/9201');
+  await expect(page.locator('.placa')).toContainText(AVISO);
+  await expect(page.getByText('Barato', { exact: true })).toHaveCount(0);
+  expect(
+    (await page.locator('script[type="application/ld+json"]').allTextContents()).join(),
+  ).not.toContain('19.00');
+  await sinCifra();
+
+  await ubicar(context, { latitude: 20.4, longitude: -99.9 });
+  await page.goto('/cerca/');
+  await page.getByRole('button', { name: BOTON }).click();
+  await expect(filas(page).first()).toContainText('$19.00');
+  await expect(filas(page).first()).toContainText(AVISO);
 });

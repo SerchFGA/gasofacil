@@ -116,6 +116,7 @@ const COMBUSTIBLES = [
       punto = null;
       estaciones = [];
       resultado.hidden = true;
+      raiz.classList.remove('apartada');
       decir(texto);
     };
 
@@ -160,6 +161,8 @@ const COMBUSTIBLES = [
     async function buscar() {
       if (!('geolocation' in navigator))
         return fallar('Tu navegador no puede dar tu ubicación. Busca tu municipio aquí abajo.');
+      // El lugar de la lista se aparta en el toque: al llegar no empuja lo de abajo (RNF-02).
+      raiz!.classList.add('apartada');
       decir('Buscando tu ubicación…');
       let aqui: { lat: number; lon: number };
       try {
@@ -191,7 +194,7 @@ const COMBUSTIBLES = [
         // La más vieja de las cuatro: nunca se dice una fecha más nueva que la de algún precio.
         const fecha = partes.flatMap((p) => p.fecha ?? []).sort()[0];
         $('[data-fecha]').textContent = fecha ? `Dato de la CNE del ${fechaLarga(fecha)}` : '';
-        const edicion = partes.find((p) => p.edicion)?.edicion;
+        const edicion = partes.map((p) => p.edicion).find(Boolean);
         const denue = $<HTMLElement>('[data-denue]');
         denue.hidden = !edicion;
         denue.querySelector('span')!.textContent = edicion ?? '';
@@ -225,6 +228,10 @@ const COMBUSTIBLES = [
   .cerca {
     display: grid;
     gap: var(--espacio-4);
+  }
+  .cerca.apartada {
+    align-content: start;
+    min-height: 100svh;
   }
   .cerca > * {
     min-width: 0;

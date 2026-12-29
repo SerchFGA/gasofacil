@@ -26,10 +26,15 @@ describe('zonas que se piden', () => {
     expect(zonasDe(20.51, -100.49)).toEqual(zonasDe(20.99, -100.01));
   });
 
-  it('en el borde de México no pide zonas que no existen', () => {
-    // Tijuana: hacia el norte seguiría la 33, y el servidor respondería 404.
-    expect(zonasDe(32.53, -117.02)).toEqual(['32_-118', '32_-117']);
-    for (const z of zonasDe(32.53, -117.02)!) expect(leerNombreZona(z)).not.toBeNull();
+  it('en la frontera pide también las vecinas vacías: menos de cuatro dirían una franja angosta', () => {
+    expect(zonasDe(32.53, -117.02)).toEqual(['32_-118', '32_-117', '33_-118', '33_-117']);
+    const { MEXICO_LAT_MIN, MEXICO_LAT_MAX, MEXICO_LON_MIN, MEXICO_LON_MAX } = parametros;
+    for (const lat of [MEXICO_LAT_MIN, 14.6, 32.4, MEXICO_LAT_MAX])
+      for (const lon of [MEXICO_LON_MIN, -117.4, -87.6, MEXICO_LON_MAX]) {
+        const zonas = zonasDe(lat, lon)!;
+        expect(zonas).toHaveLength(4);
+        for (const z of zonas) expect(leerNombreZona(z), z).not.toBeNull();
+      }
   });
 
   it('fuera de México, o sin un número, no pide nada', () => {
@@ -54,7 +59,7 @@ describe('zonas que se piden', () => {
       '32_-0118',
       '32',
       '',
-      '33_-118',
+      '34_-118',
       '32_-74',
       '32_-118 ',
       '1e1_-100',
@@ -64,7 +69,12 @@ describe('zonas que se piden', () => {
 });
 
 describe('las más cercanas', () => {
-  const con = (lat: number, lon: number, centavos: number | null, dudoso = 0): EstacionZona => [
+  const con = (
+    lat: number,
+    lon: number,
+    centavos: number | null,
+    dudoso: 0 | 1 = 0,
+  ): EstacionZona => [
     lat,
     lon,
     `E${lat}`,
@@ -183,5 +193,9 @@ describe('mediana de cada municipio', () => {
     expect((await leer())['22014']).toEqual({ regular: { mediana: 2390, n: 24 } });
     expect((await leer())['02004']!.diesel).toEqual({ mediana: 2615, n: 11 });
     expect(await leerMedianas(d1Binding(db), [])).toEqual({});
+    // Una mediana de hace meses no juzga un precio de hoy.
+    db.exec(`DELETE FROM agregados_diarios WHERE clave = '22014';
+      INSERT INTO agregados_diarios VALUES ('municipio', '22014', 'regular', '2026-10-01', 1, 1, 1, 24);`);
+    expect(await leerMedianas(d1Binding(db), ['22014'])).toEqual({});
   });
 });

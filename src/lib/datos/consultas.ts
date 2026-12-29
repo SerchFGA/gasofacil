@@ -280,18 +280,18 @@ LEFT JOIN precios_actuales pd
 WHERE e.lat >= ?1 AND e.lat < ?1 + 1 AND e.lon >= ?2 AND e.lon < ?2 + 1 AND e.baja IS NULL
 ORDER BY e.place_id`,
 
-  // La mediana de varios municipios (claves en un arreglo JSON), del último día con agregados hasta
-  // la fecha del dato: si un día faltan, el aviso de precio atípico no desaparece. Por llave: una
-  // fila por municipio y combustible.
+  // La mediana de varios municipios y combustibles (dos arreglos JSON), del último día con agregados
+  // hasta la fecha del dato: si un día faltan, el aviso de precio atípico no desaparece. Una más
+  // vieja que TENDENCIA_DIAS ya no sirve para juzgar. Por llave: una fila por municipio y combustible.
   medianas: `
-WITH productos (producto) AS (VALUES ('regular'), ('premium'), ('diesel'))
 SELECT a.clave, a.producto, a.mediana, a.n
-FROM json_each(?1) c CROSS JOIN productos CROSS JOIN agregados_diarios a
-WHERE a.ambito = 'municipio' AND a.clave = c.value AND a.producto = productos.producto
+FROM json_each(?1) c CROSS JOIN json_each(?2) q CROSS JOIN agregados_diarios a
+WHERE a.ambito = 'municipio' AND a.clave = c.value AND a.producto = q.value
   AND a.fecha_cne = (
     SELECT MAX(x.fecha_cne) FROM agregados_diarios x
-    WHERE x.ambito = 'municipio' AND x.clave = c.value AND x.producto = productos.producto
+    WHERE x.ambito = 'municipio' AND x.clave = c.value AND x.producto = q.value
       AND x.fecha_cne <= (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada'))
+  AND a.fecha_cne > (SELECT date(MAX(fecha_cne), ?3) FROM ingestas WHERE estado = 'cargada')
   AND a.mediana IS NOT NULL`,
 } as const;
 
@@ -491,7 +491,7 @@ export interface PaginaEstado {
   municipios: MunicipioResumen[];
   /** Promedio estatal por producto, con las mismas reglas que la ficha. */
   promedio: Partial<Record<Producto, number>>;
-  /** Medianas de sus municipios, por clave INEGI (estado y municipio). */
+  /** Mediana de la regular en sus municipios, por clave INEGI (estado y municipio). */
   medianas: Record<string, Medianas>;
 }
 
@@ -530,6 +530,7 @@ export async function leerEstado(db: BaseDatos, estadoSlug: string): Promise<Pag
     medianas: await leerMedianas(
       db,
       results.map((m) => `${e.cve_ent}${m.mun_cve}`),
+      ['regular'],
     ),
   };
 }
@@ -628,12 +629,17 @@ export async function leerZona(db: BaseDatos, lat: number, lon: number): Promise
 export async function leerMedianas(
   db: BaseDatos,
   claves: string[],
+  productos: Producto[] = ['regular', 'premium', 'diesel'],
 ): Promise<Record<string, Medianas>> {
   const por: Record<string, Medianas> = {};
   if (claves.length === 0) return por;
   const { results } = await db
     .prepare(CONSULTAS_SITIO.medianas)
-    .bind(JSON.stringify([...new Set(claves)]))
+    .bind(
+      JSON.stringify([...new Set(claves)]),
+      JSON.stringify(productos),
+      `-${parametros.TENDENCIA_DIAS} days`,
+    )
     .all<{ clave: string; producto: Producto } & Mediana>();
   for (const { clave, producto, mediana, n } of results)
     (por[clave] ??= {})[producto] = { mediana, n };

@@ -1,6 +1,6 @@
 // «Cerca de mí» en el teléfono (T-013 bloque 3, RF-006, RN-06, ADR-16). Funciones puras: reciben el
 // punto, no lo guardan ni lo escriben en ningún lado. El servidor solo ve qué zonas se piden, y
-// siempre son las mismas para todo un cuadro de medio grado.
+// siempre son las mismas cuatro para todo un cuadro de un grado por lado (unos 100 km).
 import parametros from '../../../config/parametros.json';
 
 const RADIO_TIERRA_M = 6371000;
@@ -18,7 +18,7 @@ export function distanciaM(lat1: number, lon1: number, lat2: number, lon2: numbe
 export type Combustible = 'regular' | 'premium' | 'diesel';
 
 /** Centavos, 1 si está fuera de rango, y sus avisos cortos. */
-export type PrecioZona = [centavos: number, dudoso: 0 | 1 | number, avisos: string[]];
+export type PrecioZona = [centavos: number, dudoso: 0 | 1, avisos: string[]];
 
 /** Una estación en la respuesta de una zona: arreglos, para que pese poco. */
 export type EstacionZona = [
@@ -41,28 +41,32 @@ export interface RespuestaZona {
 
 const { MEXICO_LAT_MIN, MEXICO_LAT_MAX, MEXICO_LON_MIN, MEXICO_LON_MAX } = parametros;
 
-/** El cuadro de un grado toca la caja de México. */
-const tocaMexico = (lat: number, lon: number) =>
-  lat <= MEXICO_LAT_MAX &&
-  lat + 1 > MEXICO_LAT_MIN &&
-  lon <= MEXICO_LON_MAX &&
-  lon + 1 > MEXICO_LON_MIN;
+/**
+ * La zona cubre México o es vecina de una que lo cubre. Las vecinas vacías también se piden y se
+ * responden: si en Tijuana se saltara la del norte, pedir solo dos diría que la persona está en una
+ * franja angosta junto a la frontera.
+ */
+const esPedible = (lat: number, lon: number) =>
+  lat >= Math.floor(MEXICO_LAT_MIN) - 1 &&
+  lat <= Math.floor(MEXICO_LAT_MAX) + 1 &&
+  lon >= Math.floor(MEXICO_LON_MIN) - 1 &&
+  lon <= Math.floor(MEXICO_LON_MAX) + 1;
 
 const ENTERO = '(0|-?[1-9]\\d{0,2})';
 const NOMBRE = new RegExp(`^${ENTERO}_${ENTERO}$`);
 
-/** La esquina suroeste de una zona, o null si está mal escrita o fuera de México. */
+/** La esquina suroeste de una zona, o null si está mal escrita o lejos de México. */
 export function leerNombreZona(texto: string): { lat: number; lon: number } | null {
   const m = texto.match(NOMBRE);
   if (!m) return null;
   const lat = Number(m[1]);
   const lon = Number(m[2]);
-  return tocaMexico(lat, lon) ? { lat, lon } : null;
+  return esPedible(lat, lon) ? { lat, lon } : null;
 }
 
 /**
  * Las zonas que cubren `CERCA_RADIO_KM` alrededor del punto: la propia y las tres del lado al que
- * se acerca. Van de menor a mayor, para no decir cuál es la propia. Null fuera de México.
+ * se acerca. Siempre cuatro y de menor a mayor, para no decir cuál es la propia. Null fuera de México.
  */
 export function zonasDe(lat: number, lon: number): string[] | null {
   const dentro =
@@ -75,11 +79,7 @@ export function zonasDe(lat: number, lon: number): string[] | null {
     const base = Math.floor(x);
     return x - base >= 0.5 ? [base, base + 1] : [base - 1, base];
   };
-  return par(lat).flatMap((a) =>
-    par(lon)
-      .filter((o) => tocaMexico(a, o))
-      .map((o) => `${a}_${o}`),
-  );
+  return par(lat).flatMap((a) => par(lon).map((o) => `${a}_${o}`));
 }
 
 export interface Cercana {

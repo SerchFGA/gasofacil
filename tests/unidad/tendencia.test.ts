@@ -174,7 +174,7 @@ describe('lectura de los agregados', () => {
          WHERE fecha_cne = '2026-12-23' ORDER BY 1, 2, 3`,
       )
       .all();
-    expect(guardados).toHaveLength(20);
+    expect(guardados).toHaveLength(21);
     expect(guardados).toEqual(reales);
   });
 

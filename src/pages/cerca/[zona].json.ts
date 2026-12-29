@@ -17,7 +17,11 @@ const error = (status: number) =>
 export const GET: APIRoute = async (contexto) => {
   const zona = leerNombreZona(contexto.params.zona ?? '');
   if (!zona) return error(404);
-  if (contexto.url.search !== '') return contexto.redirect(contexto.url.pathname, 301);
+  if (contexto.url.search !== '')
+    return new Response(null, {
+      status: 301,
+      headers: { ...headers, Location: contexto.url.pathname },
+    });
   try {
     const respuesta = armarZona(await leerZona(baseDatos(), zona.lat, zona.lon));
     cachear(contexto, []);

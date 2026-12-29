@@ -36,6 +36,9 @@
     "src/components/islas/Cerca*/**",
     "src/lib/cerca/**",
     "src/pages/cerca/**",
+    "src/middleware.ts",
+    "tests/e2e/cerca.spec.ts",
+    "tests/unidad/cerca.test.ts",
     "src/components/islas/Alertas*",
     "src/components/islas/Alertas*/**",
     "tools/secretos.mjs"
