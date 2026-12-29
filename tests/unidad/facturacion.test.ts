@@ -2,6 +2,7 @@
 // Astro al construir (src/content.config.ts); aquí va lo que el esquema no ve.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { cabecerasDe } from '../../src/lib/seo/cabeceras';
 import { descripcionGuia, tituloGuia } from '../../src/lib/seo/textos';
 import { articuloLd, preguntasLd } from '../../src/lib/seo/jsonld';
 
@@ -28,9 +29,19 @@ describe('guías de facturación', () => {
       const marca = campo(t, 'marca');
       expect(tituloGuia(marca)).toContain(marca);
       expect(tituloGuia(marca).length, marca).toBeLessThanOrEqual(65);
-      expect(descripcionGuia(marca, 'Solo el mes en curso').length, marca).toBeLessThanOrEqual(160);
+      const plazo = campo(t, 'plazo');
+      expect(
+        descripcionGuia(marca, plazo === 'null' ? null : plazo).length,
+        marca,
+      ).toBeLessThanOrEqual(160);
       expect(descripcionGuia(marca, null)).not.toMatch(/plazo/i);
     }
+  });
+
+  it('las páginas fijas llevan las mismas cabeceras que pone el Worker', () => {
+    const fijas = readFileSync('public/_headers', 'utf8');
+    for (const [nombre, valor] of Object.entries(cabecerasDe('/facturacion/', true)))
+      expect(fijas).toContain(`  ${nombre}: ${valor}\n`);
   });
 
   it('el JSON-LD lleva la fecha verificada y las preguntas tal cual', () => {

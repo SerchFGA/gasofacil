@@ -18,8 +18,8 @@ pasos:
 preguntas:
   - p: '¿Cómo descargo otra vez una factura de Oxxo Gas?'
     r: 'En la sección Descargas del portal, con el RFC del cliente, el folio de la factura y el monto total. Se baja en PDF o en XML, sin iniciar sesión.'
-  - p: '¿Es el mismo portal que el de las tiendas Oxxo?'
-    r: 'No. El de las gasolineras es facturacion.oxxogas.com.'
+  - p: '¿Cuál es el portal de las gasolineras Oxxo?'
+    r: 'El de Oxxo Gas es facturacion.oxxogas.com.'
   - p: '¿A qué teléfono llamo?'
     r: 'Oxxo Gas: 800 OXXO GAS (800 6996 427).'
 fuentes:

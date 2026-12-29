@@ -2,7 +2,7 @@
 marca: La Gas
 orden: 8
 portal: https://facturacion.lagas.com.mx/autenticacion
-resumen: 'La Gas factura en su portal, con una cuenta. Solo acepta tickets del mes en curso.'
+resumen: 'La Gas factura en su portal, que pide iniciar sesión. Solo acepta tickets del mes en curso.'
 requisitos:
   - 'Tu ticket de carga.'
   - 'Un correo, un teléfono de 10 dígitos y una contraseña para la cuenta.'

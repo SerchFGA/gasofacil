@@ -2,18 +2,18 @@
 marca: BP
 orden: 5
 portal: https://www.bp.com/es_mx/mexico/home/products-and-services/facturacion_electronica1.html
-resumen: 'En BP facturas en el portal BPme Web o en la app BPme, con el Web ID y el folio de tu ticket.'
+resumen: 'En BP facturas en el portal BPme Web o en la app BPme, con los datos de tu ticket.'
 requisitos:
-  - 'El Web ID y el folio, que vienen en tu ticket. En la app también puedes escanear el código QR de la parte de abajo.'
+  - 'Tu ticket. La app pide el Web ID y el folio, o que escanees el código QR de la parte de abajo.'
   - 'Tus datos fiscales.'
   - 'Un correo y un número de celular para la cuenta de BPme.'
 plazo: null
-plazo_detalle: 'BP pide esperar por lo menos dos horas después de cargar. No publica hasta cuándo se puede facturar.'
+plazo_detalle: 'En las preguntas de su app, BP pide esperar por lo menos dos horas después de cargar. No publica hasta cuándo se puede facturar.'
 pasos:
   - 'Espera al menos dos horas después de cargar.'
   - 'Entra al portal de facturación de BP o abre la app BPme, y crea tu cuenta con tu correo y tu celular.'
   - 'Elige la estación donde cargaste.'
-  - 'Captura el Web ID y el folio, o escanea el código QR desde la app para no equivocarte.'
+  - 'Captura los datos de tu ticket: en la app, el Web ID y el folio, o el código QR para no equivocarte.'
   - 'Revisa tus datos antes de generar: una factura ya emitida no se puede editar ni cancelar en la app.'
 preguntas:
   - p: '¿Qué hago si dice que el folio no existe?'
@@ -25,6 +25,8 @@ preguntas:
 fuentes:
   - nombre: 'Facturación electrónica, BP México'
     url: https://www.bp.com/es_mx/mexico/home/products-and-services/facturacion_electronica1.html
+  - nombre: 'Portal BPme Web'
+    url: https://gasolineriabp.com.mx/facturagasbpme/
   - nombre: 'Preguntas de BPme, BP México'
     url: https://www.bp.com/es_mx/mexico/home/products-and-services/bpme.html
 verificado_el: '2026-12-29'

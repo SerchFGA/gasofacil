@@ -7,7 +7,7 @@ requisitos:
   - 'Tu ticket de compra, con el nombre de la estación.'
   - 'Tus datos de facturación completos.'
 plazo: null
-plazo_detalle: 'Shell no publica un plazo en su página: depende del sistema de cada estación. Factura cuanto antes.'
+plazo_detalle: 'Shell no publica un plazo en su página, y cada estación factura en el sistema que le toca. Factura cuanto antes.'
 pasos:
   - 'Entra a la página de facturación electrónica de Shell.'
   - 'Elige el estado y busca el nombre de la estación que viene en tu ticket.'

@@ -11,7 +11,7 @@ const guias = (await getCollection('facturacion')).sort((a, b) => a.data.orden -
 
 <Datos
   titulo="Facturar gasolina: portal oficial de cada marca | gasofacil"
-  descripcion={`Portal oficial, datos y plazo para facturar tu carga de gasolina en ${guias.length} marcas: ${guias
+  descripcion={`Portal oficial, datos y pasos para facturar tu carga de gasolina en ${guias.length} marcas: ${guias
     .slice(0, 4)
     .map((g) => g.data.marca)
     .join(', ')} y más. Verificado en el sitio de cada una.`}
