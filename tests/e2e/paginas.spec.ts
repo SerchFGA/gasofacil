@@ -72,6 +72,31 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
   await expect(page).toHaveURL('/calculadora/');
 });
 
+test('cada combustible lleva el color de su bomba, el mismo en todas las páginas', async ({
+  page,
+}) => {
+  const COLOR = {
+    regular: 'rgb(0, 112, 60)',
+    premium: 'rgb(196, 18, 47)',
+    diesel: 'rgb(26, 28, 32)',
+  };
+  const fondo = (l: Locator, pseudo?: string) =>
+    l.evaluate((n, p) => getComputedStyle(n, p).backgroundColor, pseudo);
+  const NOMBRE = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' };
+  for (const c of ['regular', 'premium', 'diesel'] as const) {
+    await page.goto('/');
+    expect(await fondo(page.locator('.promedios dt', { hasText: NOMBRE[c] }))).toBe(COLOR[c]);
+    await page.goto('/gasolineras/baja-california/tijuana/');
+    const opcion = page.locator(`.opciones [data-combustible="${c}"]`);
+    await expect(opcion).toHaveText(NOMBRE[c]);
+    expect(await fondo(opcion, '::before')).toBe(COLOR[c]);
+    await page.goto('/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/');
+    const rotulo = page.locator(`.letrero [data-combustible="${c}"]`);
+    await expect(rotulo).toHaveText(NOMBRE[c]);
+    expect(await fondo(rotulo)).toBe(COLOR[c]);
+  }
+});
+
 test('la tendencia del municipio sigue al combustible elegido, y su tabla trae cada día (RF-005)', async ({
   page,
 }) => {

@@ -371,7 +371,13 @@ const ld = [
           <h2 id="historial">Historial de precios</h2>
           <div class="tarjeta historiales">
             {historiales.map((h) => (
-              <Historial titulo={NOMBRES[h.p]} tramos={h.tramos} min={MIN} max={MAX} />
+              <Historial
+                titulo={NOMBRES[h.p]}
+                combustible={h.p}
+                tramos={h.tramos}
+                min={MIN}
+                max={MAX}
+              />
             ))}
           </div>
         </section>

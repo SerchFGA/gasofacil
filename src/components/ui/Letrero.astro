@@ -36,7 +36,11 @@ const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as
     <dl>
       {filas.map((f) => (
         <div class="fila">
-          <dt>{NOMBRES[f.producto]}</dt>
+          <dt>
+            <span class="combustible" data-combustible={f.producto}>
+              {NOMBRES[f.producto]}
+            </span>
+          </dt>
           <dd class="precio">{pesos(f.centavos)}</dd>
           <dd class="nota">
             {!f.dudoso && f.semaforo && <Semaforo valor={f.semaforo} enPlaca />}
@@ -73,8 +77,7 @@ const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as
     padding-bottom: var(--espacio-4);
   }
   dt {
-    color: var(--color-placa-suave);
-    font-weight: 600;
+    margin-bottom: var(--espacio-1);
   }
   .precio {
     margin: 0;
