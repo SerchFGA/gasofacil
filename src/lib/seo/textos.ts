@@ -96,3 +96,8 @@ export const descripcionCalculadora = (
   centavos !== undefined && fecha
     ? `Llenar ${litros} litros de regular cuesta ${pesos(centavos * litros)} en promedio en México al ${fechaLarga(fecha)}. Calcula el tuyo por estado y combustible.`
     : 'Calcula cuánto cuesta llenar tu tanque de regular, premium o diésel con el precio promedio de tu estado.';
+
+export const TITULO_FUENTES = `De dónde salen los precios de la gasolina${MARCA}`;
+
+export const DESCRIPCION_FUENTES =
+  'Los precios son los que cada gasolinera reporta a la Comisión Nacional de Energía. Cómo los revisamos, cómo sale cada promedio y qué significa cada aviso.';

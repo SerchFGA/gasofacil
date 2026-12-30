@@ -1,0 +1,143 @@
+---
+// De dónde salen los precios (RF-009, RN-01, RN-02): la fuente, cómo se revisa y qué significa cada
+// aviso. Los umbrales salen de config/parametros.json: si cambia una regla, la página cambia sola.
+import Datos from '../layouts/Datos.astro';
+import parametros from '../../config/parametros.json';
+import { leerFechaDato, leerPais } from '../lib/datos/consultas';
+import { baseDatos, cachear } from '../lib/datos/entorno';
+import { fechaLarga, pesos } from '../lib/presentacion';
+import { LICENCIA_DATOS } from '../lib/seo/jsonld';
+import { DESCRIPCION_FUENTES, TITULO_FUENTES } from '../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [fecha, pais] = await Promise.all([leerFechaDato(db), leerPais(db)]);
+cachear(Astro, []);
+
+const enPesos = (p: number) => pesos(Math.round(p * 100));
+const conRegular = pais.promedioN.regular;
+---
+
+<Datos
+  titulo={TITULO_FUENTES}
+  descripcion={DESCRIPCION_FUENTES}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'De dónde salen los precios', ruta: '/fuentes/' },
+  ]}
+>
+  <article class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">De dónde salen los precios</h1>
+      <p>
+        Son los que cada gasolinera reporta a la Comisión Nacional de Energía (CNE).{' '}
+        {fecha && `El dato más reciente es del ${fechaLarga(fecha)}`}
+        {fecha && conRegular
+          ? `, con ${conRegular.toLocaleString('es-MX')} gasolineras con regular`
+          : ''}
+        {fecha && '.'}
+      </p>
+    </section>
+
+    <h2>Cada cuánto cambian</h2>
+    <p>
+      La CNE publica un archivo al día, hacia las {parametros.HORA_PUBLICACION_CNE}:00 del centro de
+      México. Lo descargamos esa noche. Si no llega o viene muy distinto al anterior, no lo
+      cargamos: sigues viendo el último dato bueno, con su fecha. La gasolinera puede cambiar su
+      precio durante el día, así que confirma en la bomba antes de cargar.
+    </p>
+
+    <h2>Qué hacemos con un precio dudoso</h2>
+    <p>No corregimos precios. Si uno parece mal, lo mostramos con su aviso:</p>
+    <ul>
+      <li>
+        <strong>Muy por debajo de lo normal:</strong> está {parametros.ATIPICO_BAJO_PCT}% o más
+        debajo del precio de en medio (la mediana) de su municipio. Lo revisamos donde hay al menos{' '}
+        {parametros.ATIPICO_MIN_ESTACIONES} gasolineras con ese combustible.
+      </li>
+      <li>
+        <strong>Cambio brusco:</strong> se movió más de {parametros.SALTO_BRUSCO}% contra su precio
+        anterior.
+      </li>
+      <li>
+        <strong>Dudoso:</strong> está abajo de {enPesos(parametros.PRECIO_MIN_VALIDO)} o arriba de{' '}
+        {enPesos(parametros.PRECIO_MAX_VALIDO)} por litro. Es el único que no cuenta en los
+        promedios.
+      </li>
+      <li>
+        <strong>Premium menor que regular:</strong> uno de los dos puede ser un error de captura.
+      </li>
+      <li>
+        <strong>Arriba del tope:</strong> la regular pasa de {enPesos(parametros.TOPE_REGULAR)} o el
+        diésel de {enPesos(parametros.TOPE_DIESEL)}. Aquí el precio no está en duda, solo es alto.
+      </li>
+    </ul>
+    <p>
+      Si la CNE trae dos precios distintos para el mismo combustible de una gasolinera, no mostramos
+      ninguno.
+    </p>
+
+    <h2>Cómo sale cada promedio</h2>
+    <p>
+      Sumamos el precio de todas las gasolineras de la zona y dividimos entre cuántas son. Todas
+      pesan lo mismo, vendan mucho o poco. «Barato» y «Caro» quieren decir {parametros.SEMAFORO_PCT}
+      % o más abajo o arriba del promedio de su municipio; no salen si hay menos de{' '}
+      {parametros.SEMAFORO_MIN_ESTACIONES} gasolineras con precio, ni en uno «Dudoso» o «Muy por
+      debajo de lo normal». Los promedios y los avisos los calcula gasofacil, no la CNE.
+    </p>
+
+    <h2>Direcciones y ubicación</h2>
+    <p>
+      La CNE da la ubicación de cada gasolinera, pero no su calle ni su marca. La calle sale del
+      directorio de negocios del INEGI (DENUE) y la asociamos por cercanía, así que puede no ser
+      exacta. En algunas el punto de la CNE queda corrido: ahí, para llevarte con Google Maps o
+      Waze, usamos el de los{' '}
+      <a href="https://www.openstreetmap.org/copyright" rel="noopener">
+        colaboradores de OpenStreetMap
+      </a>
+      . Cuando no hay calle, verás el número de permiso.
+    </p>
+
+    <h2>Licencia y contacto</h2>
+    <p>
+      La CNE publica sus{' '}
+      <a href="https://www.datos.gob.mx/dataset/petroliferos" rel="noopener">
+        precios en datos.gob.mx
+      </a>{' '}
+      con licencia{' '}
+      <a href={LICENCIA_DATOS} rel="noopener">
+        CC BY 4.0
+      </a>
+      . Si citas un promedio nuestro, di «gasofacil.mx, con datos de la CNE» y la fecha del dato.
+      ¿Ves algo mal? Escribe a <a href="mailto:contacto@gasofacil.mx">contacto@gasofacil.mx</a>.
+    </p>
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    max-width: 44rem;
+  }
+  h2 {
+    margin: var(--espacio-6) 0 var(--espacio-2);
+  }
+  p {
+    margin: 0 0 var(--espacio-3);
+  }
+  .placa p {
+    margin: var(--espacio-3) 0 0;
+  }
+  ul {
+    padding-left: var(--espacio-5);
+  }
+  li {
+    margin-bottom: var(--espacio-2);
+  }
+  a {
+    overflow-wrap: anywhere;
+  }
+</style>
