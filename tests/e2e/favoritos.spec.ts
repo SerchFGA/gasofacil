@@ -221,7 +221,7 @@ test('los avisos no mueven la lista y uno no borra al otro (RNF-02)', async ({ p
   const antes = await y();
   const estrella = page.getByRole('button', { name: /^Guardada: / });
   await estrella.click();
-  await expect(estado).toContainText('Quitada.');
+  await expect(estado).toHaveText('Quitada. Toca la estrella otra vez para recuperarla.');
   // La respuesta llega con el aviso de «Quitada» a la vista: se ven los dos.
   soltar();
   await expect(estado).toContainText('No se pudieron actualizar');
@@ -238,7 +238,9 @@ test('los avisos no mueven la lista y uno no borra al otro (RNF-02)', async ({ p
   await expect(estado).toContainText('No se pudieron actualizar');
 });
 
-test('el aviso se ve con una lista larga, sin bajar hasta el final', async ({ page }) => {
+test('con una lista larga el aviso se ve y no tapa lo que se enfoca ni lo que se toca (RNF-04)', async ({
+  page,
+}) => {
   await guardada(page);
   await page.evaluate(() => {
     const lista = JSON.parse(localStorage.getItem('gasofacil:favoritos')!);
@@ -247,6 +249,35 @@ test('el aviso se ve con una lista larga, sin bajar hasta el final', async ({ pa
   });
   await page.route(`**${DATOS}`, (r) => r.abort());
   await page.goto('/favoritos/');
-  await expect(page.locator('[data-lista] li')).toHaveCount(16);
-  await expect(page.getByText(/No se pudieron actualizar/)).toBeInViewport({ ratio: 1 });
+  const filas = page.locator('[data-lista] li');
+  await expect(filas).toHaveCount(16);
+  const estado = page.locator('[data-estado]');
+  await expect(estado).toContainText('No se pudieron actualizar');
+  await expect(estado).toBeInViewport({ ratio: 1 });
+  // El borde de abajo de lo activo queda arriba del aviso.
+  const tapado = () =>
+    page.evaluate(() => {
+      const activo = document.activeElement!.getBoundingClientRect();
+      return activo.bottom > document.querySelector('[data-estado]')!.getBoundingClientRect().top;
+    });
+  // La última estrella que se ve completa: al crecer el aviso le caería encima.
+  const estrellas = page.locator('[data-quitar]');
+  const n = await page.evaluate(() => {
+    const tope = document.querySelector('[data-estado]')!.getBoundingClientRect().top;
+    const b = [...document.querySelectorAll('[data-quitar]')];
+    return b.findLastIndex((e) => e.getBoundingClientRect().bottom < tope);
+  });
+  await page.evaluate(
+    (k) => document.querySelectorAll<HTMLElement>('[data-quitar]')[k]!.click(),
+    n,
+  );
+  await expect(estado).toContainText('Quitada.');
+  const [estrella, aviso] = [await estrellas.nth(n).boundingBox(), await estado.boundingBox()];
+  expect(estrella!.y + estrella!.height).toBeLessThanOrEqual(aviso!.y);
+  // Con los dos avisos juntos, que es cuando más ocupa.
+  await filas.first().getByRole('link').focus();
+  for (let i = 0; i < 28; i++) {
+    await page.keyboard.press('Tab');
+    expect(await tapado(), `tabulación ${i + 1}`).toBe(false);
+  }
 });
