@@ -80,6 +80,17 @@ describe('títulos y descripciones', () => {
     expect(largo.endsWith('| gasofacil')).toBe(true);
   });
 
+  it('ficha: antes que perder el municipio, se quita la marca y luego «precio hoy»', () => {
+    // Fichas reales que Google rastreó sin indexar (2026-12-29): salían sin municipio.
+    expect(tituloFicha('Gasolinera Blvd. Paseo de la Juventud 200', 'Cortazar')).toBe(
+      'Gasolinera Blvd. Paseo de la Juventud 200, Cortazar: precio hoy',
+    );
+    // Con «: precio hoy» serían 71 caracteres.
+    expect(tituloFicha('Gasolinera Carretera Mexico Huixquilucan 1083', 'Huixquilucan')).toBe(
+      'Gasolinera Carretera Mexico Huixquilucan 1083, Huixquilucan',
+    );
+  });
+
   it('municipio y estado', () => {
     expect(tituloMunicipio('Tijuana', 'Baja California')).toBe(
       'Gasolineras en Tijuana, Baja California: precios de hoy | gasofacil',

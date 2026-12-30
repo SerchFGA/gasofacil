@@ -12,13 +12,21 @@ function recortar(texto: string, max: number): string {
   return texto.length <= max ? texto : `${texto.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** Plantilla larga si cabe; si no, la corta («precio hoy»); si tampoco, el nombre recortado. */
+/**
+ * La primera plantilla que cabe. El municipio distingue calles que se repiten en todo el país: antes
+ * que perderlo se quita la marca, que el buscador muestra aparte. Si ninguna cabe, el nombre recortado.
+ */
 export function tituloFicha(nombre: string, municipio: string): string {
-  const largo = `${nombre} en ${municipio}: precio de gasolina hoy${MARCA}`;
-  if (largo.length <= MAX_TITULO) return largo;
-  const corto = `${nombre}, ${municipio}: precio hoy${MARCA}`;
-  if (corto.length <= MAX_TITULO) return corto;
-  return `${recortar(nombre, MAX_TITULO - MARCA.length)}${MARCA}`;
+  const plantillas = [
+    `${nombre} en ${municipio}: precio de gasolina hoy${MARCA}`,
+    `${nombre}, ${municipio}: precio hoy${MARCA}`,
+    `${nombre}, ${municipio}: precio hoy`,
+    `${nombre}, ${municipio}`,
+  ];
+  return (
+    plantillas.find((t) => t.length <= MAX_TITULO) ??
+    `${recortar(nombre, MAX_TITULO - MARCA.length)}${MARCA}`
+  );
 }
 
 /** La primera plantilla que cabe en MAX_TITULO; si ninguna, la última recortada. */

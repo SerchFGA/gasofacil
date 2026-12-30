@@ -135,6 +135,15 @@ test('la cuenta del tanque lleva el aviso del precio del que sale (RN-02)', asyn
   await expect(page.locator('[data-tanque]')).toContainText('⚠ Cambio brusco');
 });
 
+test('la cuenta del tanque dice de qué fecha es el precio (RN-01)', async ({ page }) => {
+  for (const ruta of [FICHA, MUNICIPIO]) {
+    await page.goto(ruta);
+    await expect(page.locator('[data-tanque]')).toContainText(
+      'Con el dato del 23 de diciembre de 2026',
+    );
+  }
+});
+
 test('el inicio cambia de combustible y ordena los estados por precio', async ({ page }) => {
   await page.goto('/');
   const bc = page.locator('[data-lista-estados] li').filter({ hasText: 'Baja California' });
