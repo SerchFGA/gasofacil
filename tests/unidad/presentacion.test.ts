@@ -96,10 +96,19 @@ describe('títulos y descripciones', () => {
     const t = tituloFicha(calle, 'San Pedro Tlaquepaque');
     expect(t).toMatch(/^Gasolinera Carretera Federal .*…, San Pedro Tlaquepaque \| gasofacil$/);
     expect(t.length).toBeLessThanOrEqual(70);
-    const m = 'Dolores Hidalgo Cuna de la Independencia Nacional';
-    const u = tituloFicha('Gasolinera Av. Norte 14', m);
-    expect(u.length).toBeLessThanOrEqual(70);
-    expect(u).toMatch(/^Gasolinera Av.*…, Dolores Hidalgo/);
+    // Los municipios de nombre más largo: se conserva la calle y el recorte lo comparten.
+    for (const m of [
+      'Dolores Hidalgo Cuna de la Independencia Nacional',
+      'Heroica Villa Tezoatlán de Segura y Luna, Cuna de la Independencia de Oaxaca',
+    ]) {
+      const corto = tituloFicha('Gasolinera Av. Norte 14', m);
+      expect(corto.length).toBeLessThanOrEqual(70);
+      expect(corto.startsWith(`Gasolinera Av. Norte 14, ${m.slice(0, 15)}`)).toBe(true);
+      const largo = tituloFicha(calle, m);
+      expect(largo.length).toBeLessThanOrEqual(70);
+      expect(largo).toMatch(/^Gasolinera Carretera Federal…, /);
+      expect(largo).toContain(m.slice(0, 15));
+    }
   });
 
   it('municipio y estado', () => {

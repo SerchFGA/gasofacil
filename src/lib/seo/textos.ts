@@ -7,7 +7,7 @@ export const AVISO_ACTUALIZADO = '2026-12-30';
 
 const MARCA = ' | gasofacil';
 const MAX_TITULO = 70;
-/** Con menos letras, un nombre recortado ya no dice qué calle es: mejor sin la marca. */
+/** Con menos letras, un nombre recortado ya no dice qué calle es. */
 const MIN_NOMBRE = 30;
 
 function recortar(texto: string, max: number): string {
@@ -29,9 +29,10 @@ export function tituloFicha(nombre: string, municipio: string): string {
   if (cabe) return cabe;
   const lugar = `, ${municipio}`;
   const conMarca = MAX_TITULO - lugar.length - MARCA.length;
-  return conMarca >= MIN_NOMBRE
-    ? `${recortar(nombre, conMarca)}${lugar}${MARCA}`
-    : `${recortar(nombre, MAX_TITULO - lugar.length)}${lugar}`;
+  if (conMarca >= MIN_NOMBRE) return `${recortar(nombre, conMarca)}${lugar}${MARCA}`;
+  // Un municipio muy largo también se recorta: el nombre no baja de MIN_NOMBRE.
+  const calle = recortar(nombre, Math.max(MIN_NOMBRE, MAX_TITULO - lugar.length));
+  return `${calle}${recortar(lugar, MAX_TITULO - calle.length)}`;
 }
 
 /** La primera plantilla que cabe en MAX_TITULO; si ninguna, la última recortada. */

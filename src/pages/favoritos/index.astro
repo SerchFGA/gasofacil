@@ -188,12 +188,11 @@ const PRODUCTOS = [
   /** `sigue`: a media visita, sin perder las recién quitadas ni su aviso. */
   async function traer(sigue = false) {
     const esta = ++vuelta;
-    if (sigue) {
-      if (red) red = FALLA;
-    } else {
+    red = '';
+    if (!sigue) {
       favoritos = guardados();
       quitados.clear();
-      red = toque = '';
+      toque = '';
       ultima = null;
     }
     avisar();
