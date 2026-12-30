@@ -9,6 +9,10 @@ export interface DatosIndexacion {
   calle: string | null;
 }
 
+/** Un estado se indexa si algún combustible tiene promedio. Recibe cuántas estaciones entran a cada uno. */
+export const hayPromedio = (n: Record<string, number>): boolean =>
+  Object.values(n).some((x) => x > 0);
+
 export function esIndexable(d: DatosIndexacion): boolean {
   return d.precioVigente && d.cveMun !== null && d.calle !== null && d.calle.trim() !== '';
 }

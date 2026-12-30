@@ -54,6 +54,12 @@ export function trazoEscalonado(tramos: Tramo[], l: Lienzo): Trazo {
   return { d, omitidos, minimo, maximo };
 }
 
+/** Desde cuándo vale el último precio, o null si nunca cambió. Los tramos van en orden de fecha. */
+export function ultimoCambio(tramos: Tramo[]): string | null {
+  const i = tramos.findLastIndex((t, k) => k > 0 && t.centavos !== tramos[k - 1]!.centavos);
+  return i === -1 ? null : tramos[i]!.desde;
+}
+
 export interface PuntoDiario {
   fecha: string;
   centavos: number;

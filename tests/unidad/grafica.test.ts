@@ -1,8 +1,24 @@
 // T-013 bloque 2: gráfica escalonada del historial en SVG generado en servidor (RF-004, RN-02).
 import { describe, expect, it } from 'vitest';
-import { trazoEscalonado } from '../../src/lib/grafica';
+import { trazoEscalonado, ultimoCambio } from '../../src/lib/grafica';
 
 const RANGO = { min: 1000, max: 4000 };
+
+describe('último cambio de precio', () => {
+  const t = (desde: string, centavos: number) => ({ desde, hasta: '2026-12-29', centavos });
+  it('es el día en que empezó el precio de ahora', () => {
+    expect(ultimoCambio([t('2026-12-10', 2300), t('2026-12-15', 2400)])).toBe('2026-12-15');
+  });
+  it('un producto que falta unos días y regresa al mismo precio no cambió', () => {
+    expect(
+      ultimoCambio([t('2026-12-10', 2300), t('2026-12-15', 2400), t('2026-12-20', 2400)]),
+    ).toBe('2026-12-15');
+  });
+  it('sin cambios no hay fecha', () => {
+    expect(ultimoCambio([t('2026-12-10', 2300)])).toBeNull();
+    expect(ultimoCambio([])).toBeNull();
+  });
+});
 
 describe('trazo escalonado', () => {
   it('un tramo por periodo, en orden de fecha, dentro del lienzo', () => {

@@ -148,6 +148,9 @@ test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ pa
   await expect(page.locator('figure.historial').filter({ hasText: 'Regular' })).toContainText(
     'desde el 15 de diciembre de 2026',
   );
+  await expect(page.locator('figure.historial').filter({ hasText: 'Regular' })).toContainText(
+    'Último cambio: 20 de diciembre de 2026.',
+  );
   // RN-02: el precio de captura del historial se dice con su valor, no se esconde.
   await expect(page.getByText(/Precio dudoso fuera de la gráfica: \$0\.03/)).toBeVisible();
   // RN-03: nunca la razón social, ni en el cuerpo ni en el JSON-LD ni en las metas.

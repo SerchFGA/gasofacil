@@ -12,6 +12,7 @@ import { avisosEnFrase, avisosPrecio, hayDuda } from '../../../lib/banderas';
 import { baseDatos, cachear } from '../../../lib/datos/entorno';
 import { deCuantas, estaciones, fechaLarga, pesos, plano } from '../../../lib/presentacion';
 import { datasetLd } from '../../../lib/seo/jsonld';
+import { hayPromedio } from '../../../lib/datos/indexacion';
 import { descripcionEstado, tituloEstado } from '../../../lib/seo/textos';
 
 export const prerender = false;
@@ -82,7 +83,7 @@ const ld = fecha
         : null,
     fecha,
   })}
-  indexar={parametros.SITIO_INDEXABLE && total > 0}
+  indexar={parametros.SITIO_INDEXABLE && hayPromedio(pagina.promedioN)}
   migas={[
     { nombre: 'Inicio', ruta: '/' },
     { nombre: estado.nombre, ruta },

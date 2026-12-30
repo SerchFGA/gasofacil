@@ -156,6 +156,16 @@ describe('precios del municipio', () => {
     expect(r.estaciones[0]!.precios.premium).toEqual([2450, 0, [], 2400]);
   });
 
+  it('con el permiso repetido manda la de menor place_id, como en la ficha', async () => {
+    // La repetida es más barata: la lista del municipio la trae primero.
+    db.exec(`INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, alta, actualizada, baja, banderas)
+        VALUES (3, 'PL/1/EXP/ES/2015', 'EMPRESA INVENTADA', 32.5, -117, '02', '004', '2026-12-01', '2026-12-01', NULL, '');
+      INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (3, 'regular', 2100, '2026-12-01', '')`);
+    const r = (await leer('tijuana'))!;
+    expect(r.estaciones).toHaveLength(1);
+    expect(r.estaciones[0]!.precios.regular![0]).toBe(2280);
+  });
+
   it('un municipio que no existe: null', async () => {
     expect(await leer('nada')).toBeNull();
   });
