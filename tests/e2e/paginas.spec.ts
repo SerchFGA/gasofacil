@@ -450,3 +450,20 @@ test('solo «cerca de mí» puede pedir la ubicación (RN-06)', async ({ request
   const r301 = await request.get('/cerca/?a=1', { maxRedirects: 0 });
   expect(r301.headers()['x-content-type-options']).toBe('nosniff');
 });
+
+test('cada página se ve bien aunque falten sus archivos: los estilos van en el HTML (RNF-01)', async ({
+  page,
+}) => {
+  // Cerca de un minuto tras publicar, un HTML puede pedir archivos que esa versión no tiene.
+  await page.route('**/_astro/**', (r) => r.fulfill({ status: 404, body: '' }));
+  for (const ruta of ['/', ESTADO, MUNICIPIO, FICHA, '/cerca/', '/calculadora/', '/favoritos/']) {
+    await page.goto(ruta);
+    await expect(page.locator('.placa').first(), ruta).not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await expect(page.locator('link[rel="stylesheet"]'), ruta).toHaveCount(0);
+  }
+  await page.goto('/facturacion/');
+  await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
+});
