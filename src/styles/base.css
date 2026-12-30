@@ -10,23 +10,42 @@
   descent-override: 30%;
   line-gap-override: 0%;
 }
-/* Respaldo con el ancho de Overpass, para que la página no se mueva cuando llega la fuente. */
+/* Respaldo con el ancho de Overpass, para que la página no se mueva cuando llega la fuente. Arial es
+   el de computadoras y iPhone; Roboto, el de Android. Cada una y cada peso pide su propio ajuste. */
 @font-face {
   font-family: 'Overpass respaldo';
-  src: local('Arial'), local('Roboto');
+  src: local('Arial');
   font-weight: 100 600;
-  size-adjust: 98%;
-  ascent-override: 98%;
-  descent-override: 30.6%;
+  size-adjust: 100%;
+  ascent-override: 96%;
+  descent-override: 30%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: 'Overpass respaldo';
-  src: local('Arial Bold'), local('Roboto Bold');
+  src: local('Arial Bold');
   font-weight: 700 900;
-  size-adjust: 85%;
-  ascent-override: 113%;
-  descent-override: 35.3%;
+  size-adjust: 99%;
+  ascent-override: 97%;
+  descent-override: 30.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Overpass respaldo Android';
+  src: local('Roboto');
+  font-weight: 100 600;
+  size-adjust: 100.5%;
+  ascent-override: 95.5%;
+  descent-override: 29.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Overpass respaldo Android';
+  src: local('Roboto Bold');
+  font-weight: 700 900;
+  size-adjust: 103.5%;
+  ascent-override: 92.8%;
+  descent-override: 29%;
   line-gap-override: 0%;
 }
 

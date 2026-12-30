@@ -65,7 +65,8 @@
 
   /* Overpass sale de la letra de las señales de carretera (licencia OFL, alojada aquí). */
   --fuente:
-    'Overpass', 'Overpass respaldo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    'Overpass', 'Overpass respaldo', 'Overpass respaldo Android', system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
   --texto-menor: 0.875rem;
   --texto-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
   --texto-seccion: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
