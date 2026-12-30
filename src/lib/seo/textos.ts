@@ -54,6 +54,12 @@ export function descripcionFicha(d: {
   return `Precio de gasolina y diésel en ${d.nombre}, ${d.municipio}.${precio}${delDato(d.fecha, ', comparado con las cercanas.')}`;
 }
 
+/** La más barata; si no hay o está en duda, el promedio: la descripción lleva una cifra real. */
+function cifra(minimo: number | null, promedio: number | null): string {
+  if (minimo !== null) return ` La regular más barata, a ${pesos(minimo)}.`;
+  return promedio === null ? '' : ` La regular promedia ${pesos(promedio)}.`;
+}
+
 const gasolineras = (n: number) => `${n} ${n === 1 ? 'gasolinera' : 'gasolineras'}`;
 
 export function descripcionMunicipio(d: {
@@ -61,20 +67,20 @@ export function descripcionMunicipio(d: {
   estado: string;
   n: number;
   minimo: number | null;
+  promedio: number | null;
   fecha: string;
 }): string {
-  const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `${gasolineras(d.n)} en ${d.municipio}, ${d.estado}, con su precio de hoy.${min}${delDato(d.fecha)}`;
+  return `${gasolineras(d.n)} en ${d.municipio}, ${d.estado}, con su precio de hoy.${cifra(d.minimo, d.promedio)}${delDato(d.fecha)}`;
 }
 
 export function descripcionEstado(d: {
   estado: string;
   n: number;
   minimo: number | null;
+  promedio: number | null;
   fecha: string;
 }): string {
-  const min = d.minimo === null ? '' : ` La regular más barata, a ${pesos(d.minimo)}.`;
-  return `Precios de gasolina en ${gasolineras(d.n)} de ${d.estado}, por municipio.${min}${delDato(d.fecha)}`;
+  return `Precios de gasolina en ${gasolineras(d.n)} de ${d.estado}, por municipio.${cifra(d.minimo, d.promedio)}${delDato(d.fecha)}`;
 }
 
 /** Más corto que el de las páginas de datos: Google recorta hacia los 65 caracteres. */

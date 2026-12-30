@@ -379,7 +379,9 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   expect(await descripcion()).toContain('$23.09');
   await page.goto(TECATE);
   await expect(page.locator('.resumen > div').first()).toContainText('⚠ Cambio brusco');
-  expect(await descripcion()).not.toContain('$');
+  // Va el promedio de sus cinco estaciones, nunca el mínimo en duda (decisión del 2026-12-30).
+  expect(await descripcion()).toContain('La regular promedia $24.81.');
+  expect(await descripcion()).not.toContain('$23.90');
   await sinViolaciones(page);
   // El ahorro contra una cercana con aviso también lo dice.
   await page.goto(

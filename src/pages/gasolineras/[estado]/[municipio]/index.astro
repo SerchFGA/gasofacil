@@ -169,6 +169,8 @@ const indexar =
     n: pagina.estaciones.length,
     // Un mínimo con duda no va aquí: el buscador lo copiaría sin su aviso (RN-02).
     minimo: producto === 'regular' && !masBarata?.duda ? minimo : null,
+    // Con pocas, un precio en duda movería el promedio: el mismo mínimo que el semáforo.
+    promedio: producto === 'regular' ? promSemaforo : null,
     fecha,
   })}
   indexar={indexar}

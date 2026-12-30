@@ -76,6 +76,10 @@ const ld = fecha
     estado: estado.nombre,
     n: total,
     minimo: minimoDudoso ? null : minimo,
+    promedio:
+      (pagina.promedioN.regular ?? 0) >= parametros.SEMAFORO_MIN_ESTACIONES
+        ? (pagina.promedio.regular ?? null)
+        : null,
     fecha,
   })}
   indexar={parametros.SITIO_INDEXABLE && total > 0}
