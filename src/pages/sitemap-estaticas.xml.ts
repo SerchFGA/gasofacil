@@ -4,6 +4,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { responderSitemap } from '../lib/datos/respuesta-sitemap';
 import { urlset } from '../lib/seo/sitemaps';
+import { AVISO_ACTUALIZADO } from '../lib/seo/textos';
 
 export const prerender = false;
 export const GET: APIRoute = (contexto) =>
@@ -24,7 +25,7 @@ export const GET: APIRoute = (contexto) =>
         { ruta: '/calculadora/' },
         { ruta: '/facturacion/', cambio: ultima },
         ...guias,
-        { ruta: '/privacidad/' },
+        { ruta: '/privacidad/', cambio: AVISO_ACTUALIZADO },
       ],
       sitio,
     );

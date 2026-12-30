@@ -1,14 +1,14 @@
 ---
 // Aviso de privacidad (T-012, RF-012). Página fija. Describe lo que el sitio hace de verdad: si
 // cambia lo que se guarda, lo que se envía o quién recibe datos, se cambia aquí en el mismo PR,
-// junto con ACTUALIZADO.
+// junto con AVISO_ACTUALIZADO.
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
 import { fechaLarga } from '../../lib/presentacion';
+import { AVISO_ACTUALIZADO } from '../../lib/seo/textos';
 
 export const prerender = true;
 
-const ACTUALIZADO = '2026-12-29';
 const CORREO = 'contacto@gasofacil.mx';
 ---
 
@@ -22,11 +22,13 @@ const CORREO = 'contacto@gasofacil.mx';
   ]}
 >
   <article class="pagina">
-    <h1>Aviso de privacidad</h1>
-    <p>
-      Puedes usar gasofacil.mx sin crear una cuenta ni darnos tu nombre. Tu ubicación exacta no sale
-      de tu teléfono hacia nosotros. Vigente desde el {fechaLarga(ACTUALIZADO)}.
-    </p>
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Aviso de privacidad</h1>
+      <p>
+        Puedes usar gasofacil.mx sin crear una cuenta ni darnos tu nombre. Tu ubicación exacta no
+        sale de tu teléfono hacia nosotros. Vigente desde el {fechaLarga(AVISO_ACTUALIZADO)}.
+      </p>
+    </section>
 
     <h2>Quién es responsable</h2>
     <p>
@@ -38,22 +40,24 @@ const CORREO = 'contacto@gasofacil.mx';
     <p>
       Solo la pedimos en <a href="/cerca/">Cerca de mí</a>, cuando tocas el botón y das permiso. Tu
       teléfono descarga los precios de zonas amplias, de unos 100 km por lado, y calcula ahí mismo
-      qué te queda cerca. Nuestro servidor recibe qué zonas se pidieron, no tu ubicación exacta, y
-      no la guardamos.
+      qué te queda cerca. Nuestro servidor recibe qué zonas se pidieron, no tu ubicación exacta.
     </p>
 
     <h2>Lo que se guarda en tu teléfono</h2>
     <p>
       Tu combustible, los litros de tu tanque y tus gasolineras guardadas se quedan en el
-      almacenamiento de tu navegador. No nos llegan. Los borras al eliminar los datos del sitio en
-      tu navegador.
+      almacenamiento de tu navegador. No nos llega esa lista. Al abrir{' '}
+      <a href="/favoritos/">Mis gasolineras</a>, tu teléfono pide los precios de los municipios
+      donde están, así que nuestro servidor recibe qué municipios se pidieron, no qué gasolineras
+      guardaste. Lo borras todo al eliminar los datos del sitio en tu navegador.
     </p>
 
     <h2>Datos técnicos de la visita</h2>
     <p>
       Cloudflare aloja el sitio y, para entregarlo y protegerlo, recibe datos técnicos como tu
-      dirección IP, el tipo de navegador y la página que pides. Nosotros no guardamos un registro de
-      cada visita. Consulta la{' '}
+      dirección IP, el tipo de navegador y la página que pides. Nosotros no guardamos un registro
+      propio de cada visita; Cloudflare conserva esos datos según sus reglas y nos muestra
+      estadísticas de uso. Consulta la{' '}
       <a href="https://www.cloudflare.com/privacypolicy/">política de privacidad de Cloudflare</a>.
     </p>
 
@@ -119,6 +123,9 @@ const CORREO = 'contacto@gasofacil.mx';
   }
   p {
     margin: 0 0 var(--espacio-3);
+  }
+  .placa p {
+    margin: var(--espacio-3) 0 0;
   }
   ul {
     padding-left: var(--espacio-5);

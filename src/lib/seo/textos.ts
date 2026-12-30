@@ -2,6 +2,9 @@
 // una cifra real y la fecha del dato; el título no pasa de MAX_TITULO.
 import { fechaLarga, pesos } from '../presentacion';
 
+/** Fecha del aviso de privacidad: la dice la página y va como `lastmod` en el sitemap. */
+export const AVISO_ACTUALIZADO = '2026-12-29';
+
 const MARCA = ' | gasofacil';
 const MAX_TITULO = 70;
 

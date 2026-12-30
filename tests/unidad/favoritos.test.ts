@@ -159,8 +159,9 @@ describe('precios del municipio', () => {
   });
 });
 
-it('la página fija lleva las cabeceras del Worker', () => {
-  const bloque = readFileSync('public/_headers', 'utf8').split('/favoritos/*')[1]!;
-  for (const [nombre, valor] of Object.entries(cabecerasDe('/favoritos/', true)))
-    expect(bloque).toContain(`  ${nombre}: ${valor}\n`);
+it.each(['/favoritos/', '/privacidad/'])('%s, fija, lleva las cabeceras del Worker', (ruta) => {
+  // Solo su bloque: hasta la siguiente ruta.
+  const bloque = readFileSync('public/_headers', 'utf8').split(`${ruta}*\n`)[1]!.split('\n/')[0]!;
+  for (const [nombre, valor] of Object.entries(cabecerasDe(ruta, true)))
+    expect(`${bloque}\n`).toContain(`  ${nombre}: ${valor}\n`);
 });
