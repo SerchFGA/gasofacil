@@ -124,6 +124,34 @@ test('una versión nueva entra completa o no entra', async ({ page, context }) =
   expect(await hay(falta)).toBe(true);
 });
 
+test('con mala señal abre lo guardado, no una pantalla en blanco', async ({ page, context }) => {
+  await guardada(page);
+  const pendiente = () =>
+    page.evaluate(
+      async (c) => Boolean(await (await caches.open(c)).match('/favoritos/pendiente')),
+      CACHE,
+    );
+  // Abrir sin internet no deja marcada una versión pendiente: la siguiente apertura no espera.
+  await context.setOffline(true);
+  await page.goto('/favoritos/');
+  await expect(page.locator('[data-estado]')).toContainText('Estás sin conexión');
+  expect(await pendiente()).toBe(false);
+  await context.setOffline(false);
+  // Con una pendiente y una red que nunca contesta, abre lo guardado dentro del plazo.
+  await page.evaluate(
+    async (c) => (await caches.open(c)).put('/favoritos/pendiente', new Response('')),
+    CACHE,
+  );
+  let pedida = false;
+  await context.route('**/favoritos/', (r) => {
+    if (r.request().serviceWorker()) pedida = true;
+    else void r.continue();
+  });
+  await page.goto('/favoritos/', { timeout: 10_000 });
+  await expect(page.locator('[data-lista] li')).toHaveCount(1);
+  expect(pedida).toBe(true);
+});
+
 test('el sitio se puede instalar como app', async ({ page, request }) => {
   await page.goto('/');
   const ruta = await page.locator('link[rel="manifest"]').getAttribute('href');
