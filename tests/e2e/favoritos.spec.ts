@@ -115,3 +115,36 @@ test('la lista abierta se entera de otra pestaña y no pierde el foco al actuali
   await guardar(otra).click();
   await expect(page.getByRole('heading', { name: 'Todavía no guardas ninguna' })).toBeVisible();
 });
+
+test('mis gasolineras no se mueve al pintar la lista ni el mensaje de vacío (RNF-02)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { cls: number };
+    w.cls = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) w.cls += (e as unknown as { value: number }).value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // Sin la letra del sitio: aquí solo se mide lo que mueve la lista.
+  await page.route('**/*.woff2', (r) => r.abort());
+  // El script tarda, como en una red de celular: la página ya se pintó sin la lista.
+  await page.route('**/_astro/*.js', async (r) => {
+    await new Promise((listo) => setTimeout(listo, 400));
+    await r.continue();
+  });
+  const cls = async () => {
+    await page.waitForTimeout(300);
+    return page.evaluate(() => (window as unknown as { cls: number }).cls);
+  };
+  await page.goto('/favoritos/');
+  await expect(page.getByText('Todavía no guardas ninguna')).toBeVisible();
+  expect(await cls()).toBeLessThan(0.05);
+
+  await page.goto(JUAREZ);
+  await page.getByRole('button', { name: 'Guardar en mis gasolineras' }).click();
+  await page.goto('/favoritos/');
+  await expect(page.locator('[data-lista] li')).toContainText('$23.09');
+  await expect(page.getByText(/^Fuente: Comisión Nacional de Energía/)).toBeVisible();
+  expect(await cls()).toBeLessThan(0.05);
+});

@@ -63,8 +63,8 @@ const PRODUCTOS = [
           Instalar
         </button>
       </section>
+      <FuenteCNE fecha="" />
     </div>
-    <FuenteCNE fecha="" />
   </div>
 
   <template data-fila>
@@ -282,6 +282,11 @@ const PRODUCTOS = [
     display: grid;
     gap: var(--espacio-4);
     max-width: 44rem;
+  }
+  /* La lista llega después de pintar: el pie espera abajo de la pantalla para que no lo empuje. */
+  .pagina {
+    align-content: start;
+    min-height: 100vh;
   }
   .placa p {
     margin-top: var(--espacio-2);
