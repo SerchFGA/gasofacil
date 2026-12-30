@@ -56,6 +56,13 @@ const PRODUCTOS = [
       <p class="estado" role="status" data-estado></p>
       <p class="fecha" data-fecha></p>
       <ul class="tarjeta" data-lista></ul>
+      <section class="tarjeta instalar" data-instalar hidden>
+        <h2>Ábrela como app</h2>
+        <p>Queda en tu pantalla de inicio y abre aunque no tengas internet.</p>
+        <button type="button" class="boton">
+          Instalar
+        </button>
+      </section>
     </div>
     <FuenteCNE fecha="" />
   </div>
@@ -82,6 +89,7 @@ const PRODUCTOS = [
 
 <script>
   import { escribir, guardados } from '../../lib/cliente/favoritos';
+  import { prepararSinConexion } from '../../lib/cliente/sin-conexion';
   import {
     actualizar,
     combinar,
@@ -169,6 +177,7 @@ const PRODUCTOS = [
     quitados.clear();
     pintar();
     if (favoritos.length === 0) return;
+    prepararSinConexion();
     estado.textContent = 'Actualizando precios…';
     const origenes = [...new Set(favoritos.map((f) => rutaPrecios(f.ruta)))];
     const fallas = await Promise.all(
@@ -189,9 +198,11 @@ const PRODUCTOS = [
     favoritos = favoritos.filter((f) => vigentes.has(f.id) || quitados.has(f.id));
     persistir();
     pintar();
-    estado.textContent = fallas.some(Boolean)
-      ? 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.'
-      : '';
+    estado.textContent = !fallas.some(Boolean)
+      ? ''
+      : navigator.onLine
+        ? 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.'
+        : 'Estás sin conexión. Ves el último dato que se guardó.';
   }
 
   raiz.addEventListener('click', (e) => {
@@ -234,7 +245,24 @@ const PRODUCTOS = [
     quitados.clear();
     pintar();
   });
+  // De vuelta la conexión, precios nuevos; si hay una recién quitada, se deja poder recuperarla.
+  window.addEventListener('online', () => {
+    if (quitados.size === 0) void traer();
+  });
   void traer();
+
+  // El navegador avisa cuando el sitio se puede instalar; donde no avisa, el botón no sale.
+  const instalar = raiz.querySelector<HTMLElement>('[data-instalar]')!;
+  let aviso: (Event & { prompt: () => Promise<unknown> }) | null = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    aviso = e as typeof aviso;
+    instalar.hidden = false;
+  });
+  instalar.querySelector('button')!.addEventListener('click', () => {
+    instalar.hidden = true;
+    void aviso?.prompt();
+  });
 </script>
 
 <style>
@@ -258,6 +286,12 @@ const PRODUCTOS = [
     align-items: center;
     min-height: var(--objetivo-tactil);
     font-weight: 700;
+  }
+  .instalar button {
+    margin-top: var(--espacio-3);
+    border-color: var(--color-marca);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
   }
   .fecha {
     color: var(--color-texto-suave);

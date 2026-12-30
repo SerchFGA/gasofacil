@@ -30,6 +30,8 @@ export interface Favorito extends EstacionPrecios {
 export const LLAVE_FAVORITOS = 'gasofacil:favoritos';
 const RUTA = /^(\/gasolineras\/[a-z0-9-]+\/[a-z0-9-]+\/)[a-z0-9-]+\/$/;
 
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+
 const objeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -65,7 +67,10 @@ export function leerFavoritos(texto: string | null): Favorito[] {
         nombre: f.nombre,
         lugar: f.lugar,
         ruta: f.ruta,
-        fecha: typeof f.fecha === 'string' && !Number.isNaN(Date.parse(f.fecha)) ? f.fecha : null,
+        fecha:
+          typeof f.fecha === 'string' && DIA.test(f.fecha) && !Number.isNaN(Date.parse(f.fecha))
+            ? f.fecha
+            : null,
         precios: Object.fromEntries(
           (['regular', 'premium', 'diesel'] as const).flatMap((p) =>
             esPrecio(precios[p]) ? [[p, precios[p]]] : [],
