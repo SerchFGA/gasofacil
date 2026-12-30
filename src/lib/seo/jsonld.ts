@@ -99,19 +99,35 @@ export function sitioLd(sitio: string): [Ld, Ld] {
   ];
 }
 
+/**
+ * La que declara la CNE en datos.gob.mx/dataset/petroliferos, que incluye los precios por permiso y
+ * día (visto el 2026-12-30). El XML diario no trae licencia propia: que le aplica la misma es una
+ * inferencia. Pide dar crédito y decir qué se cambió.
+ */
+export const LICENCIA_DATOS = 'https://creativecommons.org/licenses/by/4.0/';
+
+/**
+ * El conjunto es el de la CNE, no el de gasofacil: `license` es una concesión a terceros, y los
+ * promedios, el historial y los avisos propios no se conceden.
+ */
 export function datasetLd(d: { sitio: string; ruta: string; nombre: string; fecha: string }): Ld {
   return {
     '@context': 'https://schema.org',
     '@type': 'Dataset',
     name: d.nombre,
-    description: `${d.nombre}, por estación, con el dato diario de la Comisión Nacional de Energía.`,
+    description: `${d.nombre}, por estación, con el dato diario de la Comisión Nacional de Energía. Los promedios, el historial y los avisos de gasofacil no son parte de este conjunto.`,
     url: abs(d.sitio, d.ruta),
     dateModified: d.fecha.slice(0, 10),
     inLanguage: 'es-MX',
+    license: LICENCIA_DATOS,
     // El archivo público que descarga la ingesta (scripts/ingesta/main.ts).
     isBasedOn: 'https://publicacionexterna.azurewebsites.net/publicaciones/prices',
-    creator: { '@type': 'Organization', name: 'gasofacil', url: abs(d.sitio, '/') },
-    sourceOrganization: { '@type': 'GovernmentOrganization', name: 'Comisión Nacional de Energía' },
+    creator: {
+      '@type': 'GovernmentOrganization',
+      name: 'Comisión Nacional de Energía',
+      url: 'https://www.gob.mx/cne',
+    },
+    publisher: { '@type': 'Organization', name: 'gasofacil', url: abs(d.sitio, '/') },
     spatialCoverage: { '@type': 'Place', name: 'México' },
   };
 }

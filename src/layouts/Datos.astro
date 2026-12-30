@@ -3,7 +3,7 @@
 import Base from './Base.astro';
 import Buscador from '../components/ui/Buscador.astro';
 import Migas from '../components/ui/Migas.astro';
-import { migasLd, scriptLd } from '../lib/seo/jsonld';
+import { LICENCIA_DATOS, migasLd, scriptLd } from '../lib/seo/jsonld';
 
 interface Props {
   titulo: string;
@@ -58,8 +58,12 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
       <a href="/privacidad/">Privacidad</a>
     </nav>
     <p>
-      Precios: Comisión Nacional de Energía (CNE). Direcciones: INEGI, DENUE. gasofacil no es parte
-      del gobierno ni de ninguna gasolinera.
+      Precios: Comisión Nacional de Energía (CNE), con licencia{' '}
+      <a href={LICENCIA_DATOS} rel="noopener">
+        CC BY 4.0
+      </a>
+      ; los promedios y los avisos son de gasofacil. Direcciones: INEGI, DENUE. gasofacil no es
+      parte del gobierno ni de ninguna gasolinera.
     </p>
   </footer>
 </Base>
