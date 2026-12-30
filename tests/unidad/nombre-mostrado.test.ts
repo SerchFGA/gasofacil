@@ -1,7 +1,7 @@
 // T-008 PR B (RF-004, RN-03, RN-05): el nombre público de una estación sale de su dirección del
 // DENUE o de su permiso, nunca de la razón social. Las calles de estas pruebas son inventadas.
 import { describe, expect, it } from 'vitest';
-import { esIndexable } from '../../src/lib/datos/indexacion.ts';
+import { esIndexable, hayPromedio } from '../../src/lib/datos/indexacion.ts';
 import {
   asentamiento,
   nombreMostrado,
@@ -92,6 +92,12 @@ describe('nombreMostrado', () => {
       }),
     ).toBe('Gasolinera CNE/PL/7/EXP/ES/2025');
   });
+});
+
+it('un estado sin ningún precio que cuente no se indexa, como en el sitemap (RF-009)', () => {
+  expect(hayPromedio({})).toBe(false);
+  expect(hayPromedio({ regular: 0 })).toBe(false);
+  expect(hayPromedio({ diesel: 1 })).toBe(true);
 });
 
 describe('esIndexable (RN-05, redefinida el 2026-12-17)', () => {

@@ -23,6 +23,7 @@ test('del pie a la página de fuentes, con la fecha del dato y las reglas de cad
   await expect(main).toContainText('Comisión Nacional de Energía');
   await expect(main).toContainText(`${parametros.ATIPICO_BAJO_PCT}% o más`);
   await expect(main).toContainText(`${parametros.SEMAFORO_PCT}% o más`);
+  await expect(main).toContainText('las cercanas se comparan con ese mismo promedio');
   await expect(main).toContainText('Arriba del tope');
   await expect(main).toContainText('INEGI');
   await expect(main).toContainText('OpenStreetMap');

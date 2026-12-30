@@ -238,6 +238,55 @@ test('los avisos no mueven la lista y uno no borra al otro (RNF-02)', async ({ p
   await expect(estado).toContainText('No se pudieron actualizar');
 });
 
+test('al volver la conexión trae los precios sin perder la recién quitada (RF-010)', async ({
+  page,
+}) => {
+  await guardada(page);
+  await page.route(`**${DATOS}`, (r) => r.abort());
+  await page.goto('/favoritos/');
+  const estado = page.locator('[data-estado]');
+  await expect(estado).toContainText('No se pudieron actualizar');
+  const estrella = page.getByRole('button', { name: /^Guardada: / });
+  await estrella.click();
+  await page.unroute(`**${DATOS}`);
+  await page.route(`**${DATOS}`, async (r) => {
+    const d = await (await r.fetch()).json();
+    const e = d.estaciones.find((x: { id: string }) => x.id.startsWith('pl-9001-'));
+    e.precios.regular = [2289, 0, [], 2309];
+    await r.fulfill({ json: d });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('[data-lista] li')).toContainText('$22.89');
+  await expect(estado).toHaveText('Quitada. Toca la estrella otra vez para recuperarla.');
+  await expect(estrella).toHaveAttribute('aria-pressed', 'false');
+  const enTelefono = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('gasofacil:favoritos') ?? '[]').length);
+  expect(await enTelefono()).toBe(0);
+  await estrella.click();
+  await expect(estado).toHaveText('Guardada otra vez.');
+  expect(await enTelefono()).toBe(1);
+});
+
+test('si otra pestaña quita la que se acaba de recuperar, «Guardada otra vez» se va', async ({
+  page,
+  context,
+}) => {
+  await guardada(page);
+  await page.goto('/favoritos/');
+  await expect(page.locator('[data-lista] li')).toContainText('Igual que el dato anterior');
+  const estado = page.locator('[data-estado]');
+  const estrella = page.getByRole('button', { name: /^Guardada: / });
+  await estrella.click();
+  await estrella.click();
+  await expect(estado).toHaveText('Guardada otra vez.');
+  const otra = await context.newPage();
+  await otra.goto(JUAREZ);
+  await guardar(otra).click();
+  await expect(guardar(otra)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-lista] li')).toHaveCount(0);
+  await expect(estado).toHaveText('');
+});
+
 test('con una lista larga el aviso se ve y no tapa lo que se enfoca ni lo que se toca (RNF-04)', async ({
   page,
 }) => {

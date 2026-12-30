@@ -91,6 +91,17 @@ describe('títulos y descripciones', () => {
     );
   });
 
+  it('ficha: si calle y municipio no caben, se recorta la calle y no el municipio', () => {
+    const calle = 'Gasolinera Carretera Federal México-Puebla Kilómetro 120 Interior 4';
+    const t = tituloFicha(calle, 'San Pedro Tlaquepaque');
+    expect(t).toMatch(/^Gasolinera Carretera Federal .*…, San Pedro Tlaquepaque \| gasofacil$/);
+    expect(t.length).toBeLessThanOrEqual(70);
+    const m = 'Dolores Hidalgo Cuna de la Independencia Nacional';
+    const u = tituloFicha('Gasolinera Av. Norte 14', m);
+    expect(u.length).toBeLessThanOrEqual(70);
+    expect(u).toMatch(/^Gasolinera Av.*…, Dolores Hidalgo/);
+  });
+
   it('municipio y estado', () => {
     expect(tituloMunicipio('Tijuana', 'Baja California')).toBe(
       'Gasolineras en Tijuana, Baja California: precios de hoy | gasofacil',

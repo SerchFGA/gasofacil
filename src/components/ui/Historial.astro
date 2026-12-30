@@ -2,7 +2,7 @@
 // Historial del precio en SVG generado en servidor (RF-004), sin JS. Sin cambios de
 // precio basta la frase: una línea plana no dice más. Un tramo fuera del rango
 // válido no se dibuja y se dice en texto (RN-02).
-import { trazoEscalonado, type Tramo } from '../../lib/grafica';
+import { trazoEscalonado, ultimoCambio, type Tramo } from '../../lib/grafica';
 import { fechaCorta, fechaLarga, pesos } from '../../lib/presentacion';
 
 interface Props {
@@ -23,6 +23,7 @@ const validos = tramos
 const desde = validos[0]?.desde ?? null;
 // Un producto que dejó de venir y regresó al mismo precio son dos tramos y ningún cambio.
 const cambios = validos.filter((x, i) => i > 0 && x.centavos !== validos[i - 1]!.centavos).length;
+const ultimo = ultimoCambio(validos);
 // RN-02: el precio dudoso no se esconde; se dice cuál fue y cuándo.
 const dudosos = tramos
   .filter((x) => x.centavos < min || x.centavos > max)
@@ -43,6 +44,7 @@ const periodo = (x: Tramo) =>
           : `${cambios} ${cambios === 1 ? 'cambio' : 'cambios'} de precio`}{' '}
         desde el {fechaLarga(desde)}
         {t.minimo !== t.maximo && `: entre ${pesos(t.minimo)} y ${pesos(t.maximo)}`}.
+        {ultimo && ` Último cambio: ${fechaLarga(ultimo)}.`}
       </span>
     )}
     {dudosos.map((x) => (

@@ -185,20 +185,27 @@ const PRODUCTOS = [
   /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
   let vuelta = 0;
 
-  async function traer() {
+  /** `sigue`: a media visita, sin perder las recién quitadas ni su aviso. */
+  async function traer(sigue = false) {
     const esta = ++vuelta;
-    favoritos = guardados();
-    quitados.clear();
-    red = toque = '';
-    ultima = null;
+    if (sigue) {
+      if (red) red = FALLA;
+    } else {
+      favoritos = guardados();
+      quitados.clear();
+      red = toque = '';
+      ultima = null;
+    }
     avisar();
     pintar();
     if (favoritos.length === 0) return;
     prepararSinConexion();
-    // Solo para el lector de pantalla: a la vista, los precios guardados ya dicen su fecha.
-    estado.classList.add('solo-lector');
-    red = 'Actualizando precios…';
-    avisar();
+    if (!sigue) {
+      // Solo para el lector de pantalla: a la vista, los precios guardados ya dicen su fecha.
+      estado.classList.add('solo-lector');
+      red = 'Actualizando precios…';
+      avisar();
+    }
     const origenes = [...new Set(favoritos.map((f) => rutaPrecios(f.ruta)))];
     const fallas = await Promise.all(
       origenes.map(async (origen) => {
@@ -285,11 +292,7 @@ const PRODUCTOS = [
     pintar();
   });
   // De vuelta la conexión, precios nuevos; si hay una recién quitada, se deja poder recuperarla.
-  window.addEventListener('online', () => {
-    if (quitados.size === 0) return void traer();
-    if (red) red = FALLA;
-    avisar();
-  });
+  window.addEventListener('online', () => void traer(quitados.size > 0));
   void traer();
 
   // El navegador avisa cuando el sitio se puede instalar; donde no avisa, el botón no sale.
