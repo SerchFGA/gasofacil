@@ -28,6 +28,21 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   expect(ancho).toBeLessThanOrEqual(0);
 });
 
+test('el pie da crédito a la CNE con su licencia y separa lo de gasofacil (RN-01)', async ({
+  page,
+}) => {
+  await page.goto('/privacidad/');
+  const pie = page.getByRole('contentinfo');
+  await expect(pie).toContainText(
+    'Precios: Comisión Nacional de Energía (CNE), con licencia CC BY 4.0;',
+  );
+  await expect(pie).toContainText('los promedios y los avisos son de gasofacil');
+  const enlace = pie.getByRole('link', { name: 'CC BY 4.0' });
+  await expect(enlace).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+  // rel="license" licenciaría la página entera, no el dato citado.
+  await expect(enlace).toHaveAttribute('rel', 'noopener');
+});
+
 test('el aviso lleva las cabeceras del sitio y va en el sitemap', async ({ request }) => {
   const r = await request.get('/privacidad/');
   expect(r.status()).toBe(200);
