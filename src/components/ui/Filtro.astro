@@ -19,6 +19,21 @@ const { lista, etiqueta, ejemplo } = Astro.props;
   <p role="status"></p>
 </div>
 
+{/* En línea: si no cargan los archivos de la página, la lista plegada se debe poder abrir. */}
+<script is:inline>
+  document.addEventListener('click', (e) => {
+    const mas = e.target.closest('[data-ver-todas]');
+    if (!mas) return;
+    const lista = document.querySelector(mas.dataset.verTodas);
+    // El foco sigue en la primera que se acaba de mostrar, no en un botón que ya no está.
+    const primera = [...lista.children].find((li) => getComputedStyle(li).display === 'none');
+    mas.dataset.abierta = 'si';
+    mas.hidden = true;
+    lista.classList.remove('plegada');
+    primera?.querySelector('a')?.focus({ preventScroll: true });
+  });
+</script>
+
 <script>
   import { plano } from '../../lib/presentacion';
 
@@ -48,16 +63,6 @@ const { lista, etiqueta, ejemplo } = Astro.props;
   }
   document.addEventListener('input', (e) => {
     if ((e.target as Element).closest('[data-filtro]')) filtrar();
-  });
-  document.addEventListener('click', (e) => {
-    const mas = (e.target as Element).closest<HTMLElement>('[data-ver-todas]');
-    if (!mas) return;
-    const lista = document.querySelector(mas.dataset.verTodas!)!;
-    // El foco sigue en la primera que se acaba de mostrar, no en un botón que ya no está.
-    const primera = [...lista.children].find((li) => getComputedStyle(li).display === 'none');
-    mas.dataset.abierta = 'si';
-    filtrar();
-    primera?.querySelector('a')?.focus({ preventScroll: true });
   });
   document.addEventListener('gasofacil:vista', filtrar);
 </script>
