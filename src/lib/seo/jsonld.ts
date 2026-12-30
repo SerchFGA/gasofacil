@@ -99,6 +99,12 @@ export function sitioLd(sitio: string): [Ld, Ld] {
   ];
 }
 
+/**
+ * La que declara la CNE para los precios por permiso y día en datos.gob.mx/dataset/petroliferos
+ * (visto el 2026-12-30). El XML diario no trae licencia propia. Pide dar crédito y decir qué se cambió.
+ */
+export const LICENCIA_DATOS = 'https://creativecommons.org/licenses/by/4.0/';
+
 export function datasetLd(d: { sitio: string; ruta: string; nombre: string; fecha: string }): Ld {
   return {
     '@context': 'https://schema.org',
@@ -108,6 +114,7 @@ export function datasetLd(d: { sitio: string; ruta: string; nombre: string; fech
     url: abs(d.sitio, d.ruta),
     dateModified: d.fecha.slice(0, 10),
     inLanguage: 'es-MX',
+    license: LICENCIA_DATOS,
     // El archivo público que descarga la ingesta (scripts/ingesta/main.ts).
     isBasedOn: 'https://publicacionexterna.azurewebsites.net/publicaciones/prices',
     creator: { '@type': 'Organization', name: 'gasofacil', url: abs(d.sitio, '/') },

@@ -100,6 +100,8 @@ describe('JSON-LD', () => {
     expect(ds['@type']).toBe('Dataset');
     expect(ds.dateModified).toBe('2026-12-24');
     expect(JSON.stringify(ds)).toContain('Comisión Nacional de Energía');
+    // La que declara la CNE en datos.gob.mx (Search Console la pide desde el 2026-12-30).
+    expect(ds.license).toBe('https://creativecommons.org/licenses/by/4.0/');
   });
 
   it('el script escapa < para que un texto no cierre la etiqueta', () => {
