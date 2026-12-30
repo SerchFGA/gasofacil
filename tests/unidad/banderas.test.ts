@@ -85,8 +85,17 @@ describe('precio atípico (ATIPICO_BAJO)', () => {
     expect(hayDuda(con(1865, { mediana: 2340, n: 242 }))).toBe(true);
   });
 
+  // San Pablo del Monte, Tlaxcala (2026-12-29): 15.94, 23.70, 23.80 y 23.80, sin aviso y como la más
+  // barata del estado. Con cuatro, un solo dato malo no mueve la mediana.
+  it('con cuatro estaciones ya se evalúa', () => {
+    expect(con(1594, { mediana: 2375, n: 4 }).map((a) => a.corto)).toEqual([
+      '⚠ Muy por debajo de lo normal, confírmalo',
+    ]);
+    expect(con(2370, { mediana: 2375, n: 4 })).toEqual([]);
+  });
+
   it('con pocas estaciones o sin mediana no se evalúa', () => {
-    expect(con(1865, { mediana: 2340, n: 4 })).toEqual([]);
+    expect(con(1865, { mediana: 2340, n: 3 })).toEqual([]);
     expect(con(1865, null)).toEqual([]);
   });
 
