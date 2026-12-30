@@ -189,3 +189,15 @@ test('sin JavaScript están las listas y los enlaces, y no los controles que no 
   await expect(page.locator('ol.lista li:visible')).toHaveCount(24);
   await contexto.close();
 });
+
+test('la lista plegada se abre completa aunque no carguen los archivos de la página', async ({
+  page,
+}) => {
+  await page.route('**/_astro/*.js', (r) => r.fulfill({ status: 404, body: '' }));
+  await page.goto('/gasolineras/queretaro/queretaro/');
+  const visibles = page.locator('ol.lista li:visible');
+  await expect(visibles).toHaveCount(20);
+  await page.getByRole('button', { name: 'Ver las 24 estaciones' }).click();
+  await expect(visibles).toHaveCount(24);
+  await expect(visibles.nth(20).locator('a')).toBeFocused();
+});
