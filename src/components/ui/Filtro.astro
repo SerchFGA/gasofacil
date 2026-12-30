@@ -65,9 +65,15 @@ const { lista, etiqueta, ejemplo } = Astro.props;
     if ((e.target as Element).closest('[data-filtro]')) filtrar();
   });
   document.addEventListener('gasofacil:vista', filtrar);
+  document.documentElement.classList.add('filtra');
 </script>
 
 <style>
+  /* Si no cargan los archivos de la página, no se ofrece un campo que no hace nada. El hueco se
+     queda para no mover la lista cuando sí cargan. */
+  :global(html:not(.filtra)) div {
+    visibility: hidden;
+  }
   p {
     margin: 0;
     color: var(--color-texto-suave);

@@ -399,6 +399,8 @@ test('un mínimo con bandera lleva su aviso en los resúmenes y no va en la desc
   await page.goto('/gasolineras/jalisco/guadalajara/');
   await expect(page.locator('ol.lista').getByText('Fraccionamiento Arcos')).toBeVisible();
   await expect(page.getByText('1 estación en Guadalajara, Jalisco')).toBeVisible();
+  // Con una sola, su «promedio» sería el precio en duda.
+  expect(await descripcion()).not.toContain('$');
 });
 
 test('sin calle, con parámetros o inexistente no se indexa (RN-05)', async ({ page }) => {

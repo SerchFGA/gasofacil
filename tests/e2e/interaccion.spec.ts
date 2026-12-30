@@ -197,6 +197,8 @@ test('la lista plegada se abre completa aunque no carguen los archivos de la pá
   await page.goto('/gasolineras/queretaro/queretaro/');
   const visibles = page.locator('ol.lista li:visible');
   await expect(visibles).toHaveCount(20);
+  // Sin sus archivos el filtro no hace nada: no se ofrece.
+  await expect(page.locator('#filtro')).toBeHidden();
   await page.getByRole('button', { name: 'Ver las 24 estaciones' }).click();
   await expect(visibles).toHaveCount(24);
   await expect(visibles.nth(20).locator('a')).toBeFocused();
