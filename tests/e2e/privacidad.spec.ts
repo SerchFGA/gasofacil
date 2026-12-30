@@ -1,0 +1,45 @@
+// T-012 (RF-012): aviso de privacidad y ads.txt, lo que AdSense pide antes de revisar el sitio.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('del pie de página al aviso, con responsable, contacto y cookies de anuncios', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacidad' }).click();
+  await expect(page).toHaveURL('/privacidad/');
+  await expect(page).toHaveTitle(/Aviso de privacidad/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://gasofacil.mx/privacidad/',
+  );
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Sergio Fernando González Aguirre');
+  await expect(main.locator('a[href="mailto:contacto@gasofacil.mx"]').first()).toBeVisible();
+  await expect(main).toContainText(/Google.*cookies/);
+  await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
+  const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(lds.map((l) => JSON.parse(l)['@type'])).toContain('BreadcrumbList');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(ancho).toBeLessThanOrEqual(0);
+});
+
+test('el aviso lleva las cabeceras del sitio y va en el sitemap', async ({ request }) => {
+  const r = await request.get('/privacidad/');
+  expect(r.status()).toBe(200);
+  expect(r.headers()['permissions-policy']).toContain('geolocation=()');
+  expect(r.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  const xml = await (await request.get('/sitemap-estaticas.xml')).text();
+  expect(xml).toContain('<loc>https://gasofacil.mx/privacidad/</loc>');
+});
+
+test('ads.txt autoriza solo a la cuenta de AdSense del sitio', async ({ request }) => {
+  const r = await request.get('/ads.txt');
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toContain('text/plain');
+  expect((await r.text()).trim()).toBe(
+    'google.com, pub-2123338066498227, DIRECT, f08c47fec0942fa0',
+  );
+});

@@ -1,0 +1,132 @@
+---
+// Aviso de privacidad (T-012, RF-012). Página fija. Describe lo que el sitio hace de verdad: si
+// cambia lo que se guarda, lo que se envía o quién recibe datos, se cambia aquí en el mismo PR,
+// junto con ACTUALIZADO.
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+import { fechaLarga } from '../../lib/presentacion';
+
+export const prerender = true;
+
+const ACTUALIZADO = '2026-12-29';
+const CORREO = 'contacto@gasofacil.mx';
+---
+
+<Datos
+  titulo="Aviso de privacidad | gasofacil"
+  descripcion="Qué datos usa gasofacil.mx, qué se queda en tu teléfono, qué cookies usarán los anuncios de Google y cómo ejercer tus derechos."
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Aviso de privacidad', ruta: '/privacidad/' },
+  ]}
+>
+  <article class="pagina">
+    <h1>Aviso de privacidad</h1>
+    <p>
+      Puedes usar gasofacil.mx sin crear una cuenta ni darnos tu nombre. Tu ubicación exacta no sale
+      de tu teléfono hacia nosotros. Vigente desde el {fechaLarga(ACTUALIZADO)}.
+    </p>
+
+    <h2>Quién es responsable</h2>
+    <p>
+      Sergio Fernando González Aguirre, en México, es responsable de gasofacil.mx y de los datos
+      personales que se traten aquí. Contacto: <a href={`mailto:${CORREO}`}>{CORREO}</a>.
+    </p>
+
+    <h2>Tu ubicación</h2>
+    <p>
+      Solo la pedimos en <a href="/cerca/">Cerca de mí</a>, cuando tocas el botón y das permiso. Tu
+      teléfono descarga los precios de zonas amplias, de unos 100 km por lado, y calcula ahí mismo
+      qué te queda cerca. Nuestro servidor recibe qué zonas se pidieron, no tu ubicación exacta, y
+      no la guardamos.
+    </p>
+
+    <h2>Lo que se guarda en tu teléfono</h2>
+    <p>
+      Tu combustible, los litros de tu tanque y tus gasolineras guardadas se quedan en el
+      almacenamiento de tu navegador. No nos llegan. Los borras al eliminar los datos del sitio en
+      tu navegador.
+    </p>
+
+    <h2>Datos técnicos de la visita</h2>
+    <p>
+      Cloudflare aloja el sitio y, para entregarlo y protegerlo, recibe datos técnicos como tu
+      dirección IP, el tipo de navegador y la página que pides. Nosotros no guardamos un registro de
+      cada visita. Consulta la{' '}
+      <a href="https://www.cloudflare.com/privacypolicy/">política de privacidad de Cloudflare</a>.
+    </p>
+
+    <h2>Anuncios y cookies</h2>
+    <p>
+      Hoy el sitio no muestra anuncios. Planeamos usar Google AdSense para mantenerlo gratuito.
+      Cuando se active:
+    </p>
+    <ul>
+      <li>
+        Proveedores externos, entre ellos Google, usarán cookies para mostrar anuncios según tus
+        visitas anteriores a este y otros sitios.
+      </li>
+      <li>
+        Google y sus socios podrán leer y guardar cookies en tu navegador, o usar balizas web y tu
+        dirección IP, para mostrar y medir los anuncios.
+      </li>
+      <li>
+        Puedes desactivar los anuncios personalizados en la{' '}
+        <a href="https://adssettings.google.com/">configuración de anuncios de Google</a>. Para
+        otros proveedores, visita <a href="https://www.aboutads.info/choices/">aboutads.info</a>.
+      </li>
+    </ul>
+    <p>
+      Más detalle en{' '}
+      <a href="https://policies.google.com/technologies/partner-sites?hl=es-419">
+        cómo usa Google los datos de los sitios que usan sus servicios
+      </a>
+      . No le daremos a Google tu ubicación exacta ni tus gasolineras guardadas.
+    </p>
+
+    <h2>Enlaces a otros sitios</h2>
+    <p>
+      Si abres una ruta en Google Maps o Waze, o el portal de facturación de una marca, aplica el
+      aviso de privacidad de ese sitio. Los datos de tu factura los escribes allá, no aquí.
+    </p>
+
+    <h2>Si nos escribes</h2>
+    <p>
+      Usamos tu correo y lo que nos cuentes solo para responderte y atender tu solicitud. No
+      vendemos esos datos.
+    </p>
+
+    <h2>Tus derechos</h2>
+    <p>
+      Puedes pedir acceso, rectificación o cancelación de tus datos personales, oponerte a su uso o
+      retirar tu consentimiento. Escribe a <a href={`mailto:${CORREO}`}>{CORREO}</a> desde el correo
+      con el que nos contactaste y dinos qué necesitas. Si hace falta confirmar tu identidad, te lo
+      diremos por ese medio.
+    </p>
+
+    <h2>Cambios a este aviso</h2>
+    <p>Publicaremos aquí cualquier cambio, con su fecha.</p>
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    max-width: 44rem;
+  }
+  h2 {
+    margin: var(--espacio-6) 0 var(--espacio-2);
+  }
+  p {
+    margin: 0 0 var(--espacio-3);
+  }
+  ul {
+    padding-left: var(--espacio-5);
+  }
+  li {
+    margin-bottom: var(--espacio-2);
+  }
+  a {
+    overflow-wrap: anywhere;
+  }
+</style>
