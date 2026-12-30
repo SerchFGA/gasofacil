@@ -169,7 +169,6 @@ const indexar =
     n: pagina.estaciones.length,
     // Un mínimo con duda no va aquí: el buscador lo copiaría sin su aviso (RN-02).
     minimo: producto === 'regular' && !masBarata?.duda ? minimo : null,
-    promedio: producto === 'regular' && validos.length > 1 ? promedio : null,
     fecha,
   })}
   indexar={indexar}

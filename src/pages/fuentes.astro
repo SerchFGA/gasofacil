@@ -71,6 +71,10 @@ const conRegular = pais.promedioN.regular;
       <li>
         <strong>Premium menor que regular:</strong> uno de los dos puede ser un error de captura.
       </li>
+      <li>
+        <strong>Arriba del tope:</strong> la regular pasa de {enPesos(parametros.TOPE_REGULAR)} o el
+        diésel de {enPesos(parametros.TOPE_DIESEL)}. Aquí el precio no está en duda, solo es alto.
+      </li>
     </ul>
     <p>
       Si la CNE trae dos precios distintos para el mismo combustible de una gasolinera, no mostramos
@@ -81,15 +85,17 @@ const conRegular = pais.promedioN.regular;
     <p>
       Sumamos el precio de todas las gasolineras de la zona y dividimos entre cuántas son. Todas
       pesan lo mismo, vendan mucho o poco. «Barato» y «Caro» quieren decir {parametros.SEMAFORO_PCT}
-      % o más abajo o arriba de ese promedio. Los promedios y los avisos los calcula gasofacil, no
-      la CNE.
+      % o más abajo o arriba del promedio de su municipio; no salen si hay menos de{' '}
+      {parametros.SEMAFORO_MIN_ESTACIONES} gasolineras con precio, ni en uno «Dudoso» o «Muy por
+      debajo de lo normal». Los promedios y los avisos los calcula gasofacil, no la CNE.
     </p>
 
     <h2>Direcciones y ubicación</h2>
     <p>
       La CNE da la ubicación de cada gasolinera, pero no su calle ni su marca. La calle sale del
       directorio de negocios del INEGI (DENUE) y la asociamos por cercanía, así que puede no ser
-      exacta. En algunas, el punto de la CNE queda corrido y usamos el de los{' '}
+      exacta. En algunas el punto de la CNE queda corrido: ahí, para llevarte con Google Maps o
+      Waze, usamos el de los{' '}
       <a href="https://www.openstreetmap.org/copyright" rel="noopener">
         colaboradores de OpenStreetMap
       </a>

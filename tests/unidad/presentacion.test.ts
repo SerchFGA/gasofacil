@@ -112,21 +112,12 @@ describe('títulos y descripciones', () => {
       estado: 'Baja California',
       n: 250,
       minimo: 2199,
-      promedio: 2299,
       fecha: '2026-12-24',
     });
     expect(m).toContain('250');
     expect(m).toContain('$21.99');
     expect(m).toContain('250 gasolineras');
-    // Con la más barata en duda (RN-02) va el promedio, para que la descripción lleve una cifra.
-    const duda = { estado: 'Sonora', n: 9, minimo: null, promedio: 2299, fecha: '2026-12-24' };
-    expect(descripcionMunicipio({ ...duda, municipio: 'Nogales' })).toContain(
-      'La regular promedia $22.99.',
-    );
-    expect(descripcionEstado(duda)).toContain('La regular promedia $22.99.');
-    expect(descripcionEstado({ ...duda, minimo: 2199 })).not.toContain('promedia');
-    const una = { estado: 'Sonora', n: 1, minimo: null, promedio: null, fecha: '2026-12-24' };
-    expect(descripcionEstado(una)).not.toContain('$');
+    const una = { estado: 'Sonora', n: 1, minimo: null, fecha: '2026-12-24' };
     expect(descripcionMunicipio({ ...una, municipio: 'Átil' })).toMatch(/^1 gasolinera en Átil/);
     expect(descripcionEstado(una)).toContain('en 1 gasolinera de Sonora');
   });
