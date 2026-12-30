@@ -272,14 +272,18 @@ test('cada promedio dice de cuántas gasolineras sale (RF-005)', async ({ page }
   await page.goto('/gasolineras/baja-california/');
   await expect(page.locator('.placa')).toContainText('de 16 gasolineras con regular');
   await page.goto(MUNICIPIO);
-  await expect(page.locator('.placa')).toContainText(/de \d+ gasolineras con regular/);
+  await expect(page.locator('.placa')).toContainText('de 10 gasolineras con regular');
   await page.goto(FICHA);
-  await expect(page.getByRole('region', { name: 'Contra las demás' })).toContainText(
+  await expect(page.locator('.cuantas')).toHaveText([
+    'de 10 gasolineras con regular',
     'de 16 gasolineras con regular',
-  );
+  ]);
   await page.setViewportSize({ width: 320, height: 700 });
-  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(sobra).toBeLessThanOrEqual(0);
+  for (const ruta of ['/', '/gasolineras/baja-california/', MUNICIPIO, FICHA]) {
+    await page.goto(ruta);
+    const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(sobra, ruta).toBeLessThanOrEqual(0);
+  }
 });
 
 test('con una sola estación no hay promedio ni lugar en el municipio: serían la estación misma', async ({

@@ -35,6 +35,8 @@ describe('lo guardado en el teléfono', () => {
   it('una fecha imposible no se muestra', () => {
     const f = fav('pl-1', 2300, { fecha: '2026-99-99' });
     expect(leerFavoritos(JSON.stringify([f]))[0]!.fecha).toBeNull();
+    // «2026» a secas es una fecha válida para el navegador, pero no dice de qué día es.
+    expect(leerFavoritos(JSON.stringify([{ ...f, fecha: '2026' }]))[0]!.fecha).toBeNull();
   });
 
   it('ignora lo roto, lo repetido y las rutas que no son de una gasolinera', () => {
