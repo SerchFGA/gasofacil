@@ -148,3 +148,56 @@ test('mis gasolineras no se mueve al pintar la lista ni el mensaje de vacío (RN
   await expect(page.getByText(/^Fuente: Comisión Nacional de Energía/)).toBeVisible();
   expect(await cls()).toBeLessThan(0.05);
 });
+
+test('la recién quitada se puede recuperar aunque otra pestaña abra la lista', async ({
+  page,
+  context,
+}) => {
+  await guardada(page);
+  await page.goto('/favoritos/');
+  const fila = page.locator('[data-lista] li');
+  await expect(fila).toContainText('Igual que el dato anterior');
+  const estrella = page.getByRole('button', { name: /^Guardada: / });
+  await estrella.click();
+  await expect(estrella).toHaveAttribute('aria-pressed', 'false');
+  // Otra pestaña guarda algo distinto: aquí llega el aviso del navegador.
+  const otra = await context.newPage();
+  await otra.goto('/gasolineras/baja-california/tijuana/');
+  await otra.locator('ol.lista a').filter({ hasNotText: 'Juarez 107' }).first().click();
+  await guardar(otra).click();
+  await expect(fila).toHaveCount(2);
+  await expect(page.locator('[data-quitar][aria-pressed="false"]')).toHaveCount(1);
+  await page.locator('[data-quitar][aria-pressed="false"]').click();
+  await page.reload();
+  await expect(fila).toHaveCount(2);
+});
+
+test('la lista no se mueve al llegar los precios ni al ofrecer instalarla (RNF-02)', async ({
+  page,
+}) => {
+  await guardada(page);
+  const fila = page.locator('[data-lista] li');
+  // Desde la segunda visita: en la primera, la fila crece al saber su cambio.
+  await page.goto('/favoritos/');
+  await expect(fila).toContainText('Igual que el dato anterior');
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route(`**${DATOS}`, async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await page.reload();
+  await expect(fila).toBeVisible();
+  // Con lector de pantalla se anuncia; a la vista, los precios guardados ya dicen su fecha.
+  await expect(page.locator('[data-estado]')).toHaveText('Actualizando precios…');
+  const fuente = page.getByText(/^Fuente: Comisión Nacional de Energía/);
+  const y = async () => [(await fila.boundingBox())!.y, (await fuente.boundingBox())!.y];
+  const antes = await y();
+  soltar();
+  await expect(page.locator('[data-estado]')).toHaveText('');
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })),
+  );
+  await expect(page.getByRole('button', { name: 'Instalar' })).toBeVisible();
+  expect(await y()).toEqual(antes);
+});
