@@ -43,9 +43,14 @@ test('sin internet abre con el último precio y su fecha, aunque nunca se haya e
   ).not.toBe('rgba(0, 0, 0, 0)');
   expect(await page.evaluate(() => document.fonts.check('16px Overpass'))).toBe(true);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  // Sin internet también se puede quitar, y al volver se actualiza sola.
+  // Sin internet se puede cambiar de combustible, quitar y deshacer; al volver se actualiza sola.
   await page.getByRole('button', { name: 'Diésel' }).click();
   await expect(fila).toContainText('$25.86');
+  const estrella = page.getByRole('button', { name: /^Guardada: / });
+  await estrella.click();
+  await expect(estrella).toHaveAttribute('aria-pressed', 'false');
+  await estrella.click();
+  await expect(estrella).toHaveAttribute('aria-pressed', 'true');
   await context.setOffline(false);
   await expect(page.locator('[data-estado]')).toHaveText('');
   await expect(fila).toContainText('Igual que el dato anterior');
@@ -85,6 +90,8 @@ test('una versión nueva entra completa o no entra', async ({ page, context }) =
     );
     const letra = html.match(/\/_astro\/[\w.-]+\.woff2/)![0];
     await cache.delete(letra);
+    // Un archivo de una versión todavía más vieja, que ya nadie usa.
+    await cache.put('/_astro/viejisimo.js', new Response(''));
     return letra;
   }, CACHE);
   const titulo = page.getByRole('heading', { level: 1 });
@@ -98,13 +105,23 @@ test('una versión nueva entra completa o no entra', async ({ page, context }) =
   await page.goto('/favoritos/');
   await expect(titulo).toHaveText('Vieja: Mis gasolineras');
   await expect(page.locator('[data-lista] li')).toContainText('Igual que el dato anterior');
-  await page.waitForTimeout(500);
+  const hay = (ruta: string) =>
+    page.evaluate(
+      async ([c, r]) => Boolean(await (await caches.open(c!)).match(r!)),
+      [CACHE, ruta],
+    );
+  // La actualización ya falló y lo guardado sigue entero.
+  await expect.poll(() => hay('/favoritos/pendiente')).toBe(true);
   expect(await enCache()).toBe(true);
+  // Aunque siga fallando, con internet la siguiente visita trae la página nueva.
+  await page.reload();
+  await expect(titulo).toHaveText('Mis gasolineras');
   await context.unroute(`**${falta}`);
   await page.reload();
   await expect.poll(enCache).toBe(false);
-  await page.reload();
-  await expect(titulo).toHaveText('Mis gasolineras');
+  await expect.poll(() => hay('/favoritos/pendiente')).toBe(false);
+  await expect.poll(() => hay('/_astro/viejisimo.js')).toBe(false);
+  expect(await hay(falta)).toBe(true);
 });
 
 test('el sitio se puede instalar como app', async ({ page, request }) => {
@@ -135,6 +152,7 @@ test('el botón de instalar solo sale si el navegador lo permite, y abre su avis
   await page.goto('/favoritos/');
   const boton = page.getByRole('button', { name: 'Instalar' });
   await expect(page.locator('[data-lista] li')).toHaveCount(1);
+  await expect(boton).toBeHidden();
   await page.evaluate(() => {
     const e = new Event('beforeinstallprompt', { cancelable: true });
     Object.assign(e, {

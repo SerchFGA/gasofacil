@@ -172,7 +172,11 @@ const PRODUCTOS = [
   const persistir = (cambio?: { id: string; guardada: boolean }) =>
     escribir(combinar(guardados(), favoritos, cambio));
 
+  /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
+  let vuelta = 0;
+
   async function traer() {
+    const esta = ++vuelta;
     favoritos = guardados();
     quitados.clear();
     pintar();
@@ -186,6 +190,7 @@ const PRODUCTOS = [
           const r = await fetch(origen);
           if (!r.ok) return true;
           const respuesta = (await r.json()) as RespuestaPrecios;
+          if (esta !== vuelta) return false;
           favoritos = actualizar(favoritos, origen, respuesta);
           return false;
         } catch {
@@ -193,6 +198,7 @@ const PRODUCTOS = [
         }
       }),
     );
+    if (esta !== vuelta) return;
     // Lo que se quitó en otra pestaña mientras tanto se respeta.
     const vigentes = new Set(guardados().map((f) => f.id));
     favoritos = favoritos.filter((f) => vigentes.has(f.id) || quitados.has(f.id));
@@ -255,6 +261,8 @@ const PRODUCTOS = [
   const instalar = raiz.querySelector<HTMLElement>('[data-instalar]')!;
   let aviso: (Event & { prompt: () => Promise<unknown> }) | null = null;
   window.addEventListener('beforeinstallprompt', (e) => {
+    // Sin lista el botón no se ve: se deja el aviso del navegador.
+    if (favoritos.length === 0) return;
     e.preventDefault();
     aviso = e as typeof aviso;
     instalar.hidden = false;
