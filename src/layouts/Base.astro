@@ -10,6 +10,8 @@ interface Props {
 }
 
 const { titulo, descripcion, indexar = true } = Astro.props;
+// Una sola para todo el sitio y sin precios: las redes guardan la imagen y no la refrescan.
+const imagen = new URL('/compartir.png', Astro.site ?? 'https://gasofacil.mx').href;
 const canonical = canonicalDe(Astro.url.pathname, Astro.site ?? 'https://gasofacil.mx');
 ---
 
@@ -37,6 +39,14 @@ const canonical = canonicalDe(Astro.url.pathname, Astro.site ?? 'https://gasofac
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={imagen} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="gasofacil.mx: dónde cargar gasolina más barato en México"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
   <body>
