@@ -53,7 +53,6 @@ const PRODUCTOS = [
           </button>
         ))}
       </div>
-      <p class="estado" role="status" data-estado></p>
       <p class="fecha" data-fecha></p>
       <ul class="tarjeta" data-lista></ul>
       <FuenteCNE fecha="" />
@@ -64,6 +63,7 @@ const PRODUCTOS = [
           Instalar
         </button>
       </section>
+      <p class="estado" role="status" data-estado></p>
     </div>
   </div>
 
@@ -172,6 +172,16 @@ const PRODUCTOS = [
   const persistir = (cambio?: { id: string; guardada: boolean }) =>
     escribir(combinar(guardados(), favoritos, cambio));
 
+  /** La red y lo que se acaba de tocar avisan por separado: uno no borra al otro. */
+  let red = '';
+  let toque = '';
+  /** La última que se tocó y cómo quedó: su aviso sobra si otra pestaña lo cambia. */
+  let ultima: { id: string; quitada: boolean } | null = null;
+  const FALLA = 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.';
+  function avisar() {
+    estado.textContent = [toque, red].filter(Boolean).join(' ');
+  }
+
   /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
   let vuelta = 0;
 
@@ -179,12 +189,16 @@ const PRODUCTOS = [
     const esta = ++vuelta;
     favoritos = guardados();
     quitados.clear();
+    red = toque = '';
+    ultima = null;
+    avisar();
     pintar();
     if (favoritos.length === 0) return;
     prepararSinConexion();
-    // Solo para el lector de pantalla: a la vista movería la lista al ponerse y al quitarse.
+    // Solo para el lector de pantalla: a la vista, los precios guardados ya dicen su fecha.
     estado.classList.add('solo-lector');
-    estado.textContent = 'Actualizando precios…';
+    red = 'Actualizando precios…';
+    avisar();
     const origenes = [...new Set(favoritos.map((f) => rutaPrecios(f.ruta)))];
     const fallas = await Promise.all(
       origenes.map(async (origen) => {
@@ -207,11 +221,12 @@ const PRODUCTOS = [
     persistir();
     pintar();
     estado.classList.remove('solo-lector');
-    estado.textContent = !fallas.some(Boolean)
+    red = !fallas.some(Boolean)
       ? ''
       : navigator.onLine
-        ? 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.'
+        ? FALLA
         : 'Estás sin conexión. Ves el último dato que se guardó.';
+    avisar();
   }
 
   raiz.addEventListener('click', (e) => {
@@ -230,13 +245,19 @@ const PRODUCTOS = [
     const id = boton.dataset.quitar!;
     if (!quitados.delete(id)) quitados.add(id);
     boton.setAttribute('aria-pressed', String(!quitados.has(id)));
+    // Lo de «Actualizando» era solo para el lector de pantalla.
+    if (estado.classList.contains('solo-lector')) red = '';
     estado.classList.remove('solo-lector');
     const listo = persistir({ id, guardada: !quitados.has(id) });
-    estado.textContent = !listo
+    ultima = { id, quitada: quitados.has(id) };
+    toque = !listo
       ? 'Tu navegador no dejó guardar el cambio.'
       : quitados.has(id)
         ? 'Quitada. Toca la estrella otra vez para recuperarla.'
         : 'Guardada otra vez.';
+    avisar();
+    // Si el aviso cayó encima de la estrella, la fila sube lo justo para poder deshacer.
+    boton.scrollIntoView({ block: 'nearest' });
   });
   try {
     const c = localStorage.getItem(LLAVE);
@@ -255,11 +276,19 @@ const PRODUCTOS = [
     const telefono = guardados();
     telefono.forEach((f) => quitados.delete(f.id));
     favoritos = [...telefono, ...favoritos.filter((f) => quitados.has(f.id))];
+    const { id, quitada } = ultima ?? {};
+    if (id && !(quitada ? quitados.has(id) : telefono.some((f) => f.id === id))) {
+      ultima = null;
+      toque = '';
+      avisar();
+    }
     pintar();
   });
   // De vuelta la conexión, precios nuevos; si hay una recién quitada, se deja poder recuperarla.
   window.addEventListener('online', () => {
-    if (quitados.size === 0) void traer();
+    if (quitados.size === 0) return void traer();
+    if (red) red = FALLA;
+    avisar();
   });
   void traer();
 
@@ -288,6 +317,14 @@ const PRODUCTOS = [
     display: grid;
     gap: var(--espacio-4);
     max-width: 44rem;
+  }
+  /* En columna y no en cuadrícula: ahí el aviso no podría seguir la pantalla fuera de su celda. */
+  .con-lista {
+    display: flex;
+    flex-direction: column;
+  }
+  .con-lista[hidden] {
+    display: none;
   }
   /* La lista llega después de pintar: el pie espera abajo de la pantalla para que no lo empuje. */
   .pagina {
@@ -322,6 +359,20 @@ const PRODUCTOS = [
   /* Vacío no ocupa lugar, pero sigue ahí para que el lector de pantalla anuncie el primer aviso. */
   .estado:empty {
     position: absolute;
+  }
+  /* Lo que se enfoca con el teclado se detiene arriba del aviso, no debajo (WCAG 2.4.11). */
+  :global(html:has([data-estado]:not(:empty, .solo-lector))) {
+    scroll-padding-bottom: 10rem;
+  }
+  /* Al final, para no mover nada, y pegado abajo para verse aunque la lista sea larga. */
+  .estado:not(:empty, .solo-lector) {
+    position: sticky;
+    bottom: var(--espacio-3);
+    padding: var(--espacio-3) var(--espacio-4);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra-flotante);
   }
   ul {
     margin: 0;
