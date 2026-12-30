@@ -80,16 +80,16 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
           id="litros"
           type="number"
           inputmode="numeric"
-          min="10"
-          max="120"
+          min={parametros.LITROS_MIN}
+          max={parametros.LITROS_MAX}
           step="1"
           value={litros}
         />
         <input
           id="deslizador"
           type="range"
-          min="10"
-          max="120"
+          min={parametros.LITROS_MIN}
+          max={parametros.LITROS_MAX}
           step="1"
           value={litros}
           aria-label="Ajustar litros"

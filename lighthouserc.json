@@ -5,6 +5,8 @@
       "url": [
         "http://localhost:4321/",
         "http://localhost:4321/cerca/",
+        "http://localhost:4321/calculadora/",
+        "http://localhost:4321/facturacion/",
         "http://localhost:4321/gasolineras/baja-california/",
         "http://localhost:4321/gasolineras/baja-california/tijuana/",
         "http://localhost:4321/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/"

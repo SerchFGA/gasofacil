@@ -3,7 +3,7 @@
 import { fechaLarga, pesos } from '../presentacion';
 
 /** Fecha del aviso de privacidad: la dice la página y va como `lastmod` en el sitemap. */
-export const AVISO_ACTUALIZADO = '2026-12-29';
+export const AVISO_ACTUALIZADO = '2026-12-30';
 
 const MARCA = ' | gasofacil';
 const MAX_TITULO = 70;

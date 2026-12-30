@@ -18,6 +18,8 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   await expect(main).toContainText('Sergio Fernando González Aguirre');
   await expect(main.locator('a[href="mailto:contacto@gasofacil.mx"]').first()).toBeVisible();
   await expect(main).toContainText(/Google.*cookies/);
+  // RF-014: la copia que deja el service worker de /favoritos/.
+  await expect(main).toContainText('también guarda una copia de esa página');
   await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
   const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(lds.map((l) => JSON.parse(l)['@type'])).toContain('BreadcrumbList');
