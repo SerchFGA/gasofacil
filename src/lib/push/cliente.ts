@@ -38,7 +38,8 @@ export const hayBajasPendientes = (): boolean => (leer<unknown[]>(LLAVE_BAJAS) ?
 export const puede = (): boolean =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-async function mandar(method: 'PUT' | 'DELETE', datos: object): Promise<boolean> {
+/** El código de la respuesta, o 0 si no se supo qué pasó. */
+async function mandar(method: 'PUT' | 'DELETE', datos: object): Promise<number> {
   try {
     const r = await fetch('/api/alertas/', {
       method,
@@ -48,18 +49,20 @@ async function mandar(method: 'PUT' | 'DELETE', datos: object): Promise<boolean>
       // Termina aunque se cierre la página.
       keepalive: true,
     });
-    return r.ok;
+    return r.status;
   } catch {
-    return false;
+    return 0;
   }
 }
 
 /** Lo que se sigue, en el orden en que se guardó. Null si no se pudo leer: entonces no se toca nada. */
 function seguidas(): string[] | null {
   try {
-    return leerFavoritos(localStorage.getItem(LLAVE_FAVORITOS))
-      .slice(0, ALERTAS_MAX_SEGUIDAS)
-      .map((f) => f.id);
+    const texto = localStorage.getItem(LLAVE_FAVORITOS);
+    const lista = leerFavoritos(texto);
+    // Vacía de verdad y no ilegible: si algo hay y no se entendió, no se borra nada.
+    if (lista.length === 0 && JSON.stringify(JSON.parse(texto ?? '[]')) !== '[]') return null;
+    return lista.slice(0, ALERTAS_MAX_SEGUIDAS).map((f) => f.id);
   } catch {
     return null;
   }
@@ -92,7 +95,7 @@ function dejarPendiente(s: Suscripcion): void {
 
 async function mandarBajas(): Promise<void> {
   for (const s of leer<Suscripcion[]>(LLAVE_BAJAS) ?? []) {
-    if (!(await mandar('DELETE', s))) continue;
+    if ((await mandar('DELETE', s)) !== 204) continue;
     const quedan = (leer<Suscripcion[]>(LLAVE_BAJAS) ?? []).filter(
       (b) => b.endpoint !== s.endpoint,
     );
@@ -120,6 +123,7 @@ export async function activar(): Promise<Activacion> {
   if (permiso !== 'granted') return permiso === 'denied' ? 'bloqueados' : 'falla';
   return enTurno(async () => {
     let suscripcion: PushSubscription | null = null;
+    let sinRespuesta: Suscripcion | null = null;
     try {
       suscripcion = await suscribir();
       const lista = seguidas();
@@ -128,8 +132,9 @@ export async function activar(): Promise<Activacion> {
         const datos = datosDe(suscripcion);
         // Se anota antes: si la respuesta se pierde, apagarlos sabe qué borrar.
         escribir(LLAVE_ALERTAS, datos);
-        if (await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista }))
-          return 'activos';
+        const r = await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
+        if (r === 201 || r === 204) return 'activos';
+        if (r === 0) sinRespuesta = datos;
       }
     } catch {
       // Sin almacenamiento, sin red o el navegador no pudo suscribirse.
@@ -137,6 +142,8 @@ export async function activar(): Promise<Activacion> {
     try {
       await apagar();
       await suscripcion?.unsubscribe();
+      // El alta pudo llegar después que la baja: se repite en la próxima visita.
+      if (sinRespuesta) dejarPendiente(sinRespuesta);
     } catch {
       // Ya se dice que no se pudo.
     }
@@ -185,7 +192,9 @@ export const sincronizar = (): Promise<void> =>
         escribir(LLAVE_ALERTAS, datos);
         await mandarBajas();
       }
-      await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
+      const r = await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
+      // Ninguna de las guardadas existe ya: no hay de qué avisar.
+      if (r === 400) await apagar();
     } catch {
       // Se intenta otra vez en la próxima visita.
     }

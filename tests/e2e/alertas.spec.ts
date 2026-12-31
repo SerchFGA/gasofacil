@@ -13,38 +13,50 @@ interface Doble {
   /** Lo que responde quien usa el teléfono al pedirle permiso. */
   responde?: NotificationPermission;
   sinSoporte?: boolean;
+  /** La bandera ALERTAS_ACTIVAS, valga lo que valga en el sitio. */
+  encendidas?: boolean;
 }
 /** Un navegador con avisos: guarda la suscripción en localStorage para que dure entre páginas. */
 async function conAvisos(page: Page, o: Doble = {}) {
-  await page.addInitScript(({ permiso = 'default', responde = 'granted', sinSoporte }) => {
-    if (sinSoporte) {
-      Reflect.deleteProperty(window, 'PushManager');
-      return;
-    }
-    const leer = (k: string) => localStorage.getItem(`doble:${k}`);
-    Object.defineProperty(Notification, 'permission', {
-      get: () => leer('permiso') ?? permiso,
-      configurable: true,
-    });
-    Notification.requestPermission = async () => {
-      localStorage.setItem('doble:permiso', responde);
-      return responde;
-    };
-    const suscripcion = (n: string) => ({
-      endpoint: `https://fcm.googleapis.com/fcm/send/${n}`,
-      toJSON: () => ({
+  await page.addInitScript(
+    ({ permiso = 'default', responde = 'granted', sinSoporte, encendidas = true }) => {
+      // Se pone antes de que corran los scripts de la página.
+      new MutationObserver((_, o) => {
+        const raiz = document.querySelector<HTMLElement>('[data-alertas]');
+        if (!raiz) return;
+        raiz.dataset.alertas = String(encendidas);
+        o.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+      if (sinSoporte) {
+        Reflect.deleteProperty(window, 'PushManager');
+        return;
+      }
+      const leer = (k: string) => localStorage.getItem(`doble:${k}`);
+      Object.defineProperty(Notification, 'permission', {
+        get: () => leer('permiso') ?? permiso,
+        configurable: true,
+      });
+      Notification.requestPermission = async () => {
+        localStorage.setItem('doble:permiso', responde);
+        return responde;
+      };
+      const suscripcion = (n: string) => ({
         endpoint: `https://fcm.googleapis.com/fcm/send/${n}`,
-        keys: { p256dh: 'p', auth: `a${n}` },
-      }),
-      unsubscribe: async () => (localStorage.removeItem('doble:push'), true),
-    });
-    PushManager.prototype.getSubscription = async () =>
-      (leer('push') ? suscripcion(leer('push')!) : null) as never;
-    PushManager.prototype.subscribe = async () => {
-      localStorage.setItem('doble:push', '1');
-      return suscripcion('1') as never;
-    };
-  }, o);
+        toJSON: () => ({
+          endpoint: `https://fcm.googleapis.com/fcm/send/${n}`,
+          keys: { p256dh: 'p', auth: `a${n}` },
+        }),
+        unsubscribe: async () => (localStorage.removeItem('doble:push'), true),
+      });
+      PushManager.prototype.getSubscription = async () =>
+        (leer('push') ? suscripcion(leer('push')!) : null) as never;
+      PushManager.prototype.subscribe = async () => {
+        localStorage.setItem('doble:push', '1');
+        return suscripcion('1') as never;
+      };
+    },
+    o,
+  );
 }
 /** La API de mentiras: anota lo que le llega y responde lo que se le diga. */
 async function api(page: Page) {
@@ -119,7 +131,8 @@ test('quitar la última gasolinera borra también los datos del servidor', async
   await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: /^Guardada: / }).click();
   await expect.poll(() => servidor.llamadas.at(-1)!.metodo).toBe('DELETE');
-  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
+  // Su parte de la página ya no se ve: lo dice el estado general.
+  await expect(page.locator('[data-estado]')).toContainText('se borraron tus datos');
 });
 
 test('desde la ficha también se pone al día, y sin avisos activos no manda nada', async ({
@@ -235,4 +248,63 @@ test('un pedido de la página sí lleva su origen, aunque no diga de dónde vien
   });
   // 400 y no 403: pasó la revisión del origen y solo falló por el cuerpo vacío.
   expect(codigo).toBe(400);
+});
+
+test('desde la ficha se manda la lista cambiada', async ({ page }) => {
+  await conAvisos(page);
+  const servidor = await api(page);
+  await conGuardada(page);
+  await interruptor(page).click();
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/gasolineras/baja-california/tijuana/blvd-diaz-ordaz-142-pl-9006-exp-es-2016/');
+  await page.getByRole('button', { name: 'Guardar en mis gasolineras' }).click();
+  await expect
+    .poll(() => servidor.llamadas.at(-1)!.datos.seguidas)
+    .toEqual(['pl-9001-exp-es-2016', 'pl-9006-exp-es-2016']);
+});
+
+test('una lista ilegible no borra nada en el servidor', async ({ page }) => {
+  await conAvisos(page);
+  const servidor = await api(page);
+  await conGuardada(page);
+  await interruptor(page).click();
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
+  const total = servidor.llamadas.length;
+  await page.goto(JUAREZ);
+  await page.evaluate(() => localStorage.setItem('gasofacil:favoritos', '[{"roto":1}]'));
+  await page.goto('/favoritos/');
+  await page.waitForLoadState('networkidle');
+  expect(servidor.llamadas).toHaveLength(total);
+});
+
+test('retirados no se ofrecen, pero quien los tenía puede apagarlos', async ({ page }) => {
+  await conAvisos(page, { encendidas: false });
+  const servidor = await api(page);
+  await conGuardada(page);
+  await expect(interruptor(page)).toBeHidden();
+  await page.evaluate(() => {
+    localStorage.setItem('doble:push', '1');
+    localStorage.setItem('doble:permiso', 'granted');
+    const keys = { p256dh: 'p', auth: 'a1' };
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/1';
+    localStorage.setItem('gasofacil:alertas', JSON.stringify({ endpoint, keys }));
+  });
+  await page.reload();
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
+  await interruptor(page).click();
+  await expect.poll(() => servidor.llamadas.at(-1)!.metodo).toBe('DELETE');
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
+});
+
+test('en iPhone sin instalar dice cómo recibirlos', async ({ browser, baseURL }) => {
+  const contexto = await browser.newContext({
+    baseURL,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+  });
+  const page = await contexto.newPage();
+  await conAvisos(page, { sinSoporte: true });
+  await conGuardada(page);
+  await expect(page.locator('[data-alertas-iphone]')).toBeVisible();
+  await expect(interruptor(page)).toBeHidden();
+  await contexto.close();
 });

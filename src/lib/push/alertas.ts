@@ -1,6 +1,7 @@
 // Alta, cambio y baja de los avisos de precio: `/api/alertas/` (T-015, RF-011). Es pública y sin
 // cuentas, así que primero se valida todo lo barato, después los topes y solo al final se firma y se
 // sale a la red. Datos personales: ninguna respuesta dice qué hay guardado y nada va al registro.
+// El 403 dice que esa dirección ya existe, pero solo a quien ya la conoce, y la dirección es secreta.
 import parametros from '../../../config/parametros.json';
 import type { Producto } from '../banderas';
 import type { BaseDatos } from '../datos/consultas';
@@ -21,6 +22,8 @@ export interface Entorno {
 
 const PERMISO = /^[a-z0-9-]{4,40}$/;
 const PRODUCTOS: readonly unknown[] = ['regular', 'premium', 'diesel'];
+/** Dos altas a la vez con la misma dirección: solo cuenta la que quedó guardada. */
+const SUYA = 'EXISTS (SELECT 1 FROM suscripciones_push WHERE id = ?1 AND auth = ?2)';
 const BIENVENIDA = {
   titulo: 'Avisos activados',
   cuerpo: 'Te avisaremos cuando baje el precio en una de tus gasolineras.',
@@ -47,8 +50,6 @@ async function resolver(pedido: Request, e: Entorno): Promise<number> {
   // Frena a otro sitio web, no a un programa: contra eso están los topes.
   if (pedido.headers.get('Origin') !== new URL(pedido.url).origin) return 403;
   if (!/^application\/json\b/i.test(pedido.headers.get('Content-Type') ?? '')) return 415;
-  // Darse de baja funciona siempre, también con las alertas apagadas.
-  if (!baja && (!e.activas || !e.privada || !e.publica)) return 503;
 
   const texto = await leerCuerpo(pedido);
   if (texto === null) return 413;
@@ -71,6 +72,8 @@ async function resolver(pedido: Request, e: Entorno): Promise<number> {
     return 204;
   }
   if (guardada && !suya) return 403;
+  // Apagadas no hay altas, pero quien ya está puede quitar gasolineras y darse de baja.
+  if (!guardada && (!e.activas || !e.privada || !e.publica)) return 503;
 
   const { results: estaciones } = await e.db
     .prepare(
@@ -83,10 +86,12 @@ async function resolver(pedido: Request, e: Entorno): Promise<number> {
   if (estaciones.length === 0) return 400;
   const producto = datos.producto as Producto;
   const seguir = [
-    e.db.prepare('DELETE FROM seguidas_push WHERE suscripcion = ?1').bind(id),
     e.db
-      .prepare('INSERT INTO seguidas_push SELECT ?1, value FROM json_each(?2)')
-      .bind(id, JSON.stringify(estaciones.map((f) => f.place_id))),
+      .prepare(`DELETE FROM seguidas_push WHERE suscripcion = ?1 AND ${SUYA}`)
+      .bind(id, keys.auth),
+    e.db
+      .prepare(`INSERT INTO seguidas_push SELECT ?1, value FROM json_each(?3) WHERE ${SUYA}`)
+      .bind(id, keys.auth, JSON.stringify(estaciones.map((f) => f.place_id))),
   ];
   if (guardada) {
     await e.db.batch([
@@ -108,7 +113,7 @@ async function resolver(pedido: Request, e: Entorno): Promise<number> {
   });
 }
 
-/** Solo se guarda si el aviso de prueba llega: así no entran suscripciones inventadas. */
+/** Solo se guarda si el servicio acepta el aviso de prueba: así no entran direcciones inventadas. */
 async function alta(
   destino: LlavesNavegador & { endpoint: string },
   e: Entorno,
@@ -117,10 +122,7 @@ async function alta(
   const ultima = await e.db
     .prepare(CONSULTAS_AVISAR.carga)
     .first<{ fecha_cne: string; cargada_en: string | null }>();
-  const total = await e.db
-    .prepare('SELECT COUNT(*) AS n FROM suscripciones_push')
-    .first<{ n: number }>();
-  if (!ultima?.cargada_en || total!.n >= parametros.ALERTAS_MAX_SUSCRIPCIONES) return 503;
+  if (!ultima?.cargada_en) return 503;
   const dia = e.ahora.toISOString().slice(0, 10);
   await correr(e.db, 'DELETE FROM altas_push WHERE dia < ?1', dia);
   const { results } = await e.db
@@ -131,6 +133,11 @@ async function alta(
     .bind(dia, parametros.ALERTAS_ALTAS_DIA)
     .all();
   if (results.length === 0) return 503;
+  // Contar recorre la tabla: va después del tope del día.
+  const total = await e.db
+    .prepare('SELECT COUNT(*) AS n FROM suscripciones_push')
+    .first<{ n: number }>();
+  if (total!.n >= parametros.ALERTAS_MAX_SUSCRIPCIONES) return 503;
   const firmar = await firmador(e.privada!, e.publica, e.ahora);
   if ((await enviar(destino, BIENVENIDA, firmar, e.pedir)) !== 'enviado') return 502;
   await guardar(ultima.fecha_cne, ultima.cargada_en);

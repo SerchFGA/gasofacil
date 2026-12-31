@@ -1,4 +1,4 @@
--- 0007 alertas (T-015, RF-011). Solo agrega: tres tablas nuevas y un índice.
+-- 0007 alertas (T-015, RF-011). Solo agrega: tres tablas nuevas y dos índices.
 -- Datos personales: la dirección de avisos identifica un navegador y las seguidas dicen por dónde
 -- anda su dueño. No se guarda nombre, correo, IP, ubicación ni navegador. Se borran con la baja, con
 -- el 404 o 410 del servicio de avisos o tras ALERTAS_CADUCIDAD_DIAS sin un aviso.
@@ -14,6 +14,8 @@ CREATE TABLE suscripciones_push (
 ) WITHOUT ROWID;
 -- El cron busca las que no han visto la última carga.
 CREATE INDEX idx_suscripciones_carga ON suscripciones_push (carga, id);
+-- El plazo de ALERTAS_CADUCIDAD_DIAS se revisa en cada corrida.
+CREATE INDEX idx_suscripciones_avisada ON suscripciones_push (avisada);
 
 CREATE TABLE seguidas_push (
   suscripcion TEXT    NOT NULL REFERENCES suscripciones_push (id) ON DELETE CASCADE,

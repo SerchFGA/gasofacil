@@ -116,6 +116,15 @@ describe('a quién se avisa', () => {
   });
 });
 
+it('al encenderlas tras varios días no avisa de bajas viejas', async () => {
+  suscribir(db, 1, [1], { avisada: '2026-12-01', carga: '2026-12-02T00:25:00.000Z' });
+  db.exec(`INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada, cargada_en)
+    VALUES ('2026-12-01', 'a', 'b', 'cargada', 3, 5, 0, 0, 'x', '2026-12-02T00:25:00.000Z')`);
+  cambiar(db, 1, 2200, '2026-12-20');
+  expect(await correr()).toMatchObject({ enviados: 0 });
+  expect(una().carga).toBe(CARGA);
+});
+
 describe('una corrección del mismo día', () => {
   const corregir = () =>
     db.exec(`UPDATE ingestas SET cargada_en = '2026-12-31T01:25:00.000Z' WHERE fecha_cne = '${HOY}';
@@ -223,6 +232,28 @@ describe('cuando el servicio de avisos no lo acepta', () => {
     expect(filas(db).filter((f) => f.carga === CARGA_AYER)).toHaveLength(total);
   });
 
+  it('un servicio caído con más de una página pendiente no tapa a quien va detrás', async () => {
+    const total = parametros.ALERTAS_POR_TICK + 20;
+    db.exec('BEGIN');
+    for (let i = 1; i <= total; i++) suscribir(db, i, [1]);
+    suscribir(db, total + 1, [1], { host: 'updates.push.services.mozilla.com' });
+    db.exec('COMMIT');
+    responder = (u) => (u.includes('googleapis') ? 429 : 201);
+    expect(await correr()).toMatchObject({ enviados: 1 });
+  });
+
+  it('no manda más de ALERTAS_POR_TICK en una corrida; las demás van en la siguiente', async () => {
+    const total = parametros.ALERTAS_POR_TICK + 20;
+    db.exec('BEGIN');
+    for (let i = 1; i <= total; i++) suscribir(db, i, [1]);
+    db.exec('COMMIT');
+    const { enviados } = await correr();
+    expect(enviados).toBeLessThanOrEqual(parametros.ALERTAS_POR_TICK);
+    await correr();
+    expect(new Set(pedidas).size).toBe(total);
+    expect(pedidas).toHaveLength(total);
+  });
+
   it('una dirección guardada que no es de un servicio conocido no se pide', async () => {
     suscribir(db, 1, [1], { host: 'malo.mx' });
     await correr();
@@ -252,6 +283,19 @@ describe('caducidad', () => {
     suscribir(db, 2, [2]);
     expect(await correr()).toMatchObject({ borradas: 1 });
     expect(filas(db).map((f) => f.id)).toEqual([idDe(2)]);
+  });
+  it('borra aunque las alertas estén apagadas, falte la llave, sea de noche o el dato sea viejo', async () => {
+    for (const o of [
+      { activas: false },
+      { privada: undefined },
+      { ahora: new Date('2026-12-31T08:00:00Z') },
+      { ahora: new Date('2027-01-10T00:45:00Z') },
+    ]) {
+      suscribir(db, 1, [2], { avisada: '2026-01-01' });
+      expect(await correr(o)).toMatchObject({ borradas: 1, enviados: 0 });
+      expect(filas(db)).toEqual([]);
+      expect(db.prepare('SELECT * FROM seguidas_push').all()).toEqual([]);
+    }
   });
 });
 

@@ -26,11 +26,13 @@ SELECT fecha_cne, cargada_en FROM ingestas WHERE estado = 'cargada' ORDER BY fec
   version: 'SELECT clave, valor, actualizada FROM version_datos',
   pagina: `
 SELECT id, endpoint, p256dh, auth, producto, avisada, carga, intentos
-FROM suscripciones_push WHERE carga < ?1 ORDER BY carga, id LIMIT ?2`,
+FROM suscripciones_push WHERE carga < ?1 AND (carga, id) > (?3, ?4) ORDER BY carga, id LIMIT ?2`,
+  caducar: 'DELETE FROM suscripciones_push WHERE avisada < ?1 RETURNING id',
 
   // Cambios que cada quien no ha visto: posteriores a su último aviso y a la última fecha que ya se
   // le revisó completa. El anterior es el periodo que terminó justo ese día: si no, el producto
-  // faltó unos días o el periodo quedó de una corrida cortada, y no hay contra qué comparar.
+  // faltó unos días o el periodo quedó de una corrida cortada, y no hay contra qué comparar. Con
+  // tope hacia atrás: al encenderlas tras una pausa no salen bajas de hace semanas.
   cambios: `
 SELECT s.id, p.place_id, p.centavos, p.banderas, e.permiso, e.tipo_vial, e.calle, e.numero,
        e.banderas AS estacion_banderas, e.cve_ent || e.cve_mun AS cvegeo,
@@ -43,6 +45,7 @@ CROSS JOIN seguidas_push g ON g.suscripcion = s.id
 CROSS JOIN precios_actuales p ON p.place_id = g.place_id AND p.producto = s.producto
 CROSS JOIN estaciones_publicas e ON e.place_id = p.place_id
 WHERE p.ausente_desde IS NULL AND e.baja IS NULL AND p.desde <= ?2 AND p.desde > s.avisada
+  AND p.desde >= date(?2, ?3)
   AND p.desde > coalesce((SELECT MAX(i.fecha_cne) FROM ingestas i
                           WHERE i.estado = 'cargada' AND i.fecha_cne < ?2 AND i.cargada_en <= s.carga), ?2)`,
 
@@ -53,7 +56,8 @@ WHERE id IN (SELECT value FROM json_each(?1)) AND carga < ?2`,
   apartar: `
 UPDATE suscripciones_push SET carga = ?2, avisada = ?3, intentos = 0
 WHERE id IN (SELECT value FROM json_each(?1)) AND carga < ?2 RETURNING id`,
-  devolver: 'UPDATE suscripciones_push SET carga = ?2, avisada = ?3, intentos = ?4 WHERE id = ?1',
+  devolver:
+    'UPDATE suscripciones_push SET carga = ?2, avisada = ?3, intentos = ?4 WHERE id = ?1 AND carga = ?5',
   borrar: 'DELETE FROM suscripciones_push WHERE id IN (SELECT value FROM json_each(?1))',
 } as const;
 
@@ -139,9 +143,16 @@ function enMexico(ahora: Date): { dia: string; hora: number } {
 
 export async function avisar(e: Entrada): Promise<Resultado> {
   const r: Resultado = { estado: 'listo', revisadas: 0, enviados: 0, borradas: 0, fallas: 0 };
-  if (!e.activas || !e.privada || !e.publica) return { ...r, estado: 'apagada' };
   try {
     const { dia, hora } = enMexico(e.ahora);
+    // Antes que nada: el plazo se cumple también con las alertas apagadas.
+    const limite = new Date(Date.parse(dia) - parametros.ALERTAS_CADUCIDAD_DIAS * DIA_MS);
+    const { results } = await e.db
+      .prepare(CONSULTAS_AVISAR.caducar)
+      .bind(limite.toISOString().slice(0, 10))
+      .all();
+    r.borradas = results.length;
+    if (!e.activas || !e.privada || !e.publica) return { ...r, estado: 'apagada' };
     if (hora < parametros.ALERTAS_HORA_INICIO || hora >= parametros.ALERTAS_HORA_FIN)
       return { ...r, estado: 'fuera-de-horario' };
     const ultima = await ultimaPublicada(e.db);
@@ -190,38 +201,35 @@ async function revisar(e: Entrada, privada: string, { fecha, carga }: Carga, r: 
     r.borradas += ids.length;
   };
 
-  const { results: pagina } = await e.db
-    .prepare(CONSULTAS_AVISAR.pagina)
-    .bind(carga, parametros.ALERTAS_POR_TICK)
-    .all<Suscripcion>();
-  if (pagina.length === 0) return;
-  r.revisadas = pagina.length;
-
-  const limite = new Date(Date.parse(fecha) - parametros.ALERTAS_CADUCIDAD_DIAS * DIA_MS)
-    .toISOString()
-    .slice(0, 10);
-  const caduca = (s: Suscripcion) => s.avisada < limite;
-  const bajas = await bajasDe(
-    e.db,
-    pagina.filter((s) => !caduca(s)),
-    fecha,
-  );
-  // Caduca quien lleva mucho sin aviso y tampoco lo tiene hoy.
-  await borrar(pagina.filter(caduca).map((s) => s.id));
-  const sinAviso = pagina.filter((s) => !caduca(s) && !bajas.has(s.id)).map((s) => s.id);
-  if (sinAviso.length) await correr(CONSULTAS_AVISAR.revisadas, JSON.stringify(sinAviso), carga);
-
-  const pendientes = pagina.filter((s) => bajas.has(s.id));
-  if (pendientes.length === 0) return;
-  const firmar = await firmador(privada, e.publica, e.ahora);
   const fallas = new Map<string, number>();
   const servicio = (s: Suscripcion) => s.endpoint.split('/')[2] ?? '';
   const cortado = (s: Suscripcion) => (fallas.get(servicio(s)) ?? 0) >= FALLAS_POR_SERVICIO;
 
-  for (let i = 0; i < pendientes.length; i += GRUPO) {
-    if (reloj() - inicio > TIEMPO_MAXIMO_MS) return;
-    const grupo = pendientes.slice(i, i + GRUPO).filter((s) => !cortado(s));
-    if (grupo.length === 0) continue;
+  const firmar = await firmador(privada, e.publica, e.ahora);
+  const basta = () =>
+    reloj() - inicio > TIEMPO_MAXIMO_MS || r.enviados + r.fallas >= parametros.ALERTAS_POR_TICK;
+
+  // Por páginas y con cursor: las que se quedan pendientes no tapan a las que van detrás.
+  let ultima = { carga: '', id: '' };
+  while (!basta()) {
+    const { results: pagina } = await e.db
+      .prepare(CONSULTAS_AVISAR.pagina)
+      .bind(carga, parametros.ALERTAS_POR_TICK, ultima.carga, ultima.id)
+      .all<Suscripcion>();
+    if (pagina.length === 0) return;
+    ultima = pagina.at(-1)!;
+    r.revisadas += pagina.length;
+    const bajas = await bajasDe(e.db, pagina, fecha);
+    const sinAviso = pagina.filter((s) => !bajas.has(s.id)).map((s) => s.id);
+    if (sinAviso.length) await correr(CONSULTAS_AVISAR.revisadas, JSON.stringify(sinAviso), carga);
+    const pendientes = pagina.filter((s) => bajas.has(s.id));
+    for (let i = 0; i < pendientes.length && !basta(); i += GRUPO)
+      await mandarGrupo(pendientes.slice(i, i + GRUPO), bajas);
+  }
+
+  async function mandarGrupo(candidatas: Suscripcion[], bajas: Map<string, Baja[]>) {
+    const grupo = candidatas.filter((s) => !cortado(s));
+    if (grupo.length === 0) return;
     const { results } = await correr(
       CONSULTAS_AVISAR.apartar,
       JSON.stringify(grupo.map((s) => s.id)),
@@ -258,7 +266,7 @@ async function revisar(e: Entrada, privada: string, { fecha, carga }: Carga, r: 
       const rendirse = intentos >= parametros.ALERTAS_MAX_INTENTOS;
       return e.db
         .prepare(CONSULTAS_AVISAR.devolver)
-        .bind(s.id, rendirse ? carga : s.carga, s.avisada, rendirse ? 0 : intentos);
+        .bind(s.id, rendirse ? carga : s.carga, s.avisada, rendirse ? 0 : intentos, carga);
     });
     if (devueltas.length) await e.db.batch(devueltas);
   }
@@ -267,10 +275,13 @@ async function revisar(e: Entrada, privada: string, { fecha, carga }: Carga, r: 
 /** Las bajas que se pueden avisar, por suscripción. Un precio en duda no se avisa (RN-02). */
 async function bajasDe(db: BaseDatos, suscripciones: Suscripcion[], fecha: string) {
   const por = new Map<string, Baja[]>();
-  if (suscripciones.length === 0) return por;
   const { results } = await db
     .prepare(CONSULTAS_AVISAR.cambios)
-    .bind(JSON.stringify(suscripciones.map((s) => s.id)), fecha)
+    .bind(
+      JSON.stringify(suscripciones.map((s) => s.id)),
+      fecha,
+      `-${parametros.ALERTAS_DATO_MAX_DIAS} days`,
+    )
     .all<Cambio>();
   const candidatos = results.filter(
     (c) => c.antes !== null && c.antes - c.centavos >= parametros.ALERTAS_BAJA_MIN_CENTAVOS,

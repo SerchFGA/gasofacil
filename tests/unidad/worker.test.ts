@@ -132,6 +132,7 @@ describe('Worker: los avisos tras la purga (T-015)', () => {
     expect(w.purgada()).toBe('v2');
     const lineas = registro.mock.calls.map((c) => c.join(' '));
     expect(lineas[0]).toBe('purga purgada');
+    expect(lineas[1]).toMatch(/^alertas .*"estado":"error"/);
     expect(lineas.join()).not.toMatch(/https?:|llave/);
     registro.mockRestore();
   });

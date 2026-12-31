@@ -122,6 +122,14 @@ describe('cambio y baja', () => {
     expect(seguidas()).toEqual([3]);
     expect(pedidas).toEqual([]);
   });
+  it('con las alertas apagadas se puede quitar una gasolinera, pero no dar de alta', async () => {
+    const o = { activas: false };
+    expect((await mandar(cuerpo({ seguidas: ['pl-1-exp-es-2015'] }), o)).status).toBe(204);
+    expect(seguidas()).toEqual([1]);
+    expect((await mandar(cuerpo({ endpoint: direccion(2) }), o)).status).toBe(503);
+    expect(filas(db)).toHaveLength(1);
+    expect(pedidas).toEqual([]);
+  });
   it('sin la credencial de esa suscripción no cambia ni borra nada', async () => {
     expect(deBase64url(OTRA.auth)).toHaveLength(16);
     expect((await mandar(cuerpo({ keys: OTRA, seguidas: ['pl-3-exp-es-2015'] }))).status).toBe(403);

@@ -206,6 +206,8 @@ const PRODUCTOS = [
   /** La red y lo que se acaba de tocar avisan por separado: uno no borra al otro. */
   let red = '';
   let toque = '';
+  /** Al quitar la última también se apagan los avisos de precio, y su parte ya no se ve. */
+  let apagados = '';
   /** Se tocó un enlace sin internet. Va aparte: se quita al volver la conexión. */
   let sinPagina = false;
   /** La última que se tocó y cómo quedó: su aviso sobra si otra pestaña lo cambia. */
@@ -214,8 +216,13 @@ const PRODUCTOS = [
   function avisar() {
     estado.textContent = sinPagina
       ? 'Para abrir esa página necesitas internet.'
-      : [toque, red].filter(Boolean).join(' ');
+      : [toque, apagados, red].filter(Boolean).join(' ');
   }
+  document.addEventListener('gasofacil:avisos-apagados', (e) => {
+    if (favoritos.some((f) => !quitados.has(f.id))) return;
+    apagados = (e as CustomEvent<string>).detail;
+    avisar();
+  });
 
   /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
   let vuelta = 0;
@@ -287,6 +294,7 @@ const PRODUCTOS = [
       return;
     }
     sinPagina = false;
+    apagados = '';
     const id = boton.dataset.quitar!;
     if (!quitados.delete(id)) quitados.add(id);
     boton.setAttribute('aria-pressed', String(!quitados.has(id)));

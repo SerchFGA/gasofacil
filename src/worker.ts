@@ -64,7 +64,7 @@ export default {
       ahora: new Date(),
       pedir: (url, init) => fetch(url, init),
     });
-    if (avisos.estado === 'error' || avisos.revisadas > 0)
+    if (avisos.estado === 'error' || avisos.revisadas > 0 || avisos.borradas > 0)
       console.log('alertas', JSON.stringify(avisos));
   },
 } satisfies ExportedHandler<Entorno>;
