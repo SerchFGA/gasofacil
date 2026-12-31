@@ -4,6 +4,7 @@
 import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import EspacioAnuncio from '../../../../components/anuncios/EspacioAnuncio.astro';
+import Compartir from '../../../../components/ui/Compartir.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
 import FuenteOsm from '../../../../components/ui/FuenteOsm.astro';
@@ -154,6 +155,10 @@ const migas = [
   { nombre: estado.nombre, ruta: `/gasolineras/${estado.slug}/` },
   { nombre: municipio.nombre, ruta: base },
 ];
+const compartir =
+  minimo !== null && masBarata && !masBarata.duda && fecha
+    ? `${DEL[producto]} en ${municipio.nombre}: ${pesos(minimo)} (${fechaLarga(fecha)}).`
+    : `Precios de gasolina en ${municipio.nombre}.`;
 // Solo la vista por omisión se indexa, y solo si hay algún precio: las variantes con parámetros
 // apuntan a ella. La misma regla que el sitemap de geografía.
 const indexar =
@@ -251,6 +256,7 @@ const indexar =
         </p>
       )}
       {masBarata?.llegar?.osm && <FuenteOsm />}
+      <Compartir texto={compartir} ruta={enlace(producto, 'precio')} />
       {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
     </section>
 

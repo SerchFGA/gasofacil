@@ -319,6 +319,17 @@ WHERE m.cve_ent BETWEEN '01' AND '32'
   AND a.fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND a.n > 0`,
 
+  // Los códigos postales de cada municipio, para el buscador: solo de estaciones activas.
+  codigos: `
+SELECT cve_ent, slug, group_concat(cp, ' ') AS codigos FROM (
+  SELECT DISTINCT m.cve_ent, m.slug, d.cp
+  FROM municipios m
+  CROSS JOIN estaciones_ubicacion e ON e.cve_ent = m.cve_ent AND e.cve_mun = m.cve_mun
+  CROSS JOIN direcciones d ON d.place_id = e.place_id
+  WHERE m.cve_ent BETWEEN '01' AND '32' AND e.baja IS NULL AND d.cp IS NOT NULL
+  ORDER BY m.cve_ent, m.slug, d.cp)
+GROUP BY cve_ent, slug`,
+
   // Las activas de una zona de un grado (ADR-16), por el índice de latitud. ?1 y ?2 son su esquina
   // suroeste.
   zona: `
@@ -719,6 +730,16 @@ export interface LugarBuscador {
 /** Municipios con estaciones que venden regular, para el buscador. */
 export async function leerLugares(db: BaseDatos): Promise<LugarBuscador[]> {
   return (await db.prepare(CONSULTAS_SITIO.lugares).all<LugarBuscador>()).results;
+}
+
+export async function leerCodigos(
+  db: BaseDatos,
+): Promise<{ cve_ent: string; slug: string; codigos: string }[]> {
+  return (
+    await db
+      .prepare(CONSULTAS_SITIO.codigos)
+      .all<{ cve_ent: string; slug: string; codigos: string }>()
+  ).results;
 }
 
 export type EstacionZonaFila = Omit<EstacionLista, 'place_id'> & {
