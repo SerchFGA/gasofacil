@@ -2,19 +2,19 @@
 // Calculadora de llenar el tanque (T-011, RF-008): litros por el promedio de la zona elegida. Los
 // promedios de cada estado ya van en la tabla; con JS se ajusta sin pedir nada al servidor, y los
 // litros y el combustible se recuerdan en el teléfono con las mismas llaves del resto del sitio.
-import Datos from '../layouts/Datos.astro';
-import FuenteCNE from '../components/ui/FuenteCNE.astro';
-import parametros from '../../config/parametros.json';
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import parametros from '../../../config/parametros.json';
 import {
   leerEntidades,
   leerFechaDato,
   leerPromedioEstados,
   leerPromedioPais,
-} from '../lib/datos/consultas';
-import { baseDatos, cachear } from '../lib/datos/entorno';
-import { fechaLarga, pesos } from '../lib/presentacion';
-import { calculadoraLd } from '../lib/seo/jsonld';
-import { descripcionCalculadora, TITULO_CALCULADORA } from '../lib/seo/textos';
+} from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+import { calculadoraLd } from '../../lib/seo/jsonld';
+import { descripcionCalculadora, TITULO_CALCULADORA } from '../../lib/seo/textos';
 
 export const prerender = false;
 
@@ -125,6 +125,10 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
       <p class="solo-lector" role="status" data-aviso></p>
     </section>
 
+    <p class="sigue">
+      <a href="/calculadora/viaje/">¿Vas a carretera? Calcula la gasolina de tu viaje</a>
+    </p>
+
     <section aria-labelledby="estados">
       <h2 id="estados">Lo que cuesta en cada estado</h2>
       <table class="tarjeta">
@@ -160,7 +164,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 </Datos>
 
 <script>
-  import { pesos } from '../lib/presentacion';
+  import { pesos } from '../../lib/presentacion';
 
   const NOMBRES: Record<string, string> = {
     regular: 'regular',
@@ -289,6 +293,12 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
   .ir {
     display: flex;
     margin-top: var(--espacio-4);
+  }
+  .sigue a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .controles {
     display: grid;

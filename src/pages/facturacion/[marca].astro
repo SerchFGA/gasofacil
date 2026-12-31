@@ -49,7 +49,7 @@ const h1 = `Cómo facturar en ${d.marca}`;
       <p class="resumen">{d.resumen}</p>
       <p class="accion">
         <a class="boton principal" href={d.portal} rel="noopener">
-          Ir al portal de {d.marca}
+          {d.boton ?? `Ir al portal de ${d.marca}`}
         </a>
       </p>
       <p class="destino">

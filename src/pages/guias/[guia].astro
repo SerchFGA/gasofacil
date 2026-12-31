@@ -1,0 +1,212 @@
+---
+// Una guía corta (T-019, RF-018). El texto vive en src/content/guias/; la cifra de la placa sale del
+// dato del día, por eso la página va bajo demanda.
+import { getCollection } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import parametros from '../../../config/parametros.json';
+import { leerFechaDato, leerFrontera, leerPromedioPais } from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { cifraDe } from '../../lib/guias';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+import { articuloLd, preguntasLd } from '../../lib/seo/jsonld';
+
+export const prerender = false;
+
+const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
+const guia = guias.find((g) => g.id === Astro.params.guia);
+if (!guia) return new Response(null, { status: 404 });
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const d = guia.data;
+const ruta = `/guias/${guia.id}/`;
+const db = baseDatos();
+const [fecha, pais, frontera] = await Promise.all([
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  d.dato === 'frontera' ? leerFrontera(db) : [],
+]);
+cachear(Astro, []);
+const cifra = fecha ? cifraDe(d.dato, pais, parametros.LITROS_TANQUE_REFERENCIA, frontera) : null;
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+---
+
+<Datos
+  titulo={`${d.titulo_seo} | gasofacil`}
+  descripcion={d.descripcion}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Guías', ruta: '/guias/' },
+    { nombre: d.titulo, ruta },
+  ]}
+  ld={[
+    articuloLd({ sitio, ruta, titulo: d.titulo, fecha: d.verificado_el }),
+    preguntasLd(d.preguntas),
+  ]}
+>
+  <article class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">{d.titulo}</h1>
+      <p class="respuesta">{d.respuesta}</p>
+      {cifra && (
+        <>
+          <p class="cifra" data-cifra>
+            <span class="precio">{cifra.valor}</span> {cifra.texto}
+          </p>
+          <p class="fecha">Con precios de la CNE del {fechaLarga(fecha!)}.</p>
+        </>
+      )}
+    </section>
+
+    {frontera.length > 0 && (
+      <section class="tarjeta" aria-labelledby="ciudades">
+        <h2 id="ciudades">Promedio de la regular en cada ciudad</h2>
+        <ul class="ciudades">
+          {frontera.map((m) => (
+            <li>
+              <a href={`/gasolineras/${m.estado_slug}/${m.slug}/`}>{m.nombre}</a>
+              <span class="precio">{pesos(m.centavos)}</span>
+            </li>
+          ))}
+        </ul>
+        {pais.regular !== undefined && (
+          <p class="nota">Promedio de México: {pesos(pais.regular)}.</p>
+        )}
+      </section>
+    )}
+
+    {d.secciones.map((s, i) => (
+      <section class="tarjeta" aria-labelledby={`s${i}`}>
+        <h2 id={`s${i}`}>{s.titulo}</h2>
+        {s.parrafos.map((p) => (
+          <p>{p}</p>
+        ))}
+        {s.lista.length > 0 && (
+          <ul>
+            {s.lista.map((l) => (
+              <li>{l}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+    ))}
+
+    <section class="tarjeta" aria-labelledby="preguntas">
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      {d.preguntas.map((q) => (
+        <>
+          <h3>{q.p}</h3>
+          <p>{q.r}</p>
+        </>
+      ))}
+    </section>
+
+    <section aria-labelledby="fuentes">
+      <h2 id="fuentes">De dónde sale</h2>
+      <p>Revisado el {fechaLarga(d.verificado_el)}.</p>
+      <ul class="enlaces">
+        {d.fuentes.map((f) => (
+          <li>
+            <a href={f.url} rel="noopener">
+              {f.nombre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <nav aria-labelledby="otras">
+      <h2 id="otras">Otras guías</h2>
+      <ul class="enlaces">
+        {guias
+          .filter((g) => g.id !== guia.id)
+          .map((g) => (
+            <li>
+              <a href={`/guias/${g.id}/`}>{g.data.titulo}</a>
+            </li>
+          ))}
+        <li>
+          <a href="/calculadora/viaje/">Cuánto gasta tu viaje</a>
+        </li>
+      </ul>
+    </nav>
+    <FuenteCNE fecha={fecha ?? ''} />
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .respuesta {
+    margin-top: var(--espacio-3);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .cifra {
+    margin-top: var(--espacio-4);
+    padding-top: var(--espacio-3);
+    border-top: 1px solid var(--color-placa-linea);
+  }
+  .cifra .precio {
+    display: block;
+    font-size: clamp(2.25rem, 1.8rem + 2.5vw, 3.25rem);
+    line-height: 1.1;
+  }
+  .fecha {
+    margin-top: var(--espacio-2);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .tarjeta {
+    padding: var(--espacio-4);
+  }
+  .tarjeta > * + * {
+    margin-top: var(--espacio-3);
+  }
+  .tarjeta ul:not(.ciudades) {
+    margin-bottom: 0;
+    padding-left: var(--espacio-5);
+  }
+  .tarjeta li + li {
+    margin-top: var(--espacio-2);
+  }
+  h3 {
+    margin: var(--espacio-4) 0 var(--espacio-1);
+    font-size: 1rem;
+  }
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .ciudades,
+  .enlaces {
+    margin-bottom: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ciudades li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    margin: 0;
+    border-top: 1px solid var(--color-borde);
+  }
+  .ciudades a,
+  .enlaces a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

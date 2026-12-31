@@ -1,0 +1,358 @@
+---
+// Costo de gasolina de un viaje (T-019, RF-019): kilómetros entre rendimiento por el promedio de la
+// zona. Las casetas las escribe la persona: su tarifa se consulta en el sitio oficial. Nada de lo que
+// se escribe sale del teléfono.
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import parametros from '../../../config/parametros.json';
+import {
+  leerEntidades,
+  leerFechaDato,
+  leerPromedioEstados,
+  leerPromedioPais,
+} from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+import { calculadoraLd } from '../../lib/seo/jsonld';
+import { DESCRIPCION_VIAJE, TITULO_VIAJE } from '../../lib/seo/textos';
+import { costoViaje, EJEMPLO } from '../../lib/viaje';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [entidades, fecha, pais, porEstado] = await Promise.all([
+  leerEntidades(db),
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  leerPromedioEstados(db),
+]);
+cachear(Astro, []);
+
+const PRODUCTOS = [
+  { id: 'regular', nombre: 'Regular' },
+  { id: 'premium', nombre: 'Premium' },
+  { id: 'diesel', nombre: 'Diésel' },
+] as const;
+const inicial =
+  pais.regular === undefined
+    ? null
+    : costoViaje({ ...EJEMPLO, idaYVuelta: false, precio: pais.regular, casetas: 0 });
+const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?action=cmdEscogeRuta';
+---
+
+<Datos
+  titulo={TITULO_VIAJE}
+  descripcion={DESCRIPCION_VIAJE}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Calculadora', ruta: '/calculadora/' },
+    { nombre: 'Viaje', ruta: '/calculadora/viaje/' },
+  ]}
+  ld={[
+    calculadoraLd(
+      String(Astro.site ?? 'https://gasofacil.mx'),
+      'Calculadora de gasolina para un viaje',
+      '/calculadora/viaje/',
+    ),
+  ]}
+>
+  <div class="pagina" data-viaje>
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">¿Cuánta gasolina gasta tu viaje?</h1>
+      <p class="precio total" data-total>
+        {inicial ? pesos(inicial.total) : 'Sin dato'}
+      </p>
+      <p data-detalle>
+        {inicial &&
+          `Ejemplo: ${EJEMPLO.km} km a ${EJEMPLO.rendimiento} km por litro son ${inicial.litros} litros de regular, a ${pesos(pais.regular!)} en promedio en México.`}
+      </p>
+      {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
+    </section>
+
+    <form class="tarjeta controles con-js" aria-label="Datos de tu viaje">
+      <div class="par">
+        <div>
+          <label for="km">Kilómetros de ida</label>
+          <input
+            class="campo"
+            id="km"
+            inputmode="decimal"
+            autocomplete="off"
+            value={EJEMPLO.km}
+            aria-describedby="error"
+          />
+        </div>
+        <div>
+          <label for="rendimiento">Km por litro de tu auto</label>
+          <input
+            class="campo"
+            id="rendimiento"
+            inputmode="decimal"
+            autocomplete="off"
+            value={EJEMPLO.rendimiento}
+            aria-describedby="error"
+          />
+        </div>
+      </div>
+      <label class="marca-vuelta">
+        <input type="checkbox" id="vuelta" autocomplete="off" />
+        Ida y vuelta
+      </label>
+      <div class="opciones" role="group" aria-label="Combustible">
+        {PRODUCTOS.map((p) => (
+          <button
+            type="button"
+            data-elegir={p.id}
+            aria-pressed={p.id === 'regular' ? 'true' : 'false'}
+          >
+            {p.nombre}
+          </button>
+        ))}
+      </div>
+      <div>
+        <label for="zona">Precio promedio de</label>
+        <select class="campo" id="zona" autocomplete="off">
+          <option
+            value=""
+            data-regular={pais.regular}
+            data-premium={pais.premium}
+            data-diesel={pais.diesel}
+          >
+            Todo México
+          </option>
+          {entidades.map((e) => (
+            <option
+              value={e.slug}
+              data-regular={porEstado[e.cve]?.regular}
+              data-premium={porEstado[e.cve]?.premium}
+              data-diesel={porEstado[e.cve]?.diesel}
+            >
+              {e.nombre}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label for="casetas">Casetas de todo el viaje, en pesos (opcional)</label>
+        <input
+          class="campo"
+          id="casetas"
+          inputmode="decimal"
+          autocomplete="off"
+          aria-describedby="error"
+        />
+      </div>
+      <p class="error" id="error" role="status" data-error></p>
+      <p class="solo-lector" role="status" data-aviso></p>
+    </form>
+
+    <section class="tarjeta" aria-labelledby="casetas-t">
+      <h2 id="casetas-t">Cuánto pagas de casetas</h2>
+      <p>
+        Consúltalo en{' '}
+        <a href={TRAZA_TU_RUTA} rel="noopener">
+          Traza tu ruta
+        </a>
+        , del gobierno federal. Eliges origen, destino y tipo de vehículo. Luego escribe aquí el
+        total para sumarlo a la gasolina.
+      </p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="rinde">
+      <h2 id="rinde">¿No sabes cuánto rinde tu auto?</h2>
+      <p>
+        Llena el tanque y pon en cero el contador de viaje. Cuando vuelvas a llenarlo, divide los
+        kilómetros que recorriste entre los litros que cargaste.
+      </p>
+      <p>
+        También puedes ver el dato de tu modelo en el{' '}
+        <a
+          href="https://www.gob.mx/conuee/documentos/rendimiento-de-combustible-en-vehiculos-ligeros-de-venta-en-mexico"
+          rel="noopener"
+        >
+          catálogo de la Conuee
+        </a>
+        . Se mide en laboratorio, así que en carretera puede rendir menos.
+      </p>
+      <p>
+        <a href="/guias/gastar-menos-gasolina/">Cómo gastar menos gasolina</a>
+      </p>
+    </section>
+    <FuenteCNE fecha={fecha ?? ''} />
+  </div>
+</Datos>
+
+<script>
+  import { pesos } from '../../lib/presentacion';
+  import { costoViaje, LIMITES, numeroEn } from '../../lib/viaje';
+
+  const NOMBRES: Record<string, string> = {
+    regular: 'regular',
+    premium: 'premium',
+    diesel: 'diésel',
+  };
+  const raiz = document.querySelector<HTMLElement>('[data-viaje]')!;
+  const campo = (id: string) => raiz.querySelector<HTMLInputElement>(`#${id}`)!;
+  // Los tipos de Workers redefinen `Element` y chocan con el de <select>.
+  const zona = raiz.querySelector('#zona') as unknown as HTMLSelectElement;
+  const pon = (sel: string, texto: string) => (raiz.querySelector(sel)!.textContent = texto);
+  const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+  const ERRORES: Record<string, string> = {
+    km: `Escribe los kilómetros con números, hasta ${numero.format(LIMITES.km.max)}.`,
+    rendimiento: `Escribe cuántos kilómetros rinde por litro, entre ${LIMITES.rendimiento.min} y ${LIMITES.rendimiento.max}.`,
+    casetas: `Escribe las casetas en pesos, hasta ${numero.format(LIMITES.casetas.max)}, o déjalas vacías.`,
+  };
+  let producto = 'regular';
+  try {
+    const antes = localStorage.getItem('gasofacil:combustible');
+    if (antes && antes in NOMBRES) producto = antes;
+  } catch {
+    // Sin almacenamiento se empieza con regular.
+  }
+
+  function pintar() {
+    raiz
+      .querySelectorAll<HTMLElement>('[data-elegir]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.elegir === producto)));
+    const leido = {
+      km: numeroEn(campo('km').value, LIMITES.km),
+      rendimiento: numeroEn(campo('rendimiento').value, LIMITES.rendimiento),
+      casetas:
+        campo('casetas').value.trim() === ''
+          ? 0
+          : numeroEn(campo('casetas').value, LIMITES.casetas),
+    };
+    const malo = Object.entries(leido).find(([, v]) => v === null)?.[0];
+    for (const id of Object.keys(leido))
+      campo(id).setAttribute('aria-invalid', String(id === malo));
+    pon('[data-error]', malo ? ERRORES[malo]! : '');
+    // Una cuenta vieja junto a un dato que no se entendió engaña: se quita.
+    if (malo) {
+      pon('[data-total]', 'Falta un dato');
+      pon('[data-detalle]', '');
+      return;
+    }
+    const opcion = zona.selectedOptions[0]!;
+    const lugar = zona.value ? opcion.text.trim() : 'México';
+    const precio = opcion.dataset[producto];
+    if (precio === undefined) {
+      pon('[data-total]', 'Sin dato');
+      pon('[data-detalle]', `No hay promedio de ${NOMBRES[producto]} en ${lugar}.`);
+      return;
+    }
+    const casetas = Math.round(leido.casetas! * 100);
+    const r = costoViaje({
+      km: leido.km!,
+      rendimiento: leido.rendimiento!,
+      idaYVuelta: campo('vuelta').checked,
+      precio: Number(precio),
+      casetas,
+    });
+    pon('[data-total]', pesos(r.total));
+    pon(
+      '[data-detalle]',
+      `${numero.format(r.litros)} litros de ${NOMBRES[producto]}, a ${pesos(Number(precio))} en promedio en ${lugar}.` +
+        (casetas > 0
+          ? ` Son ${pesos(r.gasolina)} de gasolina y ${pesos(casetas)} de casetas.`
+          : ''),
+    );
+  }
+
+  raiz.addEventListener('submit', (e) => e.preventDefault());
+  raiz.addEventListener('input', pintar);
+  // El total se anuncia al terminar de escribir, no en cada tecla.
+  const anunciar = () =>
+    pon('[data-aviso]', `Total: ${raiz.querySelector('[data-total]')!.textContent!.trim()}`);
+  raiz.addEventListener('change', () => {
+    pintar();
+    anunciar();
+  });
+  raiz.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLElement>('[data-elegir]');
+    if (!boton) return;
+    producto = boton.dataset.elegir!;
+    try {
+      localStorage.setItem('gasofacil:combustible', producto);
+    } catch {
+      // Vale solo en esta visita.
+    }
+    pintar();
+    anunciar();
+  });
+  // El texto de ejemplo se queda hasta que la persona cambia algo.
+  if (producto !== 'regular') pintar();
+</script>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .total {
+    margin: var(--espacio-2) 0;
+    font-size: clamp(2.75rem, 2.2rem + 3vw, 4rem);
+    line-height: 1.1;
+  }
+  .fecha {
+    margin-top: var(--espacio-2);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .tarjeta:not(.controles) {
+    padding: var(--espacio-4);
+  }
+  .tarjeta:not(.controles) > * + * {
+    margin-top: var(--espacio-3);
+  }
+  .controles {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+  .par {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--espacio-4);
+  }
+  label {
+    font-weight: 700;
+  }
+  .campo {
+    display: block;
+    width: 100%;
+    margin-top: var(--espacio-1);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .marca-vuelta {
+    display: flex;
+    align-items: center;
+    gap: var(--espacio-3);
+    min-height: var(--objetivo-tactil);
+    cursor: pointer;
+  }
+  .marca-vuelta input {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    accent-color: var(--color-marca);
+  }
+  .error:empty {
+    display: none;
+  }
+  .error {
+    font-weight: 700;
+  }
+  [aria-invalid='true'] {
+    border-width: 2px;
+  }
+</style>

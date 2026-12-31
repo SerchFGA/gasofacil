@@ -11,10 +11,12 @@ const facturacion = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/facturacion' }),
   schema: z.object({
     marca: z.string(),
-    /** Orden en el índice: por búsquedas al mes. */
+    /** Orden en el índice: por búsquedas al mes; las que no se han medido van al final. */
     orden: z.number().int(),
     /** Dónde se empieza: el portal, o la lista oficial cuando cada estación usa el suyo. */
     portal: https,
+    /** Texto del botón, si lo que se enlaza no es un portal. */
+    boton: z.string().optional(),
     resumen: z.string(),
     requisitos: z.array(z.string()).min(1),
     plazo: z.string().nullable(),
@@ -27,4 +29,29 @@ const facturacion = defineCollection({
   }),
 });
 
-export const collections = { facturacion };
+/** Guías cortas (T-019). Ningún precio va escrito: la cifra sale del dato del día (src/lib/guias.ts). */
+const guias = defineCollection({
+  loader: glob({ pattern: '*.md', base: './src/content/guias' }),
+  schema: z.object({
+    titulo: z.string(),
+    titulo_seo: z.string(),
+    descripcion: z.string(),
+    orden: z.number().int(),
+    dato: z.enum(['premium', 'litro', 'llantas', 'frontera']),
+    respuesta: z.string(),
+    secciones: z
+      .array(
+        z.object({
+          titulo: z.string(),
+          parrafos: z.array(z.string()).default([]),
+          lista: z.array(z.string()).default([]),
+        }),
+      )
+      .min(1),
+    preguntas: z.array(z.object({ p: z.string(), r: z.string() })).min(2),
+    fuentes: z.array(z.object({ nombre: z.string(), url: https })).min(1),
+    verificado_el: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+});
+
+export const collections = { facturacion, guias };
