@@ -106,6 +106,21 @@ export function tituloGuia(marca: string): string {
 export const descripcionGuia = (marca: string, plazo: string | null) =>
   `Factura tu carga en ${marca}: portal oficial, datos que pide y pasos.${plazo ? ` Plazo: ${plazo.toLowerCase()}.` : ''} Verificado en el sitio de la marca.`;
 
+export const TITULO_MARCAS = `Precios de gasolina por marca, hoy${MARCA}`;
+
+export const tituloMarca = (marca: string) =>
+  `Gasolineras ${marca}: precios de hoy en México${MARCA}`;
+
+export function descripcionMarca(d: {
+  marca: string;
+  n: number;
+  promedio: number | null;
+  fecha: string;
+}): string {
+  const p = d.promedio === null ? '' : ` La regular promedia ${pesos(d.promedio)}.`;
+  return `Precio de la gasolina en ${gasolineras(d.n)} que identificamos como ${d.marca}, por estado.${p}${delDato(d.fecha)}`;
+}
+
 export const TITULO_CALCULADORA = `¿Cuánto cuesta llenar el tanque? Calculadora${MARCA}`;
 
 export const descripcionCalculadora = (

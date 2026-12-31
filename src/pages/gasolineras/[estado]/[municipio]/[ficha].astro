@@ -10,6 +10,7 @@ import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
+import FuenteMarca from '../../../../components/ui/FuenteMarca.astro';
 import FuenteOsm from '../../../../components/ui/FuenteOsm.astro';
 import parametros from '../../../../../config/parametros.json';
 import {
@@ -37,6 +38,7 @@ import {
   rotulo,
   semaforo,
 } from '../../../../lib/presentacion';
+import { EDICION_DENUE, marcaDe } from '../../../../lib/marcas/marcas';
 import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
 import { resumenEstacion } from '../../../../lib/resumen';
 import { estacionLd } from '../../../../lib/seo/jsonld';
@@ -236,6 +238,7 @@ const punto = tienePunto(e);
 const llegar = punto ? puntoParaLlegar(e.lat!, e.lon!) : null;
 // Con una sola estación, el promedio y el lugar en el municipio son la estación misma.
 const conMunicipio = (ficha.promedios.municipioN.regular ?? 0) > 1;
+const marca = marcaDe(segmentoPermiso(e.permiso));
 const hayDireccion = Boolean(e.calle || e.colonia || e.cp);
 // RN-09: los nombres de las cercanas con calle también vienen del DENUE.
 const cercanasDenue = ficha.cercanas.filter((c) => c.calle);
@@ -447,6 +450,16 @@ const ld = [
             <dt>Permiso de la CNE</dt>
             <dd>{e.permiso}</dd>
           </div>
+          {marca && (
+            <div>
+              <dt>Marca que identificamos</dt>
+              <dd>
+                <a class="marca" href={marca.ruta}>
+                  {marca.nombre}
+                </a>
+              </dd>
+            </div>
+          )}
           {precios
             .filter((p) => tope(p.producto) !== null && !fueraDeRango(p.banderas))
             .map((p) => (
@@ -459,6 +472,7 @@ const ld = [
             ))}
         </dl>
         {hayDireccion && <FuenteDenue edicion={e.dir_edicion} />}
+        {marca && <FuenteMarca edicion={EDICION_DENUE} />}
       </section>
 
       <p class="volver">

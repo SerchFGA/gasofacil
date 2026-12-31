@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content';
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
 import { fechaLarga } from '../../lib/presentacion';
+import { MARCAS } from '../../lib/marcas/marcas';
 import { articuloLd, preguntasLd } from '../../lib/seo/jsonld';
 import { descripcionGuia, tituloGuia } from '../../lib/seo/textos';
 
@@ -25,6 +26,7 @@ interface Props {
 }
 const { guia, otras } = Astro.props;
 const d = guia.data;
+const conPrecios = MARCAS.find((m) => m.id === guia.id);
 const ruta = `/facturacion/${guia.id}/`;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const h1 = `Cómo facturar en ${d.marca}`;
@@ -90,6 +92,12 @@ const h1 = `Cómo facturar en ${d.marca}`;
         </>
       ))}
     </section>
+
+    {conPrecios && (
+      <p>
+        <a href={conPrecios.ruta}>Precios de hoy en gasolineras {conPrecios.nombre}</a>
+      </p>
+    )}
 
     <section class="fuentes" aria-labelledby="fuentes">
       <h2 id="fuentes">De dónde sale</h2>

@@ -601,13 +601,15 @@ describe('consultas del sitio', () => {
       // Ninguna tabla se recorre entera; solo se permite recorrer subconsultas ya filtradas. La
       // excepción es ingestas para la fecha del dato: una fila por día (unas 365 al año).
       // `medianas` recorre además las dos listas que recibe (json_each), de claves y de combustibles:
-      // no son tablas.
+      // no son tablas. Las de marcas recorren así su lista de permisos.
       const permitido =
         nombre === 'fechaDato'
           ? /SCAN (?!\(subquery|ingestas\b)/
           : nombre === 'medianas'
             ? /SCAN (?!\(subquery|[cq] VIRTUAL TABLE)/
-            : /SCAN (?!\(subquery)/;
+            : nombre === 'estacionesMarca' || nombre === 'promedioMarcas'
+              ? /SCAN (?!\(subquery|j VIRTUAL TABLE)/
+              : /SCAN (?!\(subquery)/;
       expect(plan, nombre).not.toMatch(permitido);
       if (/^(promedio|posicion|municipiosEstado)/.test(nombre))
         expect(plan, nombre).not.toMatch(/direcciones|SEARCH d\b/);
