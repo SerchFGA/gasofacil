@@ -65,6 +65,8 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   const total = page.locator('[data-total]');
   await expect(total).toHaveText('$597.50');
   await expect(page.getByText(/^Ejemplo: 300 km/)).toBeVisible();
+  // Los archivos de la propia página terminan de bajar antes de contar: desde aquí, ni una petición.
+  await page.waitForLoadState('load');
   const pedidos: string[] = [];
   page.on('request', (r) => pedidos.push(r.url()));
   await page.getByLabel('Kilómetros de ida').fill('120');
