@@ -56,6 +56,58 @@ test('sin internet abre con el último precio y su fecha, aunque nunca se haya e
   await expect(fila).toContainText('Igual que el dato anterior');
 });
 
+test('sin internet, tocar una guardada enseña sus precios y ningún enlace saca de la página', async ({
+  page,
+  context,
+}) => {
+  await guardada(page);
+  await context.setOffline(true);
+  await page.goto('/favoritos/');
+  const fila = page.locator('[data-lista] li');
+  const enlace = fila.getByRole('link');
+  const estado = page.locator('[data-estado]');
+  await expect(estado).toContainText('Estás sin conexión');
+  await enlace.click();
+  await expect(estado).toHaveText('Para abrir esa página necesitas internet.');
+  const detalle = fila.locator('[data-detalle]');
+  await expect(detalle).toContainText('Regular');
+  await expect(detalle).toContainText('$23.09');
+  await expect(detalle).toContainText('Diésel');
+  await expect(detalle).toContainText('$25.86');
+  await expect(detalle).toContainText('23 de diciembre de 2026');
+  await expect(enlace).toHaveAttribute('aria-expanded', 'true');
+  await expect(enlace).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(ancho).toBeLessThanOrEqual(0);
+  // Otro toque la cierra.
+  await enlace.click();
+  await expect(detalle).toBeHidden();
+  await expect(estado).toContainText('Estás sin conexión');
+  // Los demás enlaces tampoco llevan a la pantalla de error del navegador.
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+  await expect(estado).toHaveText('Para abrir esa página necesitas internet.');
+  await expect(page).toHaveURL('/favoritos/');
+  // De vuelta la conexión, el aviso se va y el mismo toque abre la gasolinera.
+  await enlace.click();
+  await context.setOffline(false);
+  await expect(estado).toHaveText('');
+  await expect(detalle).toBeHidden();
+  await enlace.click();
+  await expect(page).toHaveURL(JUAREZ);
+});
+
+test('sin internet y sin guardadas, los enlaces avisan en vez de fallar', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/favoritos/');
+  await context.setOffline(true);
+  await page.getByRole('link', { name: 'Buscar cerca de mí' }).click();
+  await expect(page.getByText('Para abrir esa página necesitas internet.')).toBeVisible();
+  await expect(page).toHaveURL('/favoritos/');
+});
+
 test('lo guardado es solo la página: ni precios, ni otras rutas, ni «cerca de mí» (RN-06)', async ({
   page,
 }) => {
@@ -196,4 +248,29 @@ test('el botón de instalar solo sale si el navegador lo permite, y abre su avis
   await boton.click();
   await expect(page.locator('body')).toHaveAttribute('data-pidio', 'si');
   await expect(boton).toBeHidden();
+});
+
+test('el inicio dice cómo ponerla como app, y con permiso del navegador basta un toque', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const caja = page.locator('[data-instalar]');
+  await expect(caja.getByRole('heading', { name: 'Ábrela como app' })).toBeVisible();
+  const pasos = caja.getByText('Cómo ponerla en tu teléfono');
+  await pasos.click();
+  await expect(caja).toContainText('iPhone, con Safari');
+  await expect(caja).toContainText('Android, con Chrome');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await pasos.click();
+  const alto = (await caja.boundingBox())!.height;
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })),
+  );
+  await expect(caja.getByRole('button', { name: 'Instalar' })).toBeVisible();
+  await expect(pasos).toBeHidden();
+  // El botón ocupa el lugar de los pasos: lo de abajo no se mueve (RNF-02).
+  expect(Math.abs((await caja.boundingBox())!.height - alto)).toBeLessThanOrEqual(6);
+  // Ya instalada, la invitación sobra.
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(caja).toBeHidden();
 });

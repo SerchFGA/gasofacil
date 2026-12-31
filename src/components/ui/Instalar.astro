@@ -1,0 +1,104 @@
+---
+// Invitación para poner el sitio como app (RF-014). Va siempre en la página, para no moverla: en el
+// teléfono dice los pasos, y si el navegador deja instalar con un toque los cambia por el botón.
+// Dentro de la app no sale. En computadora solo sale si el navegador avisa que se puede.
+---
+
+<section class="tarjeta instalar" data-instalar aria-labelledby="titulo-instalar">
+  <h2 id="titulo-instalar">Ábrela como app</h2>
+  <p>Queda en tu pantalla de inicio, y tus gasolineras guardadas se ven aunque no haya internet.</p>
+  <button type="button" class="boton" hidden>
+    Instalar
+  </button>
+  <details>
+    <summary>Cómo ponerla en tu teléfono</summary>
+    <dl>
+      <dt>Android, con Chrome</dt>
+      <dd>
+        Abre el menú de los tres puntos y toca «Instalar app» o «Agregar a pantalla principal».
+      </dd>
+      <dt>iPhone, con Safari</dt>
+      <dd>
+        Toca Compartir y luego «Agregar a inicio». La app lleva su propia lista: guarda tus
+        gasolineras desde ahí.
+      </dd>
+    </dl>
+  </details>
+</section>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>('[data-instalar]')!;
+  const boton = raiz.querySelector('button')!;
+  const pasos = raiz.querySelector('details')!;
+  let aviso: (Event & { prompt: () => Promise<unknown> }) | null = null;
+  function ofrecer(si: boolean) {
+    raiz.toggleAttribute('data-listo', si);
+    boton.hidden = !si;
+    pasos.hidden = si;
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    // Si aquí no se ve (la lista está vacía), se deja el aviso del navegador.
+    if (raiz.closest('[hidden]')) return;
+    e.preventDefault();
+    aviso = e as typeof aviso;
+    ofrecer(true);
+  });
+  boton.addEventListener('click', () => {
+    // El aviso del navegador sirve una sola vez: quedan los pasos.
+    ofrecer(false);
+    void aviso?.prompt();
+  });
+  window.addEventListener('appinstalled', () => (raiz.hidden = true));
+</script>
+
+<style>
+  .instalar {
+    display: none;
+  }
+  .instalar[data-listo] {
+    display: block;
+  }
+  @media (hover: none) and (pointer: coarse) {
+    .instalar {
+      display: block;
+    }
+  }
+  @media (display-mode: standalone) {
+    .instalar,
+    .instalar[data-listo] {
+      display: none;
+    }
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+  p {
+    margin: var(--espacio-1) 0 0;
+    color: var(--color-texto-suave);
+  }
+  button {
+    margin-top: var(--espacio-3);
+    border-color: var(--color-marca);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
+  }
+  details {
+    margin-top: var(--espacio-3);
+  }
+  summary {
+    min-height: var(--objetivo-tactil);
+    color: var(--color-marca);
+    font-weight: 700;
+    line-height: var(--objetivo-tactil);
+    cursor: pointer;
+  }
+  dl {
+    margin: 0;
+  }
+  dt {
+    font-weight: 700;
+  }
+  dd {
+    margin: 0 0 var(--espacio-3);
+  }
+</style>
