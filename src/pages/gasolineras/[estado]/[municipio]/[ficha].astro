@@ -5,6 +5,7 @@ import Datos from '../../../../layouts/Datos.astro';
 import Letrero, { type FilaLetrero } from '../../../../components/ui/Letrero.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
 import Posicion from '../../../../components/ui/Posicion.astro';
+import Compartir from '../../../../components/ui/Compartir.astro';
 import Guardar from '../../../../components/ui/Guardar.astro';
 import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
@@ -35,6 +36,7 @@ import {
   ahorro,
   deCuantas,
   distancia as aDistancia,
+  fechaLarga,
   pesos,
   rotulo,
   semaforo,
@@ -272,6 +274,11 @@ const favorito = {
   ),
 };
 
+const compartir =
+  regular && !conDuda(regular) && fecha
+    ? `Regular a ${pesos(regular.centavos)} en ${rotulo(nombre).titulo}, ${mun} (${fechaLarga(fecha)}).`
+    : `Precios de ${rotulo(nombre).titulo}, ${mun}.`;
+
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const migas = [
   { nombre: 'Inicio', ruta: '/' },
@@ -346,6 +353,7 @@ const ld = [
         )}
         {llegar?.osm && <FuenteOsm />}
         <Guardar estacion={favorito} />
+        <Compartir texto={compartir} ruta={ruta} />
       </Fragment>
     </Letrero>
 

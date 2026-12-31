@@ -1,16 +1,48 @@
-// Estados y municipios del buscador (Buscador.astro). El navegador baja la lista una vez y filtra
+// Estados, municipios, marcas y herramientas del buscador (Buscador.astro). El navegador baja la lista una vez y filtra
 // ahí mismo: lo que se escribe no sale del teléfono. Solo nombres públicos del catálogo del INEGI.
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
 import { leerEntidades, leerLugares } from '../lib/datos/consultas';
 import { baseDatos, cachear } from '../lib/datos/entorno';
+import { MARCAS } from '../lib/marcas/marcas';
+import type { Lugares } from '../lib/buscar';
 
 export const prerender = false;
+
+/** [nombre, qué es, ruta, palabras con que se encuentra] */
+const HERRAMIENTAS: Lugares['paginas'] = [
+  ['Cerca de mí', 'Mapa y lista', '/cerca/', 'cerca de mi cercanas'],
+  ['Calculadora', 'Llenar el tanque', '/calculadora/', 'calculadora calcular tanque litros'],
+  [
+    'Precio en 2027',
+    'Impuesto y tope',
+    '/precio-gasolina-2027/',
+    '2027 impuesto ieps tope promedio nacional mexico',
+  ],
+  ['Facturar gasolina', 'Todas las marcas', '/facturacion/', 'facturar factura facturacion'],
+];
 
 export const GET: APIRoute = async (contexto) => {
   // Sin parámetros, como las páginas: cada query sería otra llave de la caché y otra lectura.
   if (contexto.url.search !== '') return contexto.redirect(contexto.url.pathname, 301);
   const db = baseDatos();
   const [estados, municipios] = await Promise.all([leerEntidades(db), leerLugares(db)]);
+  const guias = await getCollection('facturacion');
+  const paginas: Lugares['paginas'] = [
+    ...MARCAS.map((m): Lugares['paginas'][number] => [
+      m.nombre,
+      'Precios por marca',
+      m.ruta,
+      m.nombre,
+    ]),
+    ...guias.map((g): Lugares['paginas'][number] => [
+      `Facturar en ${g.data.marca}`,
+      'Portal y pasos',
+      `/facturacion/${g.id}/`,
+      `${g.data.marca} facturar factura facturacion`,
+    ]),
+    ...HERRAMIENTAS,
+  ];
   cachear(contexto, []);
   // Siempre fuera del buscador, también cuando SITIO_INDEXABLE se prenda: es un dato, no una página.
   const headers = { 'X-Robots-Tag': 'noindex' };
@@ -18,6 +50,7 @@ export const GET: APIRoute = async (contexto) => {
     {
       estados: estados.map((e) => [e.cve, e.nombre, e.slug]),
       municipios: municipios.map((m) => [m.cve_ent, m.nombre, m.slug, m.n]),
+      paginas,
     },
     { headers },
   );

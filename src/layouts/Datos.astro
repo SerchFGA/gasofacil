@@ -26,6 +26,16 @@ const {
   sinReferrer = false,
 } = Astro.props;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+// Nombres cortos: los cinco caben en un celular de 360 px sin deslizar.
+const MENU = [
+  { nombre: 'Cerca', ruta: '/cerca/' },
+  { nombre: 'Calculadora', ruta: '/calculadora/' },
+  { nombre: 'Facturar', ruta: '/facturacion/' },
+  { nombre: 'Marcas', ruta: '/marcas/' },
+  { nombre: 'Guardadas', ruta: '/favoritos/' },
+];
+const actual = (ruta: string) =>
+  Astro.url.pathname === ruta ? 'page' : Astro.url.pathname.startsWith(ruta) ? 'true' : undefined;
 const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
 ---
 
@@ -45,6 +55,17 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     </a>
     {buscador && <Buscador />}
   </header>
+  <nav class="menu" aria-label="Principal">
+    <ul>
+      {MENU.map((m) => (
+        <li>
+          <a href={m.ruta} aria-current={actual(m.ruta)}>
+            {m.nombre}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
   <main class="contenido">
     {migas.length > 1 && <Migas migas={migas} />}
     <slot />
@@ -107,6 +128,41 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
   .mx {
     color: var(--color-marca);
   }
+  .menu {
+    max-width: 70rem;
+    margin: 0 auto var(--espacio-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .menu ul {
+    display: flex;
+    justify-content: space-between;
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
+    padding: 0 var(--espacio-1);
+    list-style: none;
+  }
+  .menu a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    padding: 0 5px;
+    border-radius: var(--radio);
+    font-size: var(--texto-menor);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .menu a:hover,
+  .menu a[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  /* Dentro de la caja que se desliza, un anillo hacia afuera se cortaría. */
+  .menu a:focus-visible {
+    outline-offset: -3px;
+  }
   .contenido {
     padding-bottom: var(--espacio-12);
   }
@@ -144,6 +200,11 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     .pie {
       padding-right: var(--espacio-6);
       padding-left: var(--espacio-6);
+    }
+    .menu ul {
+      justify-content: flex-start;
+      gap: var(--espacio-4);
+      padding: 0 var(--espacio-4);
     }
   }
 </style>

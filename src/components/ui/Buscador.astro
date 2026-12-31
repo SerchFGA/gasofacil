@@ -1,6 +1,6 @@
 ---
-// Buscador de estado o municipio: lista de sugerencias con teclado (patrón combobox de la ARIA).
-// Los lugares se bajan al enfocar el campo y se filtran en el teléfono. Uno por página.
+// Buscador de lugar, marca o código postal: lista de sugerencias con teclado (patrón combobox de la ARIA).
+// Los lugares se bajan al enfocar el campo y se filtran en el teléfono (src/lib/buscar.ts). Uno por página.
 interface Props {
   /** En la portada va grande y con su etiqueta a la vista. */
   grande?: boolean;
@@ -29,7 +29,7 @@ const { grande = false } = Astro.props;
       autocapitalize="words"
       spellcheck="false"
       enterkeyhint="go"
-      placeholder={grande ? 'Por ejemplo, Zapopan' : 'Tu municipio'}
+      placeholder={grande ? 'Zapopan, 45100 o G500' : 'Municipio, C.P. o marca'}
     />
     <ul id="sugerencias" role="listbox" aria-label="Lugares" hidden></ul>
     <p class="aviso" role="status"></p>
@@ -37,16 +37,17 @@ const { grande = false } = Astro.props;
 </div>
 
 <script>
+  import {
+    buscar,
+    buscarCodigo,
+    codigoBuscado,
+    opcionesDe,
+    type Codigos,
+    type Lugares,
+    type Opcion,
+  } from '../../lib/buscar';
   import { plano } from '../../lib/presentacion';
 
-  interface Opcion {
-    nombre: string;
-    donde: string;
-    ruta: string;
-    clave: string;
-    n: number;
-  }
-  const APODOS: Record<string, string> = { '09': 'cdmx df', '15': 'edomex' };
   const MAXIMO = 7;
 
   const raiz = document.querySelector<HTMLElement>('[data-buscador]');
@@ -54,41 +55,31 @@ const { grande = false } = Astro.props;
     const campo = raiz.querySelector('input')!;
     const lista = raiz.querySelector('ul')!;
     const aviso = raiz.querySelector('p')!;
+    let estados: Lugares['estados'] = [];
     let lugares: Opcion[] | null = null;
-    let pedido: Promise<void> | null = null;
+    let codigos: Codigos | null = null;
     let actuales: Opcion[] = [];
     let activa = -1;
 
-    const cargar = () =>
-      (pedido ??= fetch('/lugares.json')
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((cuerpo) => {
-          const d = cuerpo as {
-            estados: [string, string, string][];
-            municipios: [string, string, string, number][];
-          };
-          const estado = new Map(d.estados.map((e) => [e[0], e]));
-          lugares = [
-            ...d.estados.map(([cve, nombre, slug]) => ({
-              nombre,
-              donde: 'Estado',
-              ruta: `/gasolineras/${slug}/`,
-              clave: `${plano(nombre)} ${APODOS[cve] ?? ''}`,
-              n: Infinity,
-            })),
-            ...d.municipios.map(([cve, nombre, slug, n]) => ({
-              nombre,
-              donde: estado.get(cve)![1],
-              ruta: `/gasolineras/${estado.get(cve)![2]}/${slug}/`,
-              clave: plano(nombre),
-              n,
-            })),
-          ];
-        })
-        .catch(() => {
-          pedido = null;
-          aviso.textContent = 'No se pudo cargar la lista. Revisa tu conexión y vuelve a escribir.';
-        }));
+    /** Baja un archivo una sola vez; si falla, avisa y el siguiente intento lo vuelve a pedir. */
+    const unaVez = <T,>(ruta: string, guardar: (d: T) => void) => {
+      let pedido: Promise<void> | null = null;
+      return () =>
+        (pedido ??= fetch(ruta)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((d) => guardar(d as T))
+          .catch(() => {
+            pedido = null;
+            aviso.textContent =
+              'No se pudo cargar la lista. Revisa tu conexión y vuelve a escribir.';
+          }));
+    };
+    const cargar = unaVez<Lugares>('/lugares.json', (d) => {
+      estados = d.estados;
+      lugares = opcionesDe(d);
+    });
+    // Solo si alguien escribe un número.
+    const cargarCodigos = unaVez<Codigos>('/codigos.json', (d) => (codigos = d));
 
     const cerrar = () => {
       lista.hidden = true;
@@ -108,18 +99,19 @@ const { grande = false } = Astro.props;
         return cerrar();
       }
       if (!lugares) await cargar();
-      const q = plano(campo.value);
-      if (!lugares || q === '') return;
-      // Primero lo que empieza igual, luego una palabra que empieza igual; entre iguales, el
-      // lugar con más gasolineras.
-      const puntos = (o: Opcion) => (o.clave.startsWith(q) ? 0 : o.clave.includes(` ${q}`) ? 1 : 9);
-      actuales = lugares
-        .filter((o) => puntos(o) < 9)
-        .sort((a, b) => puntos(a) - puntos(b) || (a.n === b.n ? 0 : b.n - a.n))
-        .slice(0, MAXIMO);
+      const codigo = () => lugares && codigoBuscado(lugares, campo.value);
+      if (codigo() && !codigos) await cargarCodigos();
+      // Pudo cambiar mientras se bajaba la lista.
+      const cp = codigo();
+      if (!lugares || plano(campo.value) === '' || (cp && !codigos)) return;
+      actuales = cp
+        ? buscarCodigo(lugares, estados, codigos!, cp, MAXIMO)
+        : buscar(lugares, campo.value, MAXIMO);
       aviso.textContent = actuales.length
         ? ''
-        : 'Ningún lugar empieza así. Prueba con el nombre del municipio o del estado.';
+        : cp
+          ? 'No conocemos gasolineras con ese código postal. Prueba con tu municipio.'
+          : 'Ningún lugar empieza así. Prueba con tu municipio, tu estado, una marca o tu código postal.';
       if (actuales.length === 0) return cerrar();
       lista.replaceChildren(
         ...actuales.map((o, i) => {
