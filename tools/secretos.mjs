@@ -2,7 +2,7 @@
 // público: ante la duda, se frena. La misma regla de nombres vive en .claude/hooks/proteger.py.
 
 const CODIGO = /\.(ts|tsx|js|mjs|cjs|astro|md|mdx)$/i;
-const PALABRA_DE_LLAVE = /(priv|private|privada|key|keys|llave|secret)/i;
+const PALABRA_DE_LLAVE = /(priv|private|privada|key|keys|llave|clave|secret)/i;
 
 /** ¿El nombre del archivo dice que guarda secretos? */
 export function esArchivoDeSecretos(ruta) {
@@ -12,6 +12,7 @@ export function esArchivoDeSecretos(ruta) {
   if (/(^|\/)\.dev\.vars/i.test(r)) return true;
   if (/\.(pem|key|p12|pfx)$/i.test(r)) return true;
   const nombre = r.split('/').at(-1) ?? '';
+  if (/(^|\/)vapid\//i.test(r) && !CODIGO.test(nombre)) return true;
   if (/vapid/i.test(nombre)) {
     // El código de push (vapid.ts) puede versionarse; un archivo de llaves, nunca.
     return !CODIGO.test(nombre) || PALABRA_DE_LLAVE.test(nombre);
@@ -30,6 +31,11 @@ const SECRETOS = [
   ],
   [/private_?key"?\s*[:=]\s*['"]?[A-Za-z0-9_-]{30,}/i, 'llave privada'],
   [/vapid_?private\w*\s*[:=]\s*['"]?[A-Za-z0-9_-]{30,}/i, 'llave privada VAPID'],
+  // La parte privada de un par P-256 mide 43 caracteres en base64url; la pública, 87.
+  [
+    /(?<![\w-])(?=[\w-]*[A-Z])(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{43}(?![\w-])/,
+    'posible llave privada (43 caracteres)',
+  ],
   [/CLOUDFLARE_API_TOKEN\s*[:=]\s*['"]?[A-Za-z0-9_-]{30,}/, 'token de Cloudflare'],
 ];
 

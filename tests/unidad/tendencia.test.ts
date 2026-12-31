@@ -137,10 +137,10 @@ describe('lectura de los agregados', () => {
       (
         bd
           .prepare(`EXPLAIN QUERY PLAN ${sql}`)
-          .all(...['pais', 'MX', 'regular', '-30 days'].slice(0, n)) as { detail: string }[]
+          .all(...['pais', 'MX', 'regular', '-30 days', 2].slice(0, n)) as { detail: string }[]
       ).map((f) => f.detail);
     for (const [sql, n] of [
-      [CONSULTAS_SITIO.tendencia, 4],
+      [CONSULTAS_SITIO.tendencia, 5],
       [CONSULTAS_SITIO.promedioPais, 0],
     ] as const) {
       const detalle = plan(sql, n).filter((x) => x.includes('agregados_diarios'));
