@@ -141,6 +141,9 @@ const ld = [
             ))}
           </dl>
           <p class="nota conteo">{`Promedio ${conteo}.`}</p>
+          <p class="ano">
+            <a href="/precio-gasolina-2027/">Qué cambia en 2027: impuesto y tope</a>
+          </p>
         </section>
       )}
       <MapaPrecios estados={estados} />
@@ -414,6 +417,12 @@ const ld = [
   }
   .conteo {
     margin-top: var(--espacio-2);
+  }
+  .ano a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .cierre {
     display: grid;

@@ -267,6 +267,15 @@ WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'd
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND promedio IS NOT NULL`,
 
+  // El promedio nacional del último día con dato hasta una fecha (el cierre de un año).
+  promedioPaisHasta: `
+SELECT producto, promedio AS centavos, n, fecha_cne AS fecha FROM agregados_diarios
+WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
+  AND fecha_cne = (SELECT MAX(fecha_cne) FROM agregados_diarios
+    WHERE ambito = 'pais' AND clave = 'MX' AND producto = 'regular' AND fecha_cne <= ?1
+      AND promedio IS NOT NULL)
+  AND promedio IS NOT NULL`,
+
   // El promedio de cada estado en la fecha del dato, por su llave (32 claves por 3 productos). Con
   // una sola estación el promedio es ella misma: no cuenta.
   promedioEstados: `
@@ -673,6 +682,16 @@ export async function leerPais(db: BaseDatos): Promise<{
 }> {
   const { results } = await db.prepare(CONSULTAS_SITIO.promedioPais).all();
   return { promedio: porProducto(results), promedioN: porProducto(results, 'n') };
+}
+
+/** El promedio nacional del último día con dato hasta `fecha`, y qué día fue. */
+export async function leerPaisHasta(
+  db: BaseDatos,
+  fecha: string,
+): Promise<{ fecha: string | null; promedio: Partial<Record<Producto, number>> }> {
+  const { results } = await db.prepare(CONSULTAS_SITIO.promedioPaisHasta).bind(fecha).all();
+  const dia = (results[0] as { fecha: string } | undefined)?.fecha ?? null;
+  return { fecha: dia, promedio: porProducto(results) };
 }
 
 /** Solo el promedio nacional por producto. */
