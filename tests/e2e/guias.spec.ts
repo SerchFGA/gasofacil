@@ -40,6 +40,12 @@ test('del índice a cada guía: responde, con cifra del día, fuentes y sitemap'
     await sinDesborde(page);
     expect(xml).toContain(`<loc>https://gasofacil.mx${ruta}</loc>`);
   }
+  for (const ruta of ['/guias/', ...rutas, '/calculadora/viaje/']) {
+    const h = (await request.get(ruta)).headers();
+    expect(h['permissions-policy'], ruta).toContain('geolocation=()');
+    expect(h['content-security-policy'], ruta).toContain("frame-ancestors 'none'");
+    expect(h['x-content-type-options'], ruta).toBe('nosniff');
+  }
   await page.goto('/guias/premium-o-regular/');
   await expect(page.locator('[data-cifra]')).toContainText('$68.40');
   await expect(page.getByText('Con precios de la CNE del 23 de diciembre de 2026.')).toBeVisible();
@@ -59,6 +65,8 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   const total = page.locator('[data-total]');
   await expect(total).toHaveText('$597.50');
   await expect(page.getByText(/^Ejemplo: 300 km/)).toBeVisible();
+  // Los archivos de la propia página terminan de bajar antes de contar: desde aquí, ni una petición.
+  await page.waitForLoadState('load');
   const pedidos: string[] = [];
   page.on('request', (r) => pedidos.push(r.url()));
   await page.getByLabel('Kilómetros de ida').fill('120');
@@ -100,4 +108,18 @@ test('las marcas nuevas tienen guía, y Pemex no promete un portal', async ({ pa
   await expect(page.getByRole('option').first()).toHaveAccessibleName(
     'Facturar en Costco Portal y pasos',
   );
+});
+
+test('lo que se escribe antes de que cargue el script también cuenta', async ({ page }) => {
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route('**/_astro/*.js', async (ruta) => {
+    await espera;
+    await ruta.continue();
+  });
+  await page.goto('/calculadora/viaje/', { waitUntil: 'commit' });
+  await page.getByLabel('Kilómetros de ida').fill('120');
+  await expect(page.locator('[data-total]')).toHaveText('$597.50');
+  soltar();
+  await expect(page.locator('[data-total]')).toHaveText('$239.00');
 });

@@ -201,8 +201,8 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
   const pon = (sel: string, texto: string) => (raiz.querySelector(sel)!.textContent = texto);
   const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
   const ERRORES: Record<string, string> = {
-    km: `Escribe los kilómetros con números, hasta ${numero.format(LIMITES.km.max)}.`,
-    rendimiento: `Escribe cuántos kilómetros rinde por litro, entre ${LIMITES.rendimiento.min} y ${LIMITES.rendimiento.max}.`,
+    km: `Escribe los kilómetros con números, hasta ${numero.format(LIMITES.km.max)}. Los decimales, con punto.`,
+    rendimiento: `Escribe cuántos kilómetros rinde por litro, entre ${LIMITES.rendimiento.min} y ${LIMITES.rendimiento.max}. Los decimales, con punto.`,
     casetas: `Escribe las casetas en pesos, hasta ${numero.format(LIMITES.casetas.max)}, o déjalas vacías.`,
   };
   let producto = 'regular';
@@ -282,8 +282,12 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     pintar();
     anunciar();
   });
-  // El texto de ejemplo se queda hasta que la persona cambia algo.
-  if (producto !== 'regular') pintar();
+  // El texto de ejemplo se queda hasta que la persona cambia algo; pudo hacerlo antes de cargar esto.
+  const tocado =
+    ['km', 'rendimiento', 'casetas'].some((id) => campo(id).value !== campo(id).defaultValue) ||
+    campo('vuelta').checked ||
+    zona.value !== '';
+  if (tocado || producto !== 'regular') pintar();
 </script>
 
 <style>

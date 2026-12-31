@@ -1,11 +1,9 @@
 // La cifra viva de cada guía (T-019, RF-018): sale del dato del día, nunca del texto.
+import { LLANTAS_PCT } from '../../config/parametros.json';
 import type { Producto } from './banderas';
 import { pesos } from './presentacion';
 
 export type DatoGuia = 'premium' | 'litro' | 'llantas' | 'frontera';
-
-/** Lo que sube el consumo con la presión de las llantas incorrecta. Catálogo de la Conuee, 2026. */
-export const PCT_LLANTAS = 5;
 
 export interface MunicipioPromedio {
   estado_slug: string;
@@ -40,10 +38,11 @@ export function cifraDe(
       valor: pesos(regular),
       texto: 'cuesta en promedio cada litro de regular: eso pierdes por cada litro que te falte.',
     };
+  // Presión incorrecta: catálogo de rendimientos de la Conuee, 2026.
   if (dato === 'llantas')
     return {
-      valor: pesos(Math.round((regular * litros * PCT_LLANTAS) / 100)),
-      texto: `de más por cada ${litros} litros de regular: es el ${PCT_LLANTAS} % que gastas con las llantas mal infladas.`,
+      valor: pesos(Math.round((regular * litros * LLANTAS_PCT) / 100)),
+      texto: `de más por cada ${litros} litros de regular: es el ${LLANTAS_PCT} % que gastas con las llantas mal infladas.`,
     };
   if (dato === 'premium') {
     if (premium === undefined || premium <= regular) return null;

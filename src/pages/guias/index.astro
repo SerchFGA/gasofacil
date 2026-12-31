@@ -1,11 +1,16 @@
 ---
-// Índice de guías cortas (T-019, RF-018). Página fija: no depende del dato diario.
+// Índice de guías cortas (T-019, RF-018). Va bajo demanda para que el
+// Worker le ponga las cabeceras del sitio: las fijas dependen de public/_headers.
 import { getCollection } from 'astro:content';
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
+import { cachear } from '../../lib/datos/entorno';
 import { DESCRIPCION_GUIAS, TITULO_GUIAS } from '../../lib/seo/textos';
 
-export const prerender = true;
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+cachear(Astro, []);
 
 const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
 ---

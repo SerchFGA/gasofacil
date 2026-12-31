@@ -1,11 +1,19 @@
 // Cuánta gasolina gasta un viaje y cuánto cuesta (RF-019). Todo corre en el teléfono.
+// Se importa cada parámetro por su nombre para no mandar el archivo entero al teléfono.
+import {
+  VIAJE_CASETAS_MAX,
+  VIAJE_KM_EJEMPLO,
+  VIAJE_KM_MAX,
+  VIAJE_RENDIMIENTO_EJEMPLO,
+  VIAJE_RENDIMIENTO_MAX,
+} from '../../config/parametros.json';
 
 /** Con lo que abre la página: un ejemplo, no un promedio de los autos ni un valor recomendado. */
-export const EJEMPLO = { km: 300, rendimiento: 12 };
+export const EJEMPLO = { km: VIAJE_KM_EJEMPLO, rendimiento: VIAJE_RENDIMIENTO_EJEMPLO };
 export const LIMITES = {
-  km: { min: 1, max: 9999 },
-  rendimiento: { min: 1, max: 60 },
-  casetas: { min: 0, max: 20000 },
+  km: { min: 1, max: VIAJE_KM_MAX },
+  rendimiento: { min: 1, max: VIAJE_RENDIMIENTO_MAX },
+  casetas: { min: 0, max: VIAJE_CASETAS_MAX },
 };
 
 export interface Viaje {
