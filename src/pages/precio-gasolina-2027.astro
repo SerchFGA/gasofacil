@@ -24,7 +24,7 @@ import {
   periodoReciente,
   ultimoDe2026,
 } from '../lib/precio-2027';
-import { fechaLarga, pesos } from '../lib/presentacion';
+import { fechaCorta, fechaLarga, pesos } from '../lib/presentacion';
 import { articuloLd, preguntasLd } from '../lib/seo/jsonld';
 import { descripcionPrecio2027, TITULO_PRECIO_2027 } from '../lib/seo/textos';
 
@@ -58,6 +58,11 @@ const rango = (p: { desde: string; hasta: string }) => {
   const mes = (f: string) => f.split(' de ').slice(1).join(' de ');
   return mes(a) === mes(b) ? `${a.split(' ')[0]} al ${b}` : `${a} al ${b}`;
 };
+/** «1 al 8 ene»: el encabezado dice de qué días es la cuota, así no miente al pasar el periodo. */
+const corto = (p: { desde: string; hasta: string }) => {
+  const [a, b] = [fechaCorta(p.desde), fechaCorta(p.hasta)];
+  return a.split(' ')[1] === b.split(' ')[1] ? `${a.split(' ')[0]} al ${b}` : `${a} al ${b}`;
+};
 const estado = estadoPeriodo(ahora, hoyEnMexico(new Date()));
 const filas = PRODUCTOS.map((p) => ({
   producto: p,
@@ -82,7 +87,7 @@ const TOPE = `${enPesos(parametros.TOPE_REGULAR)} la regular y ${enPesos(paramet
 const preguntas = [
   {
     p: '¿Sube la gasolina el 1 de enero de 2027?',
-    r: 'Sube el impuesto que paga cada litro, pero el precio de la bomba no cambia solo por eso: cada gasolinera pone el suyo. Compara el de hoy con el del cierre de 2026 en esta página.',
+    r: 'Sube el impuesto que paga cada litro, pero el precio de la bomba no cambia solo por eso: cada gasolinera pone el suyo.',
   },
   {
     p: '¿Hay un precio máximo en 2027?',
@@ -159,8 +164,8 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
         <thead>
           <tr>
             <th scope="col">Combustible</th>
-            <th scope="col">Antes</th>
-            <th scope="col">Ahora</th>
+            <th scope="col">Fin de 2026</th>
+            <th scope="col">{corto(ahora)}</th>
             <th scope="col">Cambio</th>
           </tr>
         </thead>
@@ -184,7 +189,7 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
       <p>
         {conApoyo.length === 0
           ? 'En ese periodo ningún combustible lleva descuento.'
-          : `En ese periodo solo lleva descuento: ${conApoyo
+          : `Descuento que ya está restado: ${conApoyo
               .map((f) => `${NOMBRES[f.producto].toLowerCase()}, ${pesos(f.apoyo)} por litro`)
               .join('; ')}.`}{' '}
         Que suba el impuesto no quiere decir que la bomba suba lo mismo: cada gasolinera pone su
@@ -212,8 +217,8 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
       <p>
         El gobierno y la mayoría de los gasolineros tienen un acuerdo para vender por debajo de{' '}
         {TOPE}. El 20 de agosto de 2026 anunciaron que lo renovarían por seis meses más. La premium
-        no entra, y no todas lo cumplen: en la página de cada gasolinera te avisamos si está arriba
-        del tope.
+        no entra, y algunas venden más caro: en la página de cada gasolinera te avisamos si está
+        arriba del tope.
       </p>
       <p class="nota">
         Fuente:{' '}
