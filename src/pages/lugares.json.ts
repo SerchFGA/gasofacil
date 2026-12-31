@@ -44,7 +44,7 @@ export const GET: APIRoute = async (contexto) => {
     ]),
     ...guias.map((g): Lugares['paginas'][number] => [
       `Facturar en ${g.data.marca}`,
-      'Portal y pasos',
+      g.data.boton ? 'Pasos' : 'Portal y pasos',
       `/facturacion/${g.id}/`,
       `${g.data.marca} facturar factura facturacion`,
     ]),

@@ -27,7 +27,7 @@ preguntas:
   - p: '¿gasofacil sabe qué gasolineras dan litros completos?'
     r: 'No. Aquí solo publicamos precios. Las verificaciones de las bombas las hace la Profeco.'
 fuentes:
-  - nombre: 'Norma NOM-005-SCFI-2017, bombas de gasolina'
+  - nombre: 'Norma NOM-005-SCFI-2017, bombas de gasolina (el texto está en el PDF)'
     url: https://platiica.economia.gob.mx/normalizacion/nom-005-scfi-2017/
   - nombre: 'Profeco, tus derechos en la compra de combustibles (2020)'
     url: https://promotores.profeco.gob.mx/pdf/2020/TRIPTICO%20COMBUSTIBLES%20PD5.20.pdf

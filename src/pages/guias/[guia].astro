@@ -15,7 +15,7 @@ export const prerender = false;
 
 const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
 const guia = guias.find((g) => g.id === Astro.params.guia);
-if (!guia) return new Response(null, { status: 404 });
+if (!guia) return Astro.rewrite('/404');
 if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 
 const d = guia.data;

@@ -28,7 +28,9 @@ export function costoViaje(v: Viaje): { litros: number; gasolina: number; total:
 
 /** `1,250.5` o `12` a número; `null` si está vacío, no es número o se sale de los límites. */
 export function numeroEn(texto: string, l: { min: number; max: number }): number | null {
-  const limpio = texto.replace(/[\s,$]/g, '');
+  const junto = texto.replace(/[\s$]/g, '');
+  // La coma solo separa miles: «12,5» puede ser 12.5, y leerlo como 125 daría una cuenta falsa.
+  const limpio = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(junto) ? junto.replaceAll(',', '') : junto;
   if (!/^\d+(\.\d+)?$/.test(limpio)) return null;
   const n = Number(limpio);
   return n >= l.min && n <= l.max ? n : null;

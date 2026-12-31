@@ -1,7 +1,7 @@
 // Guías con datos propios (RF-018): la cifra sale del dato y calla si no lo hay.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cifraDe } from '../../src/lib/guias';
+import { cifraDe, PCT_LLANTAS } from '../../src/lib/guias';
 
 const p = { regular: 2390, premium: 2561 };
 const ciudad = (nombre: string, centavos: number) => ({
@@ -40,7 +40,13 @@ it('cada guía trae fuentes, fecha que ya pasó, título y descripción que cabe
     expect(campo('descripcion').length, n).toBeGreaterThan(80);
     expect(campo('verificado_el') <= hoy, n).toBe(true);
     expect(t, n).toMatch(/^fuentes:\n {2}- nombre: .+\n {4}url: https:\/\//m);
-    expect(t, n).not.toMatch(/\$\s?\d/);
+    expect(t, n).not.toMatch(/\$\s?\d|\d\s*(pesos|centavos)/i);
     expect(t.includes('\u2014'), n).toBe(false);
   }
+});
+
+it('el porcentaje de las llantas es el mismo en la placa y en el texto', () => {
+  expect(readFileSync('src/content/guias/gastar-menos-gasolina.md', 'utf8')).toContain(
+    `Traer las llantas con la presión incorrecta: ${PCT_LLANTAS} % más.`,
+  );
 });

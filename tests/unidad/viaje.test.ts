@@ -21,7 +21,7 @@ describe('costo de un viaje (RF-019)', () => {
     expect(numeroEn('1,250', LIMITES.km)).toBe(1250);
     expect(numeroEn('$ 450.50', LIMITES.casetas)).toBe(450.5);
     expect(numeroEn('12.5', LIMITES.rendimiento)).toBe(12.5);
-    for (const t of ['', 'abc', '-3', '0', '1e3', '12.', '99999'])
+    for (const t of ['', 'abc', '-3', '0', '1e3', '12.', '12,5', '1,25', '99999'])
       expect(numeroEn(t, LIMITES.km), t).toBeNull();
   });
 });

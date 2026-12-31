@@ -98,13 +98,15 @@ export function descripcionEstado(d: {
 }
 
 /** Más corto que el de las páginas de datos: Google recorta hacia los 65 caracteres. */
-export function tituloGuia(marca: string): string {
-  const largo = `Cómo facturar gasolina ${marca}: portal y requisitos${MARCA}`;
-  return largo.length <= 65 ? largo : `Facturar gasolina ${marca}: portal y requisitos${MARCA}`;
+export function tituloGuia(marca: string, conPortal = true): string {
+  const que = conPortal ? 'portal y requisitos' : 'pasos y requisitos';
+  const largo = `Cómo facturar gasolina ${marca}: ${que}${MARCA}`;
+  return largo.length <= 65 ? largo : `Facturar gasolina ${marca}: ${que}${MARCA}`;
 }
 
-export const descripcionGuia = (marca: string, plazo: string | null) =>
-  `Factura tu carga en ${marca}: portal oficial, datos que pide y pasos.${plazo ? ` Plazo: ${plazo.toLowerCase()}.` : ''} Verificado en el sitio de la marca.`;
+/** Sin portal único (Pemex), ni el título ni la descripción lo prometen. */
+export const descripcionGuia = (marca: string, plazo: string | null, conPortal = true) =>
+  `Factura tu carga en ${marca}: ${conPortal ? 'portal oficial, datos que pide y pasos' : 'a quién pedirla, qué datos llevar y pasos'}.${plazo ? ` Plazo: ${plazo.toLowerCase()}.` : ''} Verificado en el sitio de la marca.`;
 
 export const TITULO_MARCAS = `Precios de gasolina por marca, hoy${MARCA}`;
 

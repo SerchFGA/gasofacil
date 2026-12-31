@@ -256,7 +256,7 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       '[data-detalle]',
       `${numero.format(r.litros)} litros de ${NOMBRES[producto]}, a ${pesos(Number(precio))} en promedio en ${lugar}.` +
         (casetas > 0
-          ? ` Son ${pesos(r.gasolina)} de gasolina y ${pesos(casetas)} de casetas.`
+          ? ` Son ${pesos(r.gasolina)} de ${NOMBRES[producto]} y ${pesos(casetas)} de casetas.`
           : ''),
     );
   }

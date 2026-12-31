@@ -43,7 +43,8 @@ test('del índice a cada guía: responde, con cifra del día, fuentes y sitemap'
   await page.goto('/guias/premium-o-regular/');
   await expect(page.locator('[data-cifra]')).toContainText('$68.40');
   await expect(page.getByText('Con precios de la CNE del 23 de diciembre de 2026.')).toBeVisible();
-  expect((await request.get('/guias/no-existe/')).status()).toBe(404);
+  expect((await page.goto('/guias/no-existe/'))!.status()).toBe(404);
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
   expect((await request.get('/guias/premium-o-regular/?a=1', { maxRedirects: 0 })).status()).toBe(
     301,
   );
@@ -66,7 +67,7 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   await expect(total).toHaveText('$478.00');
   await page.getByLabel(/^Casetas/).fill('350');
   await expect(total).toHaveText('$828.00');
-  await expect(page.getByText(/Son \$478\.00 de gasolina y \$350\.00 de casetas/)).toBeVisible();
+  await expect(page.getByText(/Son \$478\.00 de regular y \$350\.00 de casetas/)).toBeVisible();
   await page.getByRole('button', { name: 'Diésel' }).click();
   await expect(total).toHaveText('$874.80');
   await page.getByLabel('Precio promedio de').selectOption({ label: 'Jalisco' });
@@ -91,6 +92,8 @@ test('las marcas nuevas tienen guía, y Pemex no promete un portal', async ({ pa
     ).toBeVisible();
   await page.goto('/facturacion/pemex/');
   await expect(page.getByRole('link', { name: 'Ver lo que dice Pemex' })).toBeVisible();
+  await expect(page).toHaveTitle('Cómo facturar gasolina Pemex: pasos y requisitos | gasofacil');
+  await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', /portal/);
   await expect(page.getByRole('link', { name: /Ir al portal/ })).toHaveCount(0);
   await page.goto('/');
   await page.getByRole('combobox').fill('costco');

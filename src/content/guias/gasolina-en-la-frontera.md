@@ -10,7 +10,7 @@ secciones:
     parrafos:
       - 'Es un estímulo fiscal por litro de gasolina. Aplica completo hasta 20 kilómetros de la frontera y va bajando hasta los 45 kilómetros. Más adentro ya no hay.'
       - 'No es igual en todas las ciudades: Hacienda fija un monto por zona y lo cambia cada pocos días en el Diario Oficial. En algunas puede ser cero.'
-      - 'El descuento lo recibe la gasolinera. No la obliga a un precio, así que conviene comparar.'
+      - 'El descuento es sobre el impuesto. El precio final lo pone cada gasolinera, así que conviene comparar.'
 preguntas:
   - p: '¿El descuento también es para el diésel?'
     r: 'El acuerdo de la franja fronteriza habla solo de gasolinas: la regular y la premium.'
