@@ -6,6 +6,7 @@ import { getCollection } from 'astro:content';
 import Accesos from '../components/ui/Accesos.astro';
 import Buscador from '../components/ui/Buscador.astro';
 import FuenteCNE from '../components/ui/FuenteCNE.astro';
+import Instalar from '../components/ui/Instalar.astro';
 import MapaPrecios from '../components/ui/MapaPrecios.astro';
 import Tendencia from '../components/ui/Tendencia.astro';
 import parametros from '../../config/parametros.json';
@@ -113,7 +114,10 @@ const ld = [
       {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
     </section>
 
-    <Accesos accesos={accesos} />
+    <div class="junto">
+      <Accesos accesos={accesos} />
+      <Instalar />
+    </div>
 
     <div class="pais" data-pais data-producto="regular">
       {promedios.length > 0 && (
@@ -254,7 +258,8 @@ const ld = [
   p {
     margin: 0;
   }
-  .portada {
+  .portada,
+  .junto {
     display: grid;
     gap: var(--espacio-4);
   }

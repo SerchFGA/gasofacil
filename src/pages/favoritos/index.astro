@@ -3,6 +3,7 @@
 // precios se piden por municipio. No va en el buscador ni en el sitemap: sin lista no dice nada.
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import Instalar from '../../components/ui/Instalar.astro';
 
 export const prerender = true;
 const PRODUCTOS = [
@@ -37,7 +38,9 @@ const PRODUCTOS = [
         bajó.
       </p>
       <p>
-        <a href="/cerca/">Buscar cerca de mí</a>
+        <a class="boton" href="/cerca/">
+          Buscar cerca de mí
+        </a>
       </p>
     </section>
 
@@ -56,15 +59,9 @@ const PRODUCTOS = [
       <p class="fecha" data-fecha></p>
       <ul class="tarjeta" data-lista></ul>
       <FuenteCNE fecha="" />
-      <section class="tarjeta instalar" data-instalar hidden>
-        <h2>Ábrela como app</h2>
-        <p>Queda en tu pantalla de inicio y abre aunque no tengas internet.</p>
-        <button type="button" class="boton">
-          Instalar
-        </button>
-      </section>
-      <p class="estado" role="status" data-estado></p>
+      <Instalar />
     </div>
+    <p class="estado" role="status" data-estado></p>
   </div>
 
   <template data-fila>
@@ -83,6 +80,7 @@ const PRODUCTOS = [
           <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"></path>
         </svg>
       </button>
+      <div class="todos" data-detalle hidden></div>
     </li>
   </template>
 </Datos>
@@ -118,6 +116,30 @@ const PRODUCTOS = [
   let favoritos: Favorito[] = [];
   /** Las que se quitaron en esta visita siguen a la vista, por si fue sin querer. */
   const quitados = new Set<string>();
+  /** La que se tocó sin internet: enseña sus precios guardados, porque su página no puede abrir. */
+  let abierta: string | null = null;
+
+  function detalle(f: Favorito, nodo: HTMLElement) {
+    const renglones = (Object.keys(NOMBRES) as Producto[]).flatMap((id) => {
+      const p = f.precios[id];
+      if (!p || f.fuera) return [];
+      const renglon = document.createElement('p');
+      const nombre = document.createElement('span');
+      nombre.textContent = NOMBRES[id][0]!.toUpperCase() + NOMBRES[id].slice(1);
+      const precio = document.createElement('strong');
+      precio.textContent = [pesos(p[0]), ...p[2]].join(', ');
+      renglon.append(nombre, precio);
+      return [renglon];
+    });
+    if (renglones.length === 0) return;
+    if (f.fecha) {
+      const fecha = document.createElement('p');
+      fecha.textContent = `Precios del ${fechaLarga(f.fecha)}`;
+      renglones.push(fecha);
+    }
+    nodo.replaceChildren(...renglones);
+    nodo.hidden = false;
+  }
 
   function fila(f: Favorito, comun: string | null): Node {
     const n = plantilla.content.cloneNode(true) as DocumentFragment;
@@ -140,6 +162,10 @@ const PRODUCTOS = [
     );
     pon('[data-precio]', p ? pesos(p[0]) : '');
     pon('[data-avisos]', p ? p[2].join(', ') : f.fuera ? '' : `Sin ${NOMBRES[producto]}`);
+    if (f.id === abierta) {
+      enlace.setAttribute('aria-expanded', 'true');
+      detalle(f, n.querySelector<HTMLElement>('[data-detalle]')!);
+    }
     const quitar = n.querySelector<HTMLElement>('[data-quitar]')!;
     quitar.dataset.quitar = f.id;
     quitar.setAttribute('aria-pressed', String(!quitados.has(f.id)));
@@ -175,11 +201,15 @@ const PRODUCTOS = [
   /** La red y lo que se acaba de tocar avisan por separado: uno no borra al otro. */
   let red = '';
   let toque = '';
+  /** Se tocó un enlace sin internet. Va aparte: se quita al volver la conexión. */
+  let sinPagina = false;
   /** La última que se tocó y cómo quedó: su aviso sobra si otra pestaña lo cambia. */
   let ultima: { id: string; quitada: boolean } | null = null;
   const FALLA = 'No se pudieron actualizar todos los precios. Ves el último dato que se guardó.';
   function avisar() {
-    estado.textContent = [toque, red].filter(Boolean).join(' ');
+    estado.textContent = sinPagina
+      ? 'Para abrir esa página necesitas internet.'
+      : [toque, red].filter(Boolean).join(' ');
   }
 
   /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
@@ -189,6 +219,8 @@ const PRODUCTOS = [
   async function traer(sigue = false) {
     const esta = ++vuelta;
     red = '';
+    sinPagina = false;
+    abierta = null;
     if (!sigue) {
       favoritos = guardados();
       quitados.clear();
@@ -248,6 +280,7 @@ const PRODUCTOS = [
       pintar();
       return;
     }
+    sinPagina = false;
     const id = boton.dataset.quitar!;
     if (!quitados.delete(id)) quitados.add(id);
     boton.setAttribute('aria-pressed', String(!quitados.has(id)));
@@ -264,6 +297,20 @@ const PRODUCTOS = [
     avisar();
     // Si el aviso cayó encima de la estrella, la fila sube lo justo para poder deshacer.
     boton.scrollIntoView({ block: 'nearest' });
+  });
+  // Sin internet, cualquier enlace llevaría a la pantalla de error del navegador.
+  document.addEventListener('click', (e) => {
+    const enlace = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
+    if (!enlace || navigator.onLine || enlace.getAttribute('href')!.startsWith('#')) return;
+    e.preventDefault();
+    const id = enlace.closest('li')?.querySelector<HTMLElement>('[data-quitar]')?.dataset.quitar;
+    const cerrar = id !== undefined && id === abierta;
+    abierta = cerrar ? null : (id ?? null);
+    sinPagina = !cerrar;
+    estado.classList.remove('solo-lector');
+    pintar();
+    avisar();
+    if (id) document.activeElement?.closest('li')?.scrollIntoView({ block: 'nearest' });
   });
   try {
     const c = localStorage.getItem(LLAVE);
@@ -293,44 +340,25 @@ const PRODUCTOS = [
   // De vuelta la conexión, precios nuevos; si hay una recién quitada, se deja poder recuperarla.
   window.addEventListener('online', () => void traer(quitados.size > 0));
   void traer();
-
-  // El navegador avisa cuando el sitio se puede instalar; donde no avisa, el botón no sale.
-  const instalar = raiz.querySelector<HTMLElement>('[data-instalar]')!;
-  let aviso: (Event & { prompt: () => Promise<unknown> }) | null = null;
-  window.addEventListener('beforeinstallprompt', (e) => {
-    // Sin lista el botón no se ve: se deja el aviso del navegador.
-    if (favoritos.length === 0) return;
-    e.preventDefault();
-    aviso = e as typeof aviso;
-    instalar.hidden = false;
-  });
-  instalar.querySelector('button')!.addEventListener('click', () => {
-    instalar.hidden = true;
-    void aviso?.prompt();
-  });
 </script>
 
 <style>
   p {
     margin: 0;
   }
-  .pagina,
-  .con-lista {
-    display: grid;
-    gap: var(--espacio-4);
-    max-width: 44rem;
-  }
   /* En columna y no en cuadrícula: ahí el aviso no podría seguir la pantalla fuera de su celda. */
+  .pagina,
   .con-lista {
     display: flex;
     flex-direction: column;
+    gap: var(--espacio-4);
+    max-width: 44rem;
   }
   .con-lista[hidden] {
     display: none;
   }
   /* La lista llega después de pintar: el pie espera abajo de la pantalla para que no lo empuje. */
   .pagina {
-    align-content: start;
     min-height: 100vh;
   }
   .placa p {
@@ -340,13 +368,7 @@ const PRODUCTOS = [
     margin-top: var(--espacio-2);
   }
   .vacio a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
-    font-weight: 700;
-  }
-  .instalar button {
-    margin-top: var(--espacio-3);
+    margin-top: var(--espacio-2);
     border-color: var(--color-marca);
     background: var(--color-marca);
     color: var(--color-marca-texto);
@@ -385,9 +407,25 @@ const PRODUCTOS = [
   li {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--espacio-3);
     padding: var(--espacio-3) var(--espacio-2) var(--espacio-3) var(--espacio-4);
+  }
+  .todos {
+    flex-basis: 100%;
+    font-size: var(--texto-menor);
+  }
+  .todos :global(p) {
+    display: flex;
+    gap: var(--espacio-3);
+    justify-content: space-between;
+    margin: 0;
+    padding: var(--espacio-1) var(--espacio-2) var(--espacio-1) 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .todos :global(p:last-child) {
+    color: var(--color-texto-suave);
   }
   li + li {
     border-top: 1px solid var(--color-borde);
