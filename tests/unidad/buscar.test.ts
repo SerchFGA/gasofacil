@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buscar,
   buscarCodigo,
+  codigoBuscado,
   codigoEn,
   diferencias,
   opcionesDe,
@@ -116,6 +117,15 @@ describe('código postal', () => {
     expect(codigoEn(' C.P. 72501 ')).toBe('72501');
     expect(codigoEn('cp 725')).toBe('725');
     for (const q of ['g500', '72', '725011', 'puebla 72501', '']) expect(codigoEn(q), q).toBeNull();
+  });
+  it('cinco cifras son siempre código; menos, solo si no son un nombre', () => {
+    const con = opcionesDe({
+      ...LUGARES,
+      paginas: [...LUGARES.paginas, ['Precio en 2027', 'Impuesto', '/p/', '2027 impuesto']],
+    });
+    for (const q of ['20270', '20271', '22027', '72501', '725'])
+      expect(codigoBuscado(con, q), q).toBe(q);
+    for (const q of ['2027', '500', 'g500', 'tijuana']) expect(codigoBuscado(con, q), q).toBeNull();
   });
   it('el código conocido da su municipio y lo dice', () => {
     expect(cp('72501')).toHaveLength(1);

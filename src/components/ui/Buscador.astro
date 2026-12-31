@@ -40,7 +40,7 @@ const { grande = false } = Astro.props;
   import {
     buscar,
     buscarCodigo,
-    codigoEn,
+    codigoBuscado,
     opcionesDe,
     type Codigos,
     type Lugares,
@@ -99,9 +99,7 @@ const { grande = false } = Astro.props;
         return cerrar();
       }
       if (!lugares) await cargar();
-      // Un número puede ser un nombre («2027», «500»): el código postal se busca si no lo es.
-      const codigo = () =>
-        lugares && buscar(lugares, campo.value, 1).length === 0 ? codigoEn(campo.value) : null;
+      const codigo = () => lugares && codigoBuscado(lugares, campo.value);
       if (codigo() && !codigos) await cargarCodigos();
       // Pudo cambiar mientras se bajaba la lista.
       const cp = codigo();

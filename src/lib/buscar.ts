@@ -181,6 +181,12 @@ export function codigoEn(texto: string): string | null {
   return plano(texto).match(/^(?:c\.? ?p\.? ?)?(\d{3,5})$/)?.[1] ?? null;
 }
 
+/** Cinco cifras son siempre un código postal; menos pueden ser un nombre («2027», «500»). */
+export function codigoBuscado(opciones: Opcion[], texto: string): string | null {
+  const codigo = codigoEn(texto);
+  return codigo?.length === 5 || buscar(opciones, texto, 1).length === 0 ? codigo : null;
+}
+
 /**
  * Los municipios de un código postal. No se conoce el de todas las gasolineras: si nadie tiene el
  * código completo, valen los que empiezan con las mismas tres cifras, y se dice así.
