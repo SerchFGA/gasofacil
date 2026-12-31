@@ -7,6 +7,7 @@
 // Precio vigente: `ausente_desde IS NULL` (skill datos-cne, regla 7). Un precio FUERA_DE_RANGO se
 // muestra con su aviso (RN-02) pero no cuenta en promedios, posición, mínimo ni orden (decisión de
 // Sergio, 2026-12-17).
+import { FRONTERA, type MunicipioPromedio } from '../guias';
 import parametros from '../../../config/parametros.json';
 import { tienePunto, type Medianas, type Mediana } from '../banderas';
 import { distanciaM } from '../cerca/zonas';
@@ -284,6 +285,18 @@ WHERE ambito = 'estado' AND clave IN (SELECT cve_ent FROM entidades WHERE cve_en
   AND producto IN ('regular', 'premium', 'diesel')
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND n > 1 AND promedio IS NOT NULL`,
+
+  // Promedio de la regular en las ciudades de la frontera, para su guía. Claves fijas del código.
+  promedioFrontera: `
+SELECT en.slug AS estado_slug, m.slug, m.nombre, a.promedio AS centavos
+FROM municipios m
+CROSS JOIN entidades en ON en.cve_ent = m.cve_ent
+CROSS JOIN agregados_diarios a ON a.clave = m.cvegeo
+WHERE m.cvegeo IN (${FRONTERA.map((c) => `'${c}'`).join(', ')})
+  AND a.ambito = 'municipio' AND a.producto = 'regular'
+  AND a.fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND a.n > 1 AND a.promedio IS NOT NULL
+ORDER BY a.promedio, m.nombre`,
 
   // Sitemaps (T-010): las activas de un estado con su último cambio de precio, por el índice de
   // municipio. Qué se indexa lo decide `esIndexable`, la misma regla de la ficha.
@@ -718,6 +731,10 @@ export async function leerPromedioEstados(
   const por: Record<string, Partial<Record<Producto, number>>> = {};
   for (const r of results) (por[r.clave] ??= {})[r.producto] = r.centavos;
   return por;
+}
+
+export async function leerFrontera(db: BaseDatos): Promise<MunicipioPromedio[]> {
+  return (await db.prepare(CONSULTAS_SITIO.promedioFrontera).all<MunicipioPromedio>()).results;
 }
 
 export interface LugarBuscador {

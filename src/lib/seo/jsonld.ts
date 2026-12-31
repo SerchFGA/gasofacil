@@ -147,12 +147,16 @@ export function articuloLd(d: { sitio: string; ruta: string; titulo: string; fec
   };
 }
 
-export function calculadoraLd(sitio: string): Ld {
+export function calculadoraLd(
+  sitio: string,
+  name = 'Calculadora para llenar el tanque',
+  ruta = '/calculadora/',
+): Ld {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: 'Calculadora para llenar el tanque',
-    url: new URL('/calculadora/', sitio).href,
+    name,
+    url: new URL(ruta, sitio).href,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Any',
     inLanguage: 'es-MX',

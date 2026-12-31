@@ -12,6 +12,12 @@ export const prerender = false;
 /** [nombre, qué es, ruta, palabras con que se encuentra] */
 const HERRAMIENTAS: Lugares['paginas'] = [
   ['Cerca de mí', 'Mapa y lista', '/cerca/', 'cerca de mi cercanas'],
+  [
+    'Costo de un viaje',
+    'Gasolina por kilómetros',
+    '/calculadora/viaje/',
+    'viaje costo casetas kilometros carretera',
+  ],
   ['Calculadora', 'Llenar el tanque', '/calculadora/', 'calculadora calcular tanque litros'],
   [
     'Precio en 2027',
@@ -28,6 +34,7 @@ export const GET: APIRoute = async (contexto) => {
   const db = baseDatos();
   const [estados, municipios] = await Promise.all([leerEntidades(db), leerLugares(db)]);
   const guias = await getCollection('facturacion');
+  const cortas = await getCollection('guias');
   const paginas: Lugares['paginas'] = [
     ...MARCAS.map((m): Lugares['paginas'][number] => [
       m.nombre,
@@ -40,6 +47,12 @@ export const GET: APIRoute = async (contexto) => {
       'Portal y pasos',
       `/facturacion/${g.id}/`,
       `${g.data.marca} facturar factura facturacion`,
+    ]),
+    ...cortas.map((g): Lugares['paginas'][number] => [
+      g.data.titulo,
+      'Guía',
+      `/guias/${g.id}/`,
+      g.data.titulo,
     ]),
     ...HERRAMIENTAS,
   ];
