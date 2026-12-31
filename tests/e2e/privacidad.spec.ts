@@ -17,6 +17,10 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
   const main = page.getByRole('main');
   await expect(main).toContainText('Sergio Fernando González Aguirre');
+  // La ley pide identidad y domicilio del responsable.
+  await expect(main).toContainText(
+    'con domicilio en 3 Oriente 2409, Col. Azcárate, C.P. 72501, Puebla, Puebla, México',
+  );
   await expect(main.locator('a[href="mailto:contacto@gasofacil.mx"]').first()).toBeVisible();
   await expect(main).toContainText(/Google.*cookies/);
   // RF-014: la copia que deja el service worker de /favoritos/.
