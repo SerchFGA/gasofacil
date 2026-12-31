@@ -5,6 +5,7 @@ import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite
 import { leerPreciosMunicipio } from '../../src/lib/datos/precios-municipio';
 import {
   actualizar,
+  ahorro,
   combinar,
   fechaComun,
   leerFavoritos,
@@ -113,6 +114,47 @@ it('ordena de la más barata a la más cara, con las dudosas y las sin precio al
   const dudosa = fav('pl-3', null, { precios: { regular: [1, 1, ['⚠ Dudoso'], null] } });
   const lista = [fav('pl-1', 2400), dudosa, fav('pl-2', 2300), fav('pl-4', null)];
   expect(ordenar(lista, 'regular').map((f) => f.id)).toEqual(['pl-2', 'pl-1', 'pl-3', 'pl-4']);
+});
+
+describe('tu ahorro', () => {
+  const [barata, media, cara] = [fav('pl-1', 2300), fav('pl-2', 2350), fav('pl-3', 2400)];
+  it('compara la más barata con la más cara', () => {
+    expect(ahorro([cara, barata, media], 'regular')).toEqual({
+      barata,
+      cara,
+      centavos: 100,
+      fecha: '2026-12-23',
+    });
+  });
+  it('no dice nada con menos de dos comparables o sin diferencia', () => {
+    expect(ahorro([], 'regular')).toBeNull();
+    expect(ahorro([barata], 'regular')).toBeNull();
+    expect(ahorro([barata, fav('pl-4', null)], 'regular')).toBeNull();
+    expect(ahorro([barata, cara], 'diesel')).toBeNull();
+    expect(ahorro([barata, fav('pl-4', 2300)], 'regular')).toBeNull();
+  });
+  it('un precio dudoso o fuera del dato no entra; uno arriba del tope sí (RN-02)', () => {
+    const con = (id: string, centavos: number, rango: 0 | 1, avisos: string[]) =>
+      fav(id, null, { precios: { regular: [centavos, rango, avisos, null] } });
+    const lista = [
+      barata,
+      cara,
+      con('pl-5', 1000, 1, ['⚠ Dudoso']),
+      con('pl-6', 1900, 0, ['⚠ Cambio brusco']),
+      fav('pl-7', 2000, { fuera: true }),
+    ];
+    expect(ahorro(lista, 'regular')?.centavos).toBe(100);
+    const tope = con('pl-8', 2600, 0, ['Arriba del tope']);
+    expect(ahorro([...lista, tope], 'regular')?.centavos).toBe(300);
+  });
+  it('solo compara precios del mismo día, el más reciente', () => {
+    const vieja = fav('pl-9', 2000, { fecha: '2026-12-22' });
+    expect(ahorro([vieja, barata, cara], 'regular')?.centavos).toBe(100);
+    expect(ahorro([vieja, barata], 'regular')).toBeNull();
+    expect(
+      ahorro([fav('a', 1, { fecha: null }), fav('b', 2, { fecha: null })], 'regular'),
+    ).toBeNull();
+  });
 });
 
 describe('precios del municipio', () => {

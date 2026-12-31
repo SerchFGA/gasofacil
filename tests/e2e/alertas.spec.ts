@@ -88,6 +88,12 @@ test('se activa con un toque, sigue la lista y el combustible, y se apaga', asyn
   await interruptor(page).click();
   await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
   await expect(estado(page)).toContainText('Listo');
+  // Aviso simplificado junto al interruptor: quién, qué, para qué y cómo se borra.
+  const nota = page.locator('[data-alertas] .nota');
+  await expect(nota).toContainText('Sergio Fernando González Aguirre');
+  await expect(nota).toContainText('dirección de avisos');
+  await expect(nota).toContainText('contar totales');
+  await expect(nota).toContainText('Al apagarlos se borran');
   expect(servidor.llamadas).toEqual([
     {
       metodo: 'PUT',

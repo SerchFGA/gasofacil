@@ -2,6 +2,7 @@
 // Mis gasolineras (T-014, RF-010). Página fija y sin datos: la lista está en el teléfono y sus
 // precios se piden por municipio. Va sin `referrer`: la estadística de la ficha que se abre no debe
 // saber que viene de aquí (ADR-20). No va en el buscador ni en el sitemap: sin lista no dice nada.
+import parametros from '../../../config/parametros.json';
 import Alertas from '../../components/islas/Alertas.astro';
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
@@ -62,6 +63,21 @@ const PRODUCTOS = [
       <p class="fecha" data-fecha></p>
       <ul class="tarjeta" data-lista></ul>
       <FuenteCNE fecha="" />
+      <section
+        class="tarjeta"
+        aria-labelledby="titulo-ahorro"
+        data-ahorro={parametros.LITROS_TANQUE_REFERENCIA}
+        data-min={parametros.LITROS_MIN}
+        data-max={parametros.LITROS_MAX}
+        hidden
+      >
+        <h2 id="titulo-ahorro">Tu ahorro</h2>
+        <p>
+          <span data-ahorro-barata></span> <strong data-ahorro-total></strong>{' '}
+          <span data-ahorro-cara></span>
+        </p>
+        <p class="fecha" data-ahorro-fecha></p>
+      </section>
       <Alertas />
       <Instalar />
     </div>
@@ -94,6 +110,7 @@ const PRODUCTOS = [
   import { prepararSinConexion } from '../../lib/cliente/sin-conexion';
   import {
     actualizar,
+    ahorro,
     combinar,
     fechaComun,
     LLAVE_FAVORITOS,
@@ -177,7 +194,35 @@ const PRODUCTOS = [
     quitar.setAttribute('aria-label', `Guardada: ${f.nombre}`);
     return n;
   }
+  /** Se calcula aquí con lo que ya está en el teléfono: no se manda nada. */
+  function pintarAhorro() {
+    const caja = raiz.querySelector<HTMLElement>('[data-ahorro]')!;
+    const a = ahorro(
+      favoritos.filter((f) => !quitados.has(f.id)),
+      producto,
+    );
+    caja.hidden = a === null;
+    if (!a) return;
+    let litros = Number(caja.dataset.ahorro);
+    try {
+      const mios = Number(localStorage.getItem('gasofacil:litros'));
+      if (mios >= Number(caja.dataset.min) && mios <= Number(caja.dataset.max)) litros = mios;
+    } catch {
+      // Sin almacenamiento se queda el tanque de referencia.
+    }
+    const pon = (sel: string, texto: string) => {
+      caja.querySelector(sel)!.textContent = texto;
+    };
+    pon('[data-ahorro-barata]', `En ${a.barata.nombre} pagas`);
+    pon('[data-ahorro-total]', `${pesos(a.centavos * litros)} menos`);
+    pon(
+      '[data-ahorro-cara]',
+      `por ${litros} litros de ${NOMBRES[producto]} que en ${a.cara.nombre}, la más cara de tu lista.`,
+    );
+    pon('[data-ahorro-fecha]', `Con el dato del ${fechaLarga(a.fecha)}`);
+  }
   function pintar() {
+    pintarAhorro();
     raiz.querySelector<HTMLElement>('[data-vacio]')!.hidden = favoritos.length > 0;
     raiz.querySelector<HTMLElement>('[data-con-lista]')!.hidden = favoritos.length === 0;
     raiz
@@ -304,6 +349,7 @@ const PRODUCTOS = [
     const listo = persistir({ id, guardada: !quitados.has(id) });
     if (listo) document.dispatchEvent(new Event('gasofacil:favoritos'));
     ultima = { id, quitada: quitados.has(id) };
+    pintarAhorro();
     toque = !listo
       ? 'Tu navegador no dejó guardar el cambio.'
       : quitados.has(id)
@@ -390,6 +436,9 @@ const PRODUCTOS = [
   }
   .placa p {
     margin-top: var(--espacio-2);
+  }
+  #titulo-ahorro {
+    font-size: 1.0625rem;
   }
   .vacio p {
     margin-top: var(--espacio-2);
