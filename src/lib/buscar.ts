@@ -1,5 +1,9 @@
 // Cómo entiende el buscador lo que se escribe (RF-017): «zapopan jalisco», «cancún»,
 // «tijuna», una marca o un código postal. Todo corre en el teléfono, sobre /lugares.json.
+import {
+  BUSCADOR_LETRAS_DOS_ERRORES,
+  BUSCADOR_LETRAS_UN_ERROR,
+} from '../../config/parametros.json';
 import { plano } from './presentacion';
 
 export interface Opcion {
@@ -129,7 +133,8 @@ export function diferencias(a: string, b: string): number {
 }
 
 /** Con pocas letras cualquier palabra se parece a otra: ahí no se corrige. */
-const tolera = (p: string) => (p.length < 5 ? 0 : p.length < 9 ? 1 : 2);
+const tolera = (p: string) =>
+  p.length < BUSCADOR_LETRAS_UN_ERROR ? 0 : p.length < BUSCADOR_LETRAS_DOS_ERRORES ? 1 : 2;
 
 const empieza = (texto: string, p: string) => ` ${texto}`.includes(` ${p}`);
 const seParece = (texto: string, p: string) =>

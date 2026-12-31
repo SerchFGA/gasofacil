@@ -37,6 +37,7 @@ const { grande = false } = Astro.props;
 </div>
 
 <script>
+  import { BUSCADOR_MAX_OPCIONES as MAXIMO } from '../../../config/parametros.json';
   import {
     buscar,
     buscarCodigo,
@@ -47,8 +48,6 @@ const { grande = false } = Astro.props;
     type Opcion,
   } from '../../lib/buscar';
   import { plano } from '../../lib/presentacion';
-
-  const MAXIMO = 7;
 
   const raiz = document.querySelector<HTMLElement>('[data-buscador]');
   if (raiz) {
