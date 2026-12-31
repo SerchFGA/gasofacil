@@ -88,6 +88,10 @@ test('sin internet, tocar una guardada enseña sus precios y ningún enlace saca
   await page.getByRole('link', { name: 'Inicio', exact: true }).click();
   await expect(estado).toHaveText('Para abrir esa página necesitas internet.');
   await expect(page).toHaveURL('/favoritos/');
+  // Esta misma página sí abre sin internet: su enlace no se frena.
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Mis gasolineras' }).click();
+  await expect(estado).toContainText('Estás sin conexión');
+  await expect(fila).toContainText('$23.09');
   // De vuelta la conexión, el aviso se va y el mismo toque abre la gasolinera.
   await enlace.click();
   await context.setOffline(false);
