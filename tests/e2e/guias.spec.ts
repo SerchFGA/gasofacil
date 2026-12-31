@@ -1,0 +1,103 @@
+// Guías cortas y costo de un viaje (T-019; RF-018, RF-019).
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const sinDesborde = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+test('del índice a cada guía: responde, con cifra del día, fuentes y sitemap', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/guias/');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await sinDesborde(page);
+  const rutas = await page
+    .locator('[data-guias] a[href^="/guias/"]')
+    .evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
+  expect(rutas).toHaveLength(4);
+  const xml = await (await request.get('/sitemap-estaticas.xml')).text();
+  for (const ruta of rutas) {
+    await page.goto(ruta);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      `https://gasofacil.mx${ruta}`,
+    );
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
+    const faq = (await page.locator('script[type="application/ld+json"]').allTextContents())
+      .map((l) => JSON.parse(l))
+      .find((l) => l['@type'] === 'FAQPage');
+    for (const q of faq.mainEntity)
+      await expect(page.getByText(q.name, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'De dónde sale' }).getByRole('link'),
+    ).not.toHaveCount(0);
+    await expect(page.getByText(/^Fuente: Comisión Nacional de Energía/)).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations, ruta).toEqual([]);
+    await sinDesborde(page);
+    expect(xml).toContain(`<loc>https://gasofacil.mx${ruta}</loc>`);
+  }
+  await page.goto('/guias/premium-o-regular/');
+  await expect(page.locator('[data-cifra]')).toContainText('$68.40');
+  await expect(page.getByText('Con precios de la CNE del 23 de diciembre de 2026.')).toBeVisible();
+  expect((await page.goto('/guias/no-existe/'))!.status()).toBe(404);
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+  expect((await request.get('/guias/premium-o-regular/?a=1', { maxRedirects: 0 })).status()).toBe(
+    301,
+  );
+});
+
+test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada', async ({
+  page,
+}) => {
+  await page.goto('/calculadora/');
+  await page.getByRole('link', { name: /Calcula la gasolina de tu viaje/ }).click();
+  await expect(page).toHaveURL('/calculadora/viaje/');
+  const total = page.locator('[data-total]');
+  await expect(total).toHaveText('$597.50');
+  await expect(page.getByText(/^Ejemplo: 300 km/)).toBeVisible();
+  const pedidos: string[] = [];
+  page.on('request', (r) => pedidos.push(r.url()));
+  await page.getByLabel('Kilómetros de ida').fill('120');
+  await expect(total).toHaveText('$239.00');
+  await page.getByLabel('Ida y vuelta').check();
+  await expect(total).toHaveText('$478.00');
+  await page.getByLabel(/^Casetas/).fill('350');
+  await expect(total).toHaveText('$828.00');
+  await expect(page.getByText(/Son \$478\.00 de regular y \$350\.00 de casetas/)).toBeVisible();
+  await page.getByRole('button', { name: 'Diésel' }).click();
+  await expect(total).toHaveText('$874.80');
+  await page.getByLabel('Precio promedio de').selectOption({ label: 'Jalisco' });
+  await expect(total).toHaveText('Sin dato');
+  await page.getByLabel('Precio promedio de').selectOption({ label: 'Todo México' });
+  await page.getByLabel('Km por litro de tu auto').fill('0');
+  await expect(total).toHaveText('Falta un dato');
+  await expect(page.getByText(/Escribe cuántos kilómetros rinde/)).toBeVisible();
+  await expect(page.getByLabel('Km por litro de tu auto')).toHaveAttribute('aria-invalid', 'true');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await sinDesborde(page);
+  expect(pedidos).toEqual([]);
+  expect(page.url()).toMatch(/\/calculadora\/viaje\/$/);
+});
+
+test('las marcas nuevas tienen guía, y Pemex no promete un portal', async ({ page }) => {
+  await page.goto('/facturacion/');
+  for (const m of ['Costco', 'Pemex', 'Mobil', 'Gemma', 'Oktan', 'Lodemo'])
+    await expect(
+      page.locator('[data-guias]').getByRole('link', { name: m, exact: true }),
+    ).toBeVisible();
+  await page.goto('/facturacion/pemex/');
+  await expect(page.getByRole('link', { name: 'Ver lo que dice Pemex' })).toBeVisible();
+  await expect(page).toHaveTitle('Cómo facturar gasolina Pemex: pasos y requisitos | gasofacil');
+  await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', /portal/);
+  await expect(page.getByRole('link', { name: /Ir al portal/ })).toHaveCount(0);
+  await page.goto('/');
+  await page.getByRole('combobox').fill('costco');
+  await expect(page.getByRole('option').first()).toHaveAccessibleName(
+    'Facturar en Costco Portal y pasos',
+  );
+});

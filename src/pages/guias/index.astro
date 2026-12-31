@@ -1,0 +1,84 @@
+---
+// Índice de guías cortas (T-019, RF-018). Página fija: no depende del dato diario.
+import { getCollection } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+import { DESCRIPCION_GUIAS, TITULO_GUIAS } from '../../lib/seo/textos';
+
+export const prerender = true;
+
+const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
+---
+
+<Datos
+  titulo={TITULO_GUIAS}
+  descripcion={DESCRIPCION_GUIAS}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Guías', ruta: '/guias/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Guías para cargar gasolina</h1>
+      <p>Respuestas cortas, con su fuente oficial y el precio de hoy.</p>
+    </section>
+    <ul data-guias>
+      {guias.map((g) => (
+        <li class="tarjeta">
+          <h2>
+            <a href={`/guias/${g.id}/`}>{g.data.titulo}</a>
+          </h2>
+          <p>{g.data.respuesta}</p>
+        </li>
+      ))}
+      <li class="tarjeta">
+        <h2>
+          <a href="/facturacion/">Cómo facturar tu carga</a>
+        </h2>
+        <p>El portal oficial y los pasos de cada marca.</p>
+      </li>
+      <li class="tarjeta">
+        <h2>
+          <a href="/precio-gasolina-2027/">Precio de la gasolina en 2027</a>
+        </h2>
+        <p>Cuánto cambia el impuesto y hasta cuándo sigue el tope.</p>
+      </li>
+    </ul>
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  p {
+    margin: 0;
+  }
+  .placa p {
+    margin-top: var(--espacio-3);
+    font-size: 1.125rem;
+  }
+  ul {
+    display: grid;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tarjeta {
+    padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  h2 a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+  }
+</style>
