@@ -296,6 +296,7 @@ test('retirados no se ofrecen, pero quien los tenía puede apagarlos', async ({ 
   await expect(estado(page)).toContainText('datos borrados');
   // No se ofrece volver a activarlos, porque no se podría.
   await expect(page.locator('[data-alertas] button')).toBeHidden();
+  await expect(estado(page)).toBeFocused();
 });
 
 test('en iPhone sin instalar dice cómo recibirlos', async ({ browser, baseURL }) => {
@@ -311,7 +312,7 @@ test('en iPhone sin instalar dice cómo recibirlos', async ({ browser, baseURL }
   await contexto.close();
 });
 
-test('si el servidor ya no los tiene y no puede darlos de alta, no dice que siguen activos', async ({
+test('si el servidor no puede confirmarlos lo dice, sin apagarlos, y se quita al volver', async ({
   page,
 }) => {
   await conAvisos(page);
@@ -321,8 +322,13 @@ test('si el servidor ya no los tiene y no puede darlos de alta, no dice que sigu
   await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
   servidor.codigo = 502;
   await page.reload();
-  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('[data-donde]')).toContainText('solo en este teléfono');
+  await expect(estado(page)).toContainText('no pudimos confirmar tus avisos');
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
+  expect(servidor.llamadas.some((l) => l.metodo === 'DELETE')).toBe(false);
+  servidor.codigo = 204;
+  await page.reload();
+  await expect.poll(() => servidor.llamadas.length).toBe(3);
+  await expect(estado(page)).toBeEmpty();
 });
 
 test('una baja que el servidor rechaza no se repite en cada visita', async ({ page }) => {
@@ -336,6 +342,7 @@ test('una baja que el servidor rechaza no se repite en cada visita', async ({ pa
   await interruptor(page).click();
   await expect(estado(page)).toContainText('No se pudieron activar');
   const antes = bajas;
+  expect(antes).toBeGreaterThan(0);
   await page.reload();
   await expect(page.locator('[data-lista] li')).toHaveCount(1);
   await page.waitForLoadState('networkidle');

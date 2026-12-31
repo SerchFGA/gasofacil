@@ -261,6 +261,16 @@ describe('cuando el servicio de avisos no lo acepta', () => {
     expect(filas(db)).toEqual([]);
   });
 
+  it('si falla el borrado de una muerta, la que hay que reintentar no pierde su aviso', async () => {
+    suscribir(db, 1, [1]);
+    suscribir(db, 2, [1]);
+    db.exec(`CREATE TRIGGER sin_borrar BEFORE DELETE ON suscripciones_push
+      BEGIN SELECT RAISE(ABORT, 'caida'); END`);
+    responder = (url) => (url === direccion(1) ? 410 : 500);
+    await correr().catch(() => undefined);
+    expect(una(2)).toMatchObject({ carga: CARGA_AYER, avisada: '2026-12-20', intentos: 1 });
+  });
+
   it('nunca escribe en el registro ni devuelve la dirección', async () => {
     const espias = (['log', 'error', 'warn', 'info'] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation(() => {}),

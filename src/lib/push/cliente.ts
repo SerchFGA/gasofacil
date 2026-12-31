@@ -34,6 +34,10 @@ function escribir(llave: string, valor: unknown): void {
 export const activos = (): boolean => leer(LLAVE_ALERTAS) !== null;
 export const hayBajasPendientes = (): boolean => (leer<unknown[]>(LLAVE_BAJAS) ?? []).length > 0;
 
+let sinConfirmar = false;
+/** El servidor no pudo confirmar la última puesta al día: puede que hoy no llegue ningún aviso. */
+export const porConfirmar = (): boolean => activos() && sinConfirmar;
+
 /** El navegador puede recibir avisos. En iPhone solo desde la app en la pantalla de inicio. */
 export const puede = (): boolean =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -194,9 +198,11 @@ export const sincronizar = (): Promise<void> =>
         await mandarBajas();
       }
       const r = await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
-      // 400: ninguna de las guardadas existe ya. 502: el servidor no los tenía y el alta no salió. En
-      // los dos casos no hay avisos, y decir que siguen activos sería falso.
-      if (r === 400 || r === 502) await apagar();
+      // Ninguna de las guardadas existe ya: no hay de qué avisar.
+      if (r === 400) return await apagar();
+      // Un 5xx puede ser pasajero (el servicio de avisos tardó, tope del día): no se apagan solos, se
+      // dice y se intenta en la próxima visita. Sin respuesta es lo normal al no haber conexión.
+      sinConfirmar = r >= 500;
     } catch {
       // Se intenta otra vez en la próxima visita.
     }
