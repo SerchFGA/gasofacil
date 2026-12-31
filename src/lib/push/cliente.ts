@@ -34,6 +34,10 @@ function escribir(llave: string, valor: unknown): void {
 export const activos = (): boolean => leer(LLAVE_ALERTAS) !== null;
 export const hayBajasPendientes = (): boolean => (leer<unknown[]>(LLAVE_BAJAS) ?? []).length > 0;
 
+let sinConfirmar = false;
+/** El servidor no pudo confirmar la última puesta al día: puede que hoy no llegue ningún aviso. */
+export const porConfirmar = (): boolean => activos() && sinConfirmar;
+
 /** El navegador puede recibir avisos. En iPhone solo desde la app en la pantalla de inicio. */
 export const puede = (): boolean =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -95,7 +99,8 @@ function dejarPendiente(s: Suscripcion): void {
 
 async function mandarBajas(): Promise<void> {
   for (const s of leer<Suscripcion[]>(LLAVE_BAJAS) ?? []) {
-    if ((await mandar('DELETE', s)) !== 204) continue;
+    // Un 400 es definitivo: esos datos nunca pudieron guardarse.
+    if (![204, 400].includes(await mandar('DELETE', s))) continue;
     const quedan = (leer<Suscripcion[]>(LLAVE_BAJAS) ?? []).filter(
       (b) => b.endpoint !== s.endpoint,
     );
@@ -194,7 +199,10 @@ export const sincronizar = (): Promise<void> =>
       }
       const r = await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
       // Ninguna de las guardadas existe ya: no hay de qué avisar.
-      if (r === 400) await apagar();
+      if (r === 400) return await apagar();
+      // Un 5xx puede ser pasajero (el servicio de avisos tardó, tope del día): no se apagan solos, se
+      // dice y se intenta en la próxima visita. Sin respuesta es lo normal al no haber conexión.
+      sinConfirmar = r >= 500;
     } catch {
       // Se intenta otra vez en la próxima visita.
     }

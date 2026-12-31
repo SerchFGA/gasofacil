@@ -31,7 +31,7 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
       <span />
     </button>
   </div>
-  <p class="estado-alertas" role="status" data-alertas-estado />
+  <p class="estado-alertas" role="status" tabindex="-1" data-alertas-estado />
   <p class="nota">
     Para avisarte guardamos cuáles sigues (hasta {ALERTAS_MAX_SEGUIDAS}) y tu combustible, sin tu
     nombre. <a href="/privacidad/#avisos">Qué guardamos</a>
@@ -48,6 +48,7 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
     activos,
     desactivar,
     hayBajasPendientes,
+    porConfirmar,
     puede,
     sincronizar,
   } from '../../lib/push/cliente';
@@ -60,12 +61,16 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
 
   function pintar() {
     boton?.setAttribute('aria-checked', String(activos()));
+    // Retirados del sitio: apagarlos sí, volver a encenderlos no.
+    if (boton) boton.hidden = raiz!.dataset.alertas !== 'true' && !activos();
     if (donde)
       donde.textContent = activos()
         ? 'Sin cuenta. Con los avisos activos, nuestro servidor también guarda cuáles sigues.'
         : soloEnTelefono;
   }
   const PENDIENTE = 'Avisos apagados. Borraremos tus datos del servidor cuando vuelva la conexión.';
+  const POR_CONFIRMAR =
+    'Por ahora no pudimos confirmar tus avisos. Lo intentaremos la próxima vez que abras esta página.';
   const decir = (texto: string) => estado && (estado.textContent = texto);
   async function alDia() {
     const antes = activos();
@@ -81,6 +86,8 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
       // Sin gasolineras esta parte no se ve: lo dice la página.
       document.dispatchEvent(new CustomEvent('gasofacil:avisos-apagados', { detail: texto }));
     } else if (!hayBajasPendientes() && estado?.dataset.pendiente) decir('Se borraron tus datos.');
+    if (porConfirmar()) decir(POR_CONFIRMAR);
+    else if (estado?.textContent === POR_CONFIRMAR) decir('');
     if (!hayBajasPendientes()) delete estado?.dataset.pendiente;
   }
 
@@ -112,6 +119,8 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
     } finally {
       boton.removeAttribute('aria-disabled');
       pintar();
+      // Quien usa el teclado no pierde su lugar.
+      if (boton.hidden) estado?.focus();
     }
   });
 
