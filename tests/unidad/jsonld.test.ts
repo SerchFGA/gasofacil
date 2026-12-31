@@ -103,7 +103,11 @@ describe('JSON-LD', () => {
     // La que declara la CNE en datos.gob.mx (Search Console la pide desde el 2026-12-30).
     expect(ds.license).toBe('https://creativecommons.org/licenses/by/4.0/');
     // Con esa licencia va solo lo de la CNE: lo que calcula gasofacil no se licencia aquí.
-    expect(ds.creator).toMatchObject({ name: 'Comisión Nacional de Energía' });
+    // Google solo acepta Person u Organization: marcó los subtipos el 2026-12-30.
+    expect(ds.creator).toMatchObject({
+      '@type': 'Organization',
+      name: 'Comisión Nacional de Energía',
+    });
     expect(ds.publisher).toMatchObject({ name: 'gasofacil' });
     expect(ds.description).toContain('no son parte de este conjunto');
   });
