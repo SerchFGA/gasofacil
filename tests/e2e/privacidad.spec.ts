@@ -23,6 +23,10 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   // Estadísticas sin cookies, y dónde no van (RN-06).
   await expect(main).toContainText('Cloudflare Web Analytics');
   await expect(main).toContainText('No va en Cerca de mí ni en Mis gasolineras.');
+  // Avisos de precio (RF-011): qué se guarda, cómo se borra y quién lo entrega.
+  await expect(main).toContainText('la fecha del último aviso');
+  await expect(main).toContainText('apaga los avisos en Mis gasolineras');
+  await expect(main).toContainText('Google, Mozilla, Apple o Microsoft');
   await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
   const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(lds.map((l) => JSON.parse(l)['@type'])).toContain('BreadcrumbList');

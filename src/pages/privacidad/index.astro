@@ -46,12 +46,35 @@ const CORREO = 'contacto@gasofacil.mx';
     <h2>Lo que se guarda en tu teléfono</h2>
     <p>
       Tu combustible, los litros de tu tanque y tus gasolineras guardadas se quedan en el
-      almacenamiento de tu navegador. No nos llega esa lista. Al abrir{' '}
-      <a href="/favoritos/">Mis gasolineras</a>, tu teléfono pide los precios de los municipios
-      donde están, así que nuestro servidor recibe qué municipios se pidieron, no qué gasolineras
-      guardaste. Para que abra sin internet, tu navegador también guarda una copia de esa página y
-      de sus archivos, sin tus gasolineras ni sus precios. Lo borras todo al eliminar los datos del
-      sitio en tu navegador.
+      almacenamiento de tu navegador. No nos llega esa lista, salvo que actives los{' '}
+      <a href="#avisos">avisos de precio</a>. Al abrir <a href="/favoritos/">Mis gasolineras</a>, tu
+      teléfono pide los precios de los municipios donde están, así que nuestro servidor recibe qué
+      municipios se pidieron, no qué gasolineras guardaste. Para que abra sin internet, tu navegador
+      también guarda una copia de esa página y de sus archivos, sin tus gasolineras ni sus precios.
+      Lo borras todo al eliminar los datos del sitio en tu navegador; si tienes activos los avisos,
+      apágalos antes.
+    </p>
+
+    <h2 id="avisos">Avisos de precio</h2>
+    <p>
+      Son opcionales y están apagados hasta que los activas en{' '}
+      <a href="/favoritos/">Mis gasolineras</a>. Para mandarlos guardamos en nuestro servidor, en
+      Cloudflare: la dirección de avisos que crea tu navegador y sus claves de cifrado, qué
+      gasolineras sigues, tu combustible y la fecha del último aviso. Esa lista puede decir por
+      dónde andas, así que la usamos solo para avisarte cuando baja un precio, máximo una vez al
+      día. No guardamos ahí tu nombre, tu correo, tu dirección IP ni tu ubicación.
+    </p>
+    <p>
+      El aviso viaja cifrado por el servicio de tu navegador (Google, Mozilla, Apple o Microsoft):
+      sabe que gasofacil te mandó algo y cuándo, no qué dice. En tu pantalla se ve el nombre de la
+      gasolinera, también con el teléfono bloqueado si así lo tienes configurado.
+    </p>
+    <p>
+      Para borrar esos datos, apaga los avisos en <a href="/favoritos/">Mis gasolineras</a> o quita
+      tu última gasolinera. También los borramos cuando el servicio de tu navegador nos dice que tu
+      dirección de avisos ya no existe, o si pasan {parametros.ALERTAS_CADUCIDAD_DIAS} días sin que
+      haya algo que avisarte. Las copias de respaldo de Cloudflare los conservan hasta 30 días más.
+      Como no sabemos de quién es cada dirección, no podemos buscarla ni borrarla por correo.
     </p>
 
     <h2>Datos técnicos de la visita</h2>

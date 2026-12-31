@@ -35,6 +35,9 @@ const { estacion } = Astro.props;
     const quitar = otras.length < lista.length;
     const listo = escribir(quitar ? otras : [...otras, estacion]);
     pintar();
+    // Con los avisos de precio activos, el servidor sigue la misma lista (T-015).
+    if (listo && localStorage.getItem('gasofacil:alertas'))
+      void import('../../lib/push/cliente').then((c) => c.sincronizar());
     if (!listo) aviso.textContent = 'Tu navegador no dejó guardar. Prueba fuera del modo privado.';
     else if (quitar) aviso.textContent = 'Quitada de mis gasolineras.';
     else {

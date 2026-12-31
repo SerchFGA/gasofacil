@@ -106,3 +106,32 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(guardado(pathname).then((r) => r ?? fetch(e.request)));
   }
 });
+
+// Avisos de precio (T-015, RF-011). Siempre se enseña algo, también si el mensaje no se entiende: un
+// navegador retira el permiso a quien recibe un aviso y no lo muestra. La dirección que se abre está
+// escrita aquí y no llega en el mensaje.
+self.addEventListener('push', (e) => {
+  let aviso = {};
+  try {
+    aviso = e.data?.json() ?? {};
+  } catch {
+    // Queda el texto general.
+  }
+  e.waitUntil(
+    self.registration.showNotification(aviso.titulo || 'Hay cambios en tus gasolineras', {
+      body: aviso.cuerpo || 'Abre «Mis gasolineras» para ver los precios.',
+      icon: '/iconos/192.png',
+      tag: 'precios',
+      lang: 'es-MX',
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((ventanas) => {
+      const abierta = ventanas.find((v) => new URL(v.url).pathname === PAGINA);
+      return abierta ? abierta.focus() : self.clients.openWindow(PAGINA);
+    }),
+  );
+});

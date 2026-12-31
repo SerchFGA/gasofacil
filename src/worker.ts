@@ -9,10 +9,14 @@
 // mientras la llamada directa desde el mismo cron no borró ninguna.
 import { cache } from 'cloudflare:workers';
 import servidor from '@astrojs/cloudflare/entrypoints/server';
+import parametros from '../config/parametros.json';
+import type { BaseDatos } from './lib/datos/consultas';
 import { purgarSiCambio, type Purgar } from './lib/purga/purga';
+import { avisar } from './lib/push/avisar';
 
 interface Entorno {
   DB: D1Database;
+  VAPID_PRIVADA?: string;
 }
 
 /** Lo que el cron se manda a sí mismo. Solo el código del Worker pone `props`, nunca una visita. */
@@ -50,5 +54,17 @@ export default {
     const resultado = await purgarSiCambio(env.DB, purgarPorDentro(ctx), new Date());
     // Solo el resultado: ni SQL ni datos.
     console.log('purga', resultado);
+    // Después de la purga: el aviso no debe llegar antes que el precio en la página (T-015). No lanza
+    // y devuelve solo conteos.
+    const avisos = await avisar({
+      db: env.DB as unknown as BaseDatos,
+      privada: env.VAPID_PRIVADA,
+      publica: parametros.VAPID_PUBLICA,
+      activas: parametros.ALERTAS_ACTIVAS,
+      ahora: new Date(),
+      pedir: (url, init) => fetch(url, init),
+    });
+    if (avisos.estado === 'error' || avisos.revisadas > 0)
+      console.log('alertas', JSON.stringify(avisos));
   },
 } satisfies ExportedHandler<Entorno>;
