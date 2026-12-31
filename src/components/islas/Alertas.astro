@@ -1,0 +1,205 @@
+---
+// Interruptor de los avisos de precio en «Mis gasolineras» (T-015, RF-011). Zona delicada: lo que
+// manda y cuándo está en src/lib/push/cliente.ts. No sale si el navegador no puede recibir avisos;
+// en iPhone eso solo pasa dentro de la app, y se dice cómo.
+// Con ALERTAS_ACTIVAS en falso solo lo ve quien ya los tenía, para poder apagarlos.
+import parametros from '../../../config/parametros.json';
+
+const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
+---
+
+<section
+  class="tarjeta alertas"
+  data-alertas={String(ALERTAS_ACTIVAS)}
+  aria-labelledby="titulo-alertas"
+  hidden
+>
+  <div class="fila">
+    <div>
+      <h2 id="titulo-alertas">Avisos de precio</h2>
+      <p id="detalle-alertas">
+        Una notificación cuando baje alguna, máximo una por cada día de precios.
+      </p>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked="false"
+      aria-label="Avisarme cuando baje el precio"
+      aria-describedby="detalle-alertas"
+    >
+      <span />
+    </button>
+  </div>
+  <p class="estado-alertas" role="status" data-alertas-estado />
+  <p class="nota">
+    Para avisarte guardamos cuáles sigues (hasta {ALERTAS_MAX_SEGUIDAS}) y tu combustible, sin tu
+    nombre. <a href="/privacidad/#avisos">Qué guardamos</a>
+  </p>
+</section>
+<p class="tarjeta" data-alertas-iphone hidden>
+  Para recibir avisos cuando baje el precio, agrega gasofacil a tu pantalla de inicio y ábrela desde
+  ahí.
+</p>
+
+<script>
+  import {
+    activar,
+    activos,
+    desactivar,
+    hayBajasPendientes,
+    puede,
+    sincronizar,
+  } from '../../lib/push/cliente';
+
+  const raiz = document.querySelector<HTMLElement>('[data-alertas]');
+  const boton = raiz?.querySelector('button');
+  const estado = raiz?.querySelector<HTMLElement>('[data-alertas-estado]');
+  const donde = document.querySelector<HTMLElement>('[data-donde]');
+  const soloEnTelefono = donde?.textContent ?? '';
+
+  function pintar() {
+    boton?.setAttribute('aria-checked', String(activos()));
+    if (donde)
+      donde.textContent = activos()
+        ? 'Sin cuenta. Con los avisos activos, nuestro servidor también guarda cuáles sigues.'
+        : soloEnTelefono;
+  }
+  const PENDIENTE = 'Avisos apagados. Borraremos tus datos del servidor cuando vuelva la conexión.';
+  const decir = (texto: string) => estado && (estado.textContent = texto);
+  async function alDia() {
+    const antes = activos();
+    await sincronizar();
+    pintar();
+    if (antes && !activos()) {
+      const pendiente = hayBajasPendientes();
+      if (pendiente) estado!.dataset.pendiente = 'si';
+      const texto = pendiente
+        ? PENDIENTE
+        : 'Los avisos de precio se apagaron y se borraron tus datos.';
+      decir(texto);
+      // Sin gasolineras esta parte no se ve: lo dice la página.
+      document.dispatchEvent(new CustomEvent('gasofacil:avisos-apagados', { detail: texto }));
+    } else if (!hayBajasPendientes() && estado?.dataset.pendiente) decir('Se borraron tus datos.');
+    if (!hayBajasPendientes()) delete estado?.dataset.pendiente;
+  }
+
+  boton?.addEventListener('click', async () => {
+    if (boton.getAttribute('aria-disabled') === 'true') return;
+    // Sin `disabled`, que quitaría el foco a quien usa el teclado.
+    boton.setAttribute('aria-disabled', 'true');
+    try {
+      if (activos()) {
+        decir('Apagando…');
+        await desactivar();
+        const pendiente = hayBajasPendientes();
+        if (pendiente) estado!.dataset.pendiente = 'si';
+        decir(pendiente ? PENDIENTE : 'Avisos apagados y datos borrados.');
+      } else {
+        decir('Activando…');
+        const r = await activar();
+        decir(
+          {
+            activos: 'Listo: te avisaremos cuando baje el precio.',
+            bloqueados:
+              'Los avisos están bloqueados. Permítelos en los ajustes de tu navegador para este sitio.',
+            falla: 'No se pudieron activar. Inténtalo más tarde.',
+          }[r],
+        );
+      }
+    } catch {
+      decir('Tu navegador no dejó guardar el cambio. Inténtalo otra vez.');
+    } finally {
+      boton.removeAttribute('aria-disabled');
+      pintar();
+    }
+  });
+
+  if (raiz) {
+    const encendidas = raiz.dataset.alertas === 'true';
+    raiz.hidden = !activos() && !(encendidas && puede());
+    // Un iPad se presenta como Mac, pero con pantalla táctil.
+    const iphone =
+      /iPhone|iPad/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const enApp = matchMedia('(display-mode: standalone)').matches;
+    document.querySelector<HTMLElement>('[data-alertas-iphone]')!.hidden =
+      !encendidas || puede() || !iphone || enApp;
+  }
+  // Aunque los avisos se retiren del sitio, lo que quedó por borrar se borra.
+  pintar();
+  void alDia();
+  document.addEventListener('gasofacil:favoritos', () => void alDia());
+  window.addEventListener('online', () => void alDia());
+</script>
+
+<style>
+  .fila {
+    display: flex;
+    gap: var(--espacio-3);
+    align-items: center;
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+  p {
+    margin: var(--espacio-1) 0 0;
+    color: var(--color-texto-suave);
+  }
+  .tarjeta[data-alertas-iphone] {
+    margin: 0;
+  }
+  .estado-alertas {
+    color: var(--color-texto);
+    font-weight: 700;
+  }
+  /* Vacío no ocupa lugar, y el lector de pantalla anuncia el primer aviso. */
+  .estado-alertas:empty {
+    margin: 0;
+  }
+  .nota {
+    margin-top: var(--espacio-2);
+    font-size: var(--texto-menor);
+  }
+  button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 60px;
+    height: var(--objetivo-tactil);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  button span {
+    display: block;
+    width: 52px;
+    height: 30px;
+    border: 2px solid var(--color-texto-suave);
+    border-radius: 15px;
+  }
+  /* La perilla dice el estado por su lugar, no solo por el color. */
+  button span::before {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 4px;
+    border-radius: 50%;
+    background: var(--color-texto-suave);
+    content: '';
+    transition: transform 0.15s;
+  }
+  button[aria-checked='true'] span {
+    border-color: var(--color-marca);
+    background: var(--color-marca);
+  }
+  button[aria-checked='true'] span::before {
+    background: var(--color-marca-texto);
+    transform: translateX(22px);
+  }
+  button[aria-disabled='true'] {
+    opacity: 0.6;
+  }
+</style>

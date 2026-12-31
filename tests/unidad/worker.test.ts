@@ -30,7 +30,7 @@ vi.mock('@astrojs/cloudflare/entrypoints/server', () => ({
 
 const { default: worker } = await import('../../src/worker');
 
-function preparar() {
+function preparar(extra: { VAPID_PRIVADA?: string } = {}) {
   const db = baseHasta('0006_version_datos.sql');
   db.exec("UPDATE version_datos SET valor = 'v2' WHERE clave = 'publicada'");
   const b = d1Binding(db);
@@ -68,7 +68,7 @@ function preparar() {
   return {
     pedir,
     purgada,
-    cron: () => worker.scheduled({} as never, { DB } as never, ctx as never),
+    cron: () => worker.scheduled({} as never, { DB, ...extra } as never, ctx as never),
   };
 }
 
@@ -120,5 +120,20 @@ describe('Worker: la purga del cron', () => {
     }
     expect(estado.purgas).toEqual([]);
     expect(estado.paginas).toBe(deVisita.length);
+  });
+});
+
+describe('Worker: los avisos tras la purga (T-015)', () => {
+  it('si las alertas fallan, la purga queda hecha y el registro solo lleva conteos', async () => {
+    Object.assign(estado, { enFetch: false, exito: true, purgas: [], paginas: 0 });
+    const registro = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const w = preparar({ VAPID_PRIVADA: 'no es una llave' });
+    await expect(w.cron()).resolves.toBeUndefined();
+    expect(w.purgada()).toBe('v2');
+    const lineas = registro.mock.calls.map((c) => c.join(' '));
+    expect(lineas[0]).toBe('purga purgada');
+    expect(lineas[1]).toMatch(/^alertas .*"estado":"error"/);
+    expect(lineas.join()).not.toMatch(/https?:|llave/);
+    registro.mockRestore();
   });
 });

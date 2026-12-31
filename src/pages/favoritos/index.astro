@@ -2,6 +2,7 @@
 // Mis gasolineras (T-014, RF-010). Página fija y sin datos: la lista está en el teléfono y sus
 // precios se piden por municipio. Va sin `referrer`: la estadística de la ficha que se abre no debe
 // saber que viene de aquí (ADR-20). No va en el buscador ni en el sitemap: sin lista no dice nada.
+import Alertas from '../../components/islas/Alertas.astro';
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import Instalar from '../../components/ui/Instalar.astro';
@@ -27,7 +28,7 @@ const PRODUCTOS = [
   <div class="pagina" data-favoritos>
     <section class="placa" aria-labelledby="titulo">
       <h1 id="titulo">Mis gasolineras</h1>
-      <p>Se guardan solo en este teléfono, sin cuenta.</p>
+      <p data-donde>Se guardan solo en este teléfono, sin cuenta.</p>
     </section>
     <noscript>
       <p class="tarjeta">Para guardar gasolineras, activa JavaScript en tu navegador.</p>
@@ -61,6 +62,7 @@ const PRODUCTOS = [
       <p class="fecha" data-fecha></p>
       <ul class="tarjeta" data-lista></ul>
       <FuenteCNE fecha="" />
+      <Alertas />
       <Instalar />
     </div>
     <p class="estado" role="status" data-estado></p>
@@ -204,6 +206,8 @@ const PRODUCTOS = [
   /** La red y lo que se acaba de tocar avisan por separado: uno no borra al otro. */
   let red = '';
   let toque = '';
+  /** Al quitar la última también se apagan los avisos de precio, y su parte ya no se ve. */
+  let apagados = '';
   /** Se tocó un enlace sin internet. Va aparte: se quita al volver la conexión. */
   let sinPagina = false;
   /** La última que se tocó y cómo quedó: su aviso sobra si otra pestaña lo cambia. */
@@ -212,8 +216,13 @@ const PRODUCTOS = [
   function avisar() {
     estado.textContent = sinPagina
       ? 'Para abrir esa página necesitas internet.'
-      : [toque, red].filter(Boolean).join(' ');
+      : [toque, apagados, red].filter(Boolean).join(' ');
   }
+  document.addEventListener('gasofacil:avisos-apagados', (e) => {
+    if (favoritos.some((f) => !quitados.has(f.id))) return;
+    apagados = (e as CustomEvent<string>).detail;
+    avisar();
+  });
 
   /** Solo la última actualización escribe: una vieja puede quedarse colgada en una red mala. */
   let vuelta = 0;
@@ -281,9 +290,11 @@ const PRODUCTOS = [
         // Sin almacenamiento la elección vale solo en esta visita.
       }
       pintar();
+      document.dispatchEvent(new Event('gasofacil:favoritos'));
       return;
     }
     sinPagina = false;
+    apagados = '';
     const id = boton.dataset.quitar!;
     if (!quitados.delete(id)) quitados.add(id);
     boton.setAttribute('aria-pressed', String(!quitados.has(id)));
@@ -291,6 +302,7 @@ const PRODUCTOS = [
     if (estado.classList.contains('solo-lector')) red = '';
     estado.classList.remove('solo-lector');
     const listo = persistir({ id, guardada: !quitados.has(id) });
+    if (listo) document.dispatchEvent(new Event('gasofacil:favoritos'));
     ultima = { id, quitada: quitados.has(id) };
     toque = !listo
       ? 'Tu navegador no dejó guardar el cambio.'

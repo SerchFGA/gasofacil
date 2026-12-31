@@ -14,6 +14,9 @@ export default defineConfig({
     entrypoint,
     env: {
       ASSETS: bindings.assets(),
+      // Firma de los avisos de precio (T-015). Se sube con `cf deploy --secrets-file`; en local falta y
+      // las alertas responden 503.
+      VAPID_PRIVADA: bindings.secret(),
       DB: bindings.d1({ id: 'f3f0170b-886b-4048-aa78-d0402a4329c2' }),
     },
     triggers: [triggers.scheduled({ schedule: '*/15 * * * *' })],
