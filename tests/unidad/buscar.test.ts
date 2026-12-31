@@ -32,6 +32,7 @@ const LUGARES: Lugares = {
   ],
   paginas: [
     ['G500', 'Precios por marca', '/marcas/g500/', 'G500'],
+    ['Oxxo Gas', 'Precios por marca', '/marcas/oxxo-gas/', 'Oxxo Gas'],
     ['Facturar en G500', 'Portal y pasos', '/facturacion/g500/', 'G500 facturar factura'],
     ['Cerca de mí', 'Mapa y lista', '/cerca/', 'cerca de mi cercanas'],
   ],
@@ -55,6 +56,9 @@ describe('buscar', () => {
     ['ciudad de méxico', '/gasolineras/ciudad-de-mexico/'],
     ['estado de mexico', '/gasolineras/mexico/'],
     ['g500', '/marcas/g500/'],
+    ['g 500', '/marcas/g500/'],
+    ['oxxogas', '/marcas/oxxo-gas/'],
+    ['tijuana bc', '/gasolineras/baja-california/tijuana/'],
     ['facturar g500', '/facturacion/g500/'],
     ['gasolineras cerca de mi', '/cerca/'],
     ['cholula', '/gasolineras/puebla/san-andres-cholula/'],
@@ -79,6 +83,12 @@ describe('buscar', () => {
     });
     const r = rutas('benito');
     expect(new Set(r).size).toBe(r.length);
+  });
+
+  it('con la versión anterior del archivo, sin páginas, siguen los lugares', () => {
+    const { estados, municipios } = LUGARES;
+    const viejas = opcionesDe({ estados, municipios } as Lugares);
+    expect(buscar(viejas, 'tijuana', 7)).toHaveLength(1);
   });
 
   it('respeta el máximo', () => {

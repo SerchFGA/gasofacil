@@ -1,4 +1,4 @@
-// Cómo entiende el buscador lo que se escribe (RF-005, RF-006): «zapopan jalisco», «cancún»,
+// Cómo entiende el buscador lo que se escribe (RF-017): «zapopan jalisco», «cancún»,
 // «tijuna», una marca o un código postal. Todo corre en el teléfono, sobre /lugares.json.
 import { plano } from './presentacion';
 
@@ -26,14 +26,21 @@ export interface Lugares {
 export type Codigos = [string, string, string][];
 
 const APODOS_ESTADO: Record<string, string> = {
+  '01': 'ags',
   '02': 'bc',
   '03': 'bcs',
+  '07': 'chis',
   '09': 'cdmx df distrito federal',
+  '10': 'dgo',
+  '11': 'gto',
+  '12': 'gro',
+  '13': 'hgo',
   '15': 'edomex estado de mexico',
   '19': 'nl',
   '22': 'qro',
   '23': 'qroo',
   '24': 'slp',
+  '28': 'tamps',
 };
 
 /** Ciudades que la gente busca y no se llaman como su municipio. */
@@ -93,8 +100,14 @@ export function opcionesDe(d: Lugares): Opcion[] {
         clave: palabras(ciudad).join(' '),
       });
   }
-  for (const [nombre, donde, ruta, clave] of d.paginas)
-    lista.push({ nombre, donde, ruta, clave: palabras(clave).join(' '), contexto: '', n: 0 });
+  // Tras publicar, el borde puede servir un rato el archivo anterior, que no trae `paginas`.
+  for (const [nombre, donde, ruta, clave] of d.paginas ?? []) {
+    // «oxxogas» y «g 500» también son su marca.
+    const junto = nombre.replaceAll(' ', '');
+    const separado = nombre.replace(/([a-z])(\d)/i, '$1 $2');
+    const todas = new Set(palabras(`${clave} ${junto} ${separado}`));
+    lista.push({ nombre, donde, ruta, clave: [...todas].join(' '), contexto: '', n: 0 });
+  }
   return lista;
 }
 
@@ -180,7 +193,7 @@ export function buscarCodigo(
   maximo: number,
 ): Opcion[] {
   const slug = new Map(estados.map((e) => [e[0], e[2]]));
-  const porRuta = new Map(opciones.toReversed().map((o) => [o.ruta, o]));
+  const porRuta = new Map([...opciones].reverse().map((o) => [o.ruta, o]));
   const con = (inicio: string) =>
     codigos
       .flatMap(([cve, mun, lista]) => {

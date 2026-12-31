@@ -58,7 +58,7 @@ test('un código postal lleva a su municipio y no sale del teléfono', async ({ 
   await campo.fill('22000');
   await expect(page.getByRole('option').first()).toContainText('C.P. 22000');
   await campo.fill('99999');
-  await expect(page.getByText(/No tenemos gasolineras con ese código postal/)).toBeVisible();
+  await expect(page.getByText(/No conocemos gasolineras con ese código postal/)).toBeVisible();
   expect(pedidos.filter((u) => /22000|99999/.test(u))).toEqual([]);
   expect(pedidos.filter((u) => u.includes('codigos.json'))).toHaveLength(1);
 });
