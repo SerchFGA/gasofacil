@@ -20,6 +20,9 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   await expect(main).toContainText(/Google.*cookies/);
   // RF-014: la copia que deja el service worker de /favoritos/.
   await expect(main).toContainText('también guarda una copia de esa página');
+  // Estadísticas sin cookies, y dónde no van (RN-06).
+  await expect(main).toContainText('Cloudflare Web Analytics');
+  await expect(main).toContainText('No va en Cerca de mí ni en Mis gasolineras.');
   await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
   const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(lds.map((l) => JSON.parse(l)['@type'])).toContain('BreadcrumbList');
