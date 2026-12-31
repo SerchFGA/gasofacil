@@ -20,6 +20,18 @@ describe('avisos de las banderas', () => {
     expect(avisos('regular', null, null)).toEqual([]);
   });
 
+  it('el corto lleva ⚠ si y solo si pone en duda el dato: «Tu ahorro» se fía de eso', () => {
+    const mediana = { mediana: 4000, n: 100 };
+    const todos = avisosPrecio(
+      'regular',
+      { centavos: 2400, banderas: 'SALTO_BRUSCO,SOBRE_TOPE' },
+      'PREMIUM_MENOR_REGULAR',
+      mediana,
+    ).concat(avisos('regular', 'FUERA_DE_RANGO', ''));
+    expect(todos).toHaveLength(5);
+    for (const a of todos) expect(a.corto.startsWith('⚠'), a.corto).toBe(a.duda);
+  });
+
   it('cada bandera de precio de la ingesta tiene su aviso', () => {
     for (const b of ['FUERA_DE_RANGO', 'SALTO_BRUSCO', 'SOBRE_TOPE']) {
       const a = avisos('regular', b, '');

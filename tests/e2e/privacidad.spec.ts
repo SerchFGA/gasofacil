@@ -1,6 +1,7 @@
 // T-012 (RF-012): aviso de privacidad y ads.txt, lo que AdSense pide antes de revisar el sitio.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import parametros from '../../config/parametros.json' with { type: 'json' };
 
 test('del pie de página al aviso, con responsable, contacto y cookies de anuncios', async ({
   page,
@@ -27,6 +28,13 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   await expect(main).toContainText('la fecha del último aviso');
   await expect(main).toContainText('apaga los avisos en Mis gasolineras');
   await expect(main).toContainText('Google, Mozilla, Apple o Microsoft');
+  // Para qué se usan, para qué no, y lo que queda en el teléfono (planeación 08).
+  await expect(main).toContainText('tu navegador guarda ahí la dirección de avisos y sus claves');
+  await expect(main).toContainText('contar cuántos navegadores tienen avisos');
+  await expect(main).toContainText(`grupos de ${parametros.TOTALES_MIN_PERSONAS} o más`);
+  await expect(main).toContainText('registro técnico de cada envío');
+  await expect(main).toContainText('No la usamos para anuncios');
+  await expect(main).toContainText('No pedimos datos personales sensibles');
   await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
   const lds = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(lds.map((l) => JSON.parse(l)['@type'])).toContain('BreadcrumbList');

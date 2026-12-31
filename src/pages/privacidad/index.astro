@@ -51,8 +51,10 @@ const CORREO = 'contacto@gasofacil.mx';
       teléfono pide los precios de los municipios donde están, así que nuestro servidor recibe qué
       municipios se pidieron, no qué gasolineras guardaste. Para que abra sin internet, tu navegador
       también guarda una copia de esa página y de sus archivos, sin tus gasolineras ni sus precios.
-      Lo borras todo al eliminar los datos del sitio en tu navegador; si tienes activos los avisos,
-      apágalos antes.
+      Si activas los avisos, tu navegador guarda ahí la dirección de avisos y sus claves, para poder
+      cambiarlos o apagarlos. Si los apagas sin internet, las conserva hasta que podamos borrar tus
+      datos del servidor. Lo borras todo al eliminar los datos del sitio en tu navegador; si tienes
+      activos los avisos, apágalos antes.
     </p>
 
     <h2 id="avisos">Avisos de precio</h2>
@@ -61,11 +63,27 @@ const CORREO = 'contacto@gasofacil.mx';
       <a href="/favoritos/">Mis gasolineras</a>. Para mandarlos guardamos en nuestro servidor, en
       Cloudflare: la dirección de avisos que crea tu navegador y sus claves de cifrado, qué
       gasolineras sigues, tu combustible, la fecha del último aviso y dos datos para controlar el
-      envío (hasta qué carga de precios revisamos y cuántas veces falló). Esa lista puede decir por
-      dónde andas, así que la usamos solo para avisarte cuando baja un precio, máximo una vez por
-      cada día de precios. Al activarlos te llega un aviso de confirmación, y otra vez si hay que
-      volver a darlos de alta. No guardamos ahí tu nombre, tu correo, tu dirección IP ni tu
-      ubicación.
+      envío (hasta qué carga de precios revisamos y cuántas veces falló). No guardamos ahí tu
+      nombre, tu correo, tu dirección IP ni tu ubicación. No pedimos datos personales sensibles.
+    </p>
+    <p>Esa lista puede decir por dónde andas, así que solo la usamos para dos cosas:</p>
+    <ul>
+      <li>
+        Avisarte cuando baja un precio, máximo una vez por cada día de precios. Lo autorizas al
+        activar los avisos. En ese momento te llega uno de confirmación, y otra vez si hay que
+        volver a darlos de alta.
+      </li>
+      <li>
+        Saber dónde interesa más el servicio: contar cuántos navegadores tienen avisos, en total y
+        por municipio. Por municipio solo vemos grupos de {parametros.TOTALES_MIN_PERSONAS} o más,
+        que no identifican a nadie. El total del país, sin importar su tamaño, también queda en el
+        registro técnico de cada envío. Si no quieres entrar en esa cuenta, deja los avisos
+        apagados.
+      </li>
+    </ul>
+    <p>
+      No la usamos para anuncios ni para armar un perfil tuyo, y no se la damos a gasolineras,
+      marcas ni anunciantes.
     </p>
     <p>
       El aviso viaja cifrado por el servicio de tu navegador (Google, Mozilla, Apple o Microsoft):

@@ -131,6 +131,38 @@ export function textoCambio(p: PrecioFavorito): string | null {
   return `${centavos < antes ? 'Bajó' : 'Subió'} ${pesos(Math.abs(centavos - antes))} contra el dato anterior`;
 }
 
+export interface Ahorro {
+  barata: Favorito;
+  cara: Favorito;
+  /** Diferencia por litro, en centavos. */
+  centavos: number;
+  fecha: string;
+}
+
+/**
+ * Cuánto se paga de menos en la más barata que en la más cara de las guardadas. Solo entre precios
+ * del mismo día (el más reciente) y sin dudas: un dato malo prometería un ahorro que no existe
+ * (RN-02). Los avisos que ponen en duda llevan ⚠; «Arriba del tope» es un precio cierto.
+ */
+export function ahorro(favoritos: Favorito[], producto: Producto): Ahorro | null {
+  const sirven = favoritos.filter((f) => {
+    const p = f.precios[producto];
+    return p && !p[1] && !p[2].some((a) => a.startsWith('⚠')) && !f.fuera && f.fecha;
+  });
+  const fecha = sirven
+    .map((f) => f.fecha!)
+    .sort()
+    .at(-1);
+  if (!fecha) return null;
+  const lista = ordenar(
+    sirven.filter((f) => f.fecha === fecha),
+    producto,
+  );
+  const [barata, cara] = [lista[0]!, lista.at(-1)!];
+  const centavos = cara.precios[producto]![0] - barata.precios[producto]![0];
+  return centavos > 0 ? { barata, cara, centavos, fecha } : null;
+}
+
 /** De la más barata a la más cara; las dudosas, sin ese combustible o fuera, al final. */
 export function ordenar(favoritos: Favorito[], producto: Producto): Favorito[] {
   const peso = (f: Favorito) => {

@@ -343,3 +343,48 @@ test('la página no manda que la gasolinera viene de la lista guardada (RN-06)',
   // Lo que leería la estadística en la página de destino (ADR-20).
   expect(await page.evaluate(() => document.referrer)).toBe('');
 });
+
+test('tu ahorro compara las guardadas en el teléfono, con sus litros y combustible', async ({
+  page,
+}) => {
+  await guardada(page);
+  await page.goto('/favoritos/');
+  const ahorro = page.locator('[data-ahorro]');
+  await expect(page.locator('[data-lista] li')).toContainText('Igual que el dato anterior');
+  await expect(ahorro).toBeHidden(); // Con una sola no hay qué comparar.
+
+  await page.evaluate(() => {
+    const [f] = JSON.parse(localStorage.getItem('gasofacil:favoritos')!);
+    const otra = {
+      ...f,
+      id: 'pl-1-x',
+      nombre: 'Calle Inventada',
+      ruta: f.ruta.replace('9001', '1'),
+    };
+    localStorage.setItem('gasofacil:favoritos', JSON.stringify([f, otra]));
+    localStorage.setItem('gasofacil:litros', '50');
+  });
+  await page.route(`**${DATOS}`, async (r) => {
+    const d = await (await r.fetch()).json();
+    const e = d.estaciones.find((x: { id: string }) => x.id.startsWith('pl-9001-'));
+    e.precios = { regular: [2300, 0, [], 2300], diesel: [2600, 0, [], 2600] };
+    const precios = { regular: [2350, 0, [], 2350], diesel: [2600, 0, [], 2600] };
+    d.estaciones.push({ ...e, id: 'pl-1-x', nombre: 'Calle Inventada', precios });
+    await r.fulfill({ json: d });
+  });
+  const pedidos: string[] = [];
+  page.on('request', (r) => r.method() !== 'GET' && pedidos.push(r.url()));
+  await page.reload();
+  await expect(ahorro).toContainText('$25.00 menos');
+  await expect(ahorro).toContainText('50 litros de regular');
+  await expect(ahorro).toContainText('Calle Inventada');
+  await expect(ahorro).toContainText('23 de diciembre de 2026');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Diésel' }).click();
+  await expect(ahorro).toBeHidden(); // Mismo precio: no hay ahorro que decir.
+  await page.getByRole('button', { name: 'Regular' }).click();
+  await expect(ahorro).toBeVisible();
+  await page.getByRole('button', { name: 'Guardada: Calle Inventada' }).click();
+  await expect(ahorro).toBeHidden(); // La recién quitada ya no cuenta.
+  expect(pedidos).toEqual([]);
+});
