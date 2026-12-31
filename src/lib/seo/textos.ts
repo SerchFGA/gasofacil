@@ -136,3 +136,10 @@ export const TITULO_FUENTES = `De dónde salen los precios de la gasolina${MARCA
 
 export const DESCRIPCION_FUENTES =
   'Los precios son los que cada gasolinera reporta a la Comisión Nacional de Energía. Cómo los revisamos, cómo sale cada promedio y qué significa cada aviso.';
+
+export const TITULO_PRECIO_2027 = `Precio de la gasolina en 2027: impuesto y promedio${MARCA}`;
+
+export const descripcionPrecio2027 = (centavos: number | undefined, fecha: string | null) =>
+  centavos !== undefined && fecha
+    ? `La regular promedia ${pesos(centavos)} al ${fechaLarga(fecha)}. Cuánto sube el impuesto en 2027, hasta cuándo sigue el tope y cómo va el precio cada día.`
+    : 'Cuánto sube el impuesto a la gasolina y al diésel en 2027, hasta cuándo sigue el tope y cómo va el precio promedio cada día.';

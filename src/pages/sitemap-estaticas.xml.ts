@@ -1,4 +1,4 @@
-// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, las fuentes, el aviso de privacidad, las marcas y
+// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, el precio en 2027, las fuentes, el aviso de privacidad, las marcas y
 // las guías de facturación, con la fecha en que se verificó cada una.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
@@ -28,6 +28,7 @@ export const GET: APIRoute = (contexto) =>
         { ruta: '/' },
         { ruta: '/cerca/' },
         { ruta: '/calculadora/' },
+        { ruta: '/precio-gasolina-2027/' },
         { ruta: '/fuentes/' },
         { ruta: '/facturacion/', cambio: ultima },
         ...guias,

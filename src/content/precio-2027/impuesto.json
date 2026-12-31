@@ -1,0 +1,22 @@
+{
+  "$comentario": "IEPS por litro que se paga en cada periodo, en diezmilésimas de peso (65392 = $6.5392), tal como sale en el Diario Oficial. Hacienda publica un acuerdo nuevo por periodo: se agrega al final, sin borrar los anteriores. Para leerlo: https://sidof.segob.gob.mx/dof/sidof/notas/nota/{nota}.",
+  "verificado_el": "2026-12-31",
+  "periodos": [
+    {
+      "desde": "2026-12-26",
+      "hasta": "2026-12-31",
+      "acuerdo": "194/2026",
+      "nota": 5808905,
+      "cuota": { "regular": 65392, "premium": 56579, "diesel": 38936 },
+      "estimulo": { "regular": 1609, "premium": 0, "diesel": 34698 }
+    },
+    {
+      "desde": "2027-01-01",
+      "hasta": "2027-01-08",
+      "acuerdo": "198/2026",
+      "nota": 5809986,
+      "cuota": { "regular": 69593, "premium": 58768, "diesel": 50520 },
+      "estimulo": { "regular": 0, "premium": 0, "diesel": 25963 }
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+---
+// El precio de la gasolina en 2027 (T-017, RF-016): el impuesto que cambia con cada acuerdo de
+// Hacienda, el tope y el promedio de cada día. Las cuotas viven en src/content/precio-2027/ con el
+// acuerdo del que salen; el tope, en config/parametros.json.
+import Datos from '../layouts/Datos.astro';
+import FuenteCNE from '../components/ui/FuenteCNE.astro';
+import Tendencia from '../components/ui/Tendencia.astro';
+import impuesto from '../content/precio-2027/impuesto.json';
+import parametros from '../../config/parametros.json';
+import {
+  leerEntidades,
+  leerFechaDato,
+  leerPaisHasta,
+  leerPromedioEstados,
+  leerPromedioPais,
+  leerTendencia,
+} from '../lib/datos/consultas';
+import { baseDatos, cachear } from '../lib/datos/entorno';
+import {
+  cambioDelAno,
+  centavosDe,
+  estadoPeriodo,
+  hoyEnMexico,
+  periodoReciente,
+  ultimoDe2026,
+} from '../lib/precio-2027';
+import { fechaLarga, pesos } from '../lib/presentacion';
+import { articuloLd, preguntasLd } from '../lib/seo/jsonld';
+import { descripcionPrecio2027, TITULO_PRECIO_2027 } from '../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [entidades, fecha, pais, porEstado, tendencia, cierre] = await Promise.all([
+  leerEntidades(db),
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  leerPromedioEstados(db),
+  leerTendencia(db, 'pais', 'MX', 'regular'),
+  leerPaisHasta(db, '2026-12-31'),
+]);
+cachear(Astro, []);
+
+const ruta = '/precio-gasolina-2027/';
+const h1 = 'Precio de la gasolina en 2027';
+const NOMBRES = { regular: 'Regular (Magna)', premium: 'Premium', diesel: 'Diésel' } as const;
+const PRODUCTOS = ['regular', 'premium', 'diesel'] as const;
+const enPesos = (p: number) => pesos(Math.round(p * 100));
+const signo = (c: number) => (c === 0 ? 'Sin cambio' : `${c > 0 ? '+' : '-'}${pesos(Math.abs(c))}`);
+
+const antes = ultimoDe2026();
+const ahora = periodoReciente();
+const nota = (n: number) => `https://sidof.segob.gob.mx/notas/${n}`;
+const rango = (p: { desde: string; hasta: string }) => {
+  const [a, b] = [fechaLarga(p.desde), fechaLarga(p.hasta)];
+  const mes = (f: string) => f.split(' de ').slice(1).join(' de ');
+  return mes(a) === mes(b) ? `${a.split(' ')[0]} al ${b}` : `${a} al ${b}`;
+};
+const estado = estadoPeriodo(ahora, hoyEnMexico(new Date()));
+const filas = PRODUCTOS.map((p) => ({
+  producto: p,
+  antes: centavosDe(antes.cuota[p]),
+  ahora: centavosDe(ahora.cuota[p]),
+  cambio: centavosDe(ahora.cuota[p] - antes.cuota[p]),
+  apoyo: centavosDe(ahora.estimulo[p]),
+}));
+const conApoyo = filas.filter((f) => f.apoyo > 0);
+
+const cambios = cambioDelAno(cierre.promedio, pais, fecha);
+const orden = entidades
+  .flatMap((e) => {
+    const c = porEstado[e.cve]?.regular;
+    return c === undefined ? [] : [{ ...e, centavos: c }];
+  })
+  .sort((a, b) => a.centavos - b.centavos);
+// Con menos de seis se repetirían los mismos en las dos listas.
+const extremos = orden.length >= 6 ? [orden.slice(0, 3), orden.slice(-3).reverse()] : [];
+
+const TOPE = `${enPesos(parametros.TOPE_REGULAR)} la regular y ${enPesos(parametros.TOPE_DIESEL)} el diésel`;
+const preguntas = [
+  {
+    p: '¿Sube la gasolina el 1 de enero de 2027?',
+    r: 'Sube el impuesto que paga cada litro, pero el precio de la bomba no cambia solo por eso: cada gasolinera pone el suyo. Compara el de hoy con el del cierre de 2026 en esta página.',
+  },
+  {
+    p: '¿Hay un precio máximo en 2027?',
+    r: `Hay un acuerdo entre el gobierno y la mayoría de los gasolineros para vender por debajo de ${TOPE}. En agosto de 2026 acordaron renovarlo seis meses más. No es una ley: algunas gasolineras venden más caro. La premium no entra.`,
+  },
+  {
+    p: '¿Por qué el impuesto cambia durante el año?',
+    r: 'Hacienda fija una cuota para todo el año y puede descontarle una parte, que se llama estímulo. Ese descuento lo publica por periodos cortos en el Diario Oficial, así que lo que se paga de impuesto puede subir o bajar.',
+  },
+];
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0, 10);
+---
+
+<Datos
+  titulo={TITULO_PRECIO_2027}
+  descripcion={descripcionPrecio2027(pais.regular, fecha)}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Precio en 2027', ruta },
+  ]}
+  ld={[articuloLd({ sitio, ruta, titulo: h1, fecha: actualizado }), preguntasLd(preguntas)]}
+>
+  <article class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">{h1}</h1>
+      {pais.regular !== undefined && fecha ? (
+        <>
+          <p class="precio total">{pesos(pais.regular)}</p>
+          <p>Promedio de la regular en México, por litro.</p>
+          <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>
+        </>
+      ) : (
+        <p>Qué cambia en el impuesto y hasta cuándo sigue el tope.</p>
+      )}
+    </section>
+
+    {cambios.length > 0 && (
+      <section class="tarjeta" aria-labelledby="ano">
+        <h2 id="ano">Cuánto ha cambiado en el año</h2>
+        <table>
+          <caption>{`Promedio nacional por litro. Cierre de 2026: ${fechaLarga(cierre.fecha!)}.`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Combustible</th>
+              <th scope="col">Cierre 2026</th>
+              <th scope="col">Hoy</th>
+              <th scope="col">Cambio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cambios.map((c) => (
+              <tr>
+                <th scope="row">{NOMBRES[c.producto]}</th>
+                <td>{pesos(c.cierre)}</td>
+                <td>{pesos(c.hoy)}</td>
+                <td>{signo(c.cambio)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )}
+
+    <section class="tarjeta" aria-labelledby="impuesto">
+      <h2 id="impuesto">Cuánto sube el impuesto</h2>
+      <p>
+        Cada litro paga un impuesto federal, el IEPS, que ya viene dentro del precio. Esto se paga
+        del {rango(ahora)}, contra la última semana de 2026.
+      </p>
+      <table data-impuesto>
+        <caption>IEPS por litro, ya con el descuento de Hacienda y antes de IVA.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Combustible</th>
+            <th scope="col">Antes</th>
+            <th scope="col">Ahora</th>
+            <th scope="col">Cambio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((f) => (
+            <tr>
+              <th scope="row">{NOMBRES[f.producto]}</th>
+              <td>{pesos(f.antes)}</td>
+              <td>{pesos(f.ahora)}</td>
+              <td>{signo(f.cambio)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {estado === 'terminado' && (
+        <p class="aviso">
+          <strong>Ese periodo ya terminó.</strong> Es el último que revisamos: Hacienda pudo
+          publicar otro descuento desde entonces.
+        </p>
+      )}
+      <p>
+        {conApoyo.length === 0
+          ? 'En ese periodo ningún combustible lleva descuento.'
+          : `En ese periodo solo lleva descuento: ${conApoyo
+              .map((f) => `${NOMBRES[f.producto].toLowerCase()}, ${pesos(f.apoyo)} por litro`)
+              .join('; ')}.`}{' '}
+        Que suba el impuesto no quiere decir que la bomba suba lo mismo: cada gasolinera pone su
+        precio.
+      </p>
+      <p class="nota">
+        Fuente: Diario Oficial de la Federación, acuerdos{' '}
+        <a href={nota(antes.nota)} rel="noopener">
+          {antes.acuerdo}
+        </a>{' '}
+        y{' '}
+        <a href={nota(ahora.nota)} rel="noopener">
+          {ahora.acuerdo}
+        </a>
+        ; cuota de todo el año, en el{' '}
+        <a href={nota(5808625)} rel="noopener">
+          189/2026
+        </a>
+        . Leídos el {fechaLarga(impuesto.verificado_el)}. Redondeado a centavos.
+      </p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="tope">
+      <h2 id="tope">Hasta cuándo sigue el tope</h2>
+      <p>
+        El gobierno y la mayoría de los gasolineros tienen un acuerdo para vender por debajo de{' '}
+        {TOPE}. El 20 de agosto de 2026 anunciaron que lo renovarían por seis meses más. La premium
+        no entra, y no todas lo cumplen: en la página de cada gasolinera te avisamos si está arriba
+        del tope.
+      </p>
+      <p class="nota">
+        Fuente:{' '}
+        <a
+          href="https://www.gob.mx/sener/articulos/gobierno-y-sector-gasolinero-acuerdan-renovar-por-seis-meses-mas-la-estrategia-nacional-para-estabilizar-precio-de-gasolina-regular-y-diesel"
+          rel="noopener"
+        >
+          Secretaría de Energía, 20 de agosto de 2026
+        </a>
+        .
+      </p>
+    </section>
+
+    <Tendencia titulo="Promedio de la regular, día por día" puntos={tendencia} />
+
+    {extremos.length > 0 && (
+      <section class="tarjeta" aria-labelledby="estados">
+        <h2 id="estados">Dónde está más barata y más cara</h2>
+        <div class="extremos">
+          {extremos.map((lista, i) => (
+            <div>
+              <h3>{i === 0 ? 'Más barata' : 'Más cara'}</h3>
+              <ul>
+                {lista.map((e) => (
+                  <li>
+                    <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a>
+                    <span class="precio">{pesos(e.centavos)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p class="nota">Promedio de la regular en cada estado.</p>
+      </section>
+    )}
+
+    <section class="tarjeta" aria-labelledby="preguntas">
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      {preguntas.map((q) => (
+        <>
+          <h3>{q.p}</h3>
+          <p>{q.r}</p>
+        </>
+      ))}
+    </section>
+
+    <p class="sigue">
+      <a href="/calculadora/">Calcula cuánto cuesta llenar tu tanque</a>
+    </p>
+    <FuenteCNE fecha={fecha ?? ''} />
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .total {
+    margin: var(--espacio-2) 0;
+    font-size: clamp(2.75rem, 2.2rem + 3vw, 4rem);
+    line-height: 1.1;
+  }
+  .fecha {
+    margin-top: var(--espacio-2);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .tarjeta {
+    padding: var(--espacio-4);
+  }
+  .tarjeta > * + * {
+    margin-top: var(--espacio-3);
+  }
+  h3 {
+    margin: var(--espacio-4) 0 var(--espacio-1);
+    font-size: 1rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  caption {
+    padding-bottom: var(--espacio-2);
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+    text-align: left;
+  }
+  th,
+  td {
+    padding: var(--espacio-2) 0 var(--espacio-2) var(--espacio-2);
+    border-top: 1px solid var(--color-borde);
+    text-align: right;
+  }
+  th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  thead th {
+    border-top: 0;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  td:last-child {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .extremos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0 var(--espacio-6);
+  }
+  .extremos ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .extremos li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    border-top: 1px solid var(--color-borde);
+  }
+  .extremos a,
+  .sigue a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

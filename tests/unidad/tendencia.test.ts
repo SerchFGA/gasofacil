@@ -9,6 +9,7 @@ import {
   leerLugares,
   leerPromedioEstados,
   leerPromedioPais,
+  leerPaisHasta,
   leerTendencia,
 } from '../../src/lib/datos/consultas';
 import { posicionesDiarias, resumenTendencia, trazoDiario } from '../../src/lib/grafica';
@@ -121,6 +122,18 @@ describe('lectura de los agregados', () => {
     agregado('estado', '01', 'regular', '2026-12-29', null);
     agregado('estado', '01', 'regular', '2026-12-30', 2400);
     expect(await leerTendencia(db(), 'estado', '01', 'regular')).toHaveLength(1);
+  });
+
+  it('el cierre del año es el último día con dato hasta la fecha pedida', async () => {
+    expect(await leerPaisHasta(db(), '2026-12-31')).toEqual({ fecha: null, promedio: {} });
+    agregado('pais', 'MX', 'regular', '2026-12-29', 2390);
+    agregado('pais', 'MX', 'regular', '2026-12-30', 2395);
+    agregado('pais', 'MX', 'diesel', '2026-12-30', 2700);
+    agregado('pais', 'MX', 'regular', '2027-01-02', 2500);
+    expect(await leerPaisHasta(db(), '2026-12-31')).toEqual({
+      fecha: '2026-12-30',
+      promedio: { regular: 2395, diesel: 2700 },
+    });
   });
 
   it('el promedio del país es el de la fecha del dato; uno viejo no se muestra como actual', async () => {
