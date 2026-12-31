@@ -16,6 +16,7 @@ import {
   completarFicha,
   leerEstacionFicha,
   leerFechaDato,
+  leerTendencia,
   type Producto,
 } from '../../../../lib/datos/consultas';
 import {
@@ -37,6 +38,7 @@ import {
   semaforo,
 } from '../../../../lib/presentacion';
 import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
+import { resumenEstacion } from '../../../../lib/resumen';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
 import { rutaFicha, segmentoPermiso, separarSegmentoFicha } from '../../../../lib/seo/urls';
@@ -77,7 +79,11 @@ const ruta = rutaFicha({
   permiso: e.permiso,
 });
 if (Astro.url.pathname !== ruta) return Astro.redirect(ruta, 301);
-const [ficha, fechaDato] = await Promise.all([completarFicha(db, base), leerFechaDato(db)]);
+const [ficha, fechaDato, tendencia] = await Promise.all([
+  completarFicha(db, base),
+  leerFechaDato(db),
+  leerTendencia(db, 'municipio', `${base.estado.cve}${base.municipio.cve}`, 'regular'),
+]);
 
 cachear(Astro, [
   `est:${e.place_id}`,
@@ -193,6 +199,22 @@ const tramosPor = (p: Producto) => {
 const historiales = ORDEN.map((p) => ({ p, tramos: tramosPor(p) })).filter(
   (h) => h.tramos.length > 0,
 );
+// Frases propias de esta estación. Un precio con duda no entra: aquí no cabe su aviso (RN-02).
+const resumen = resumenEstacion({
+  municipio: mun,
+  fecha: fecha.slice(0, 10),
+  tramos: regular && !conDuda(regular) ? tramosPor('regular') : [],
+  promedios: promedioMunicipal('regular') === null ? [] : tendencia,
+  hoy: precios.flatMap((p) => {
+    const promedio = promedioMunicipal(p.producto);
+    return p.producto === 'regular' || promedio === null || conDuda(p)
+      ? []
+      : [{ producto: p.producto, centavos: p.centavos, promedio }];
+  }),
+  min: MIN,
+  max: MAX,
+  minDias: parametros.RESUMEN_MIN_DIAS,
+});
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 
 const direccion = [
@@ -383,6 +405,17 @@ const ld = [
         </section>
       )}
 
+      {resumen.length > 0 && (
+        <section aria-labelledby="resumen">
+          <h2 id="resumen">Cómo han estado sus precios</h2>
+          <ul class="tarjeta resumen">
+            {resumen.map((frase) => (
+              <li>{frase}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {historiales.length > 0 && (
         <section aria-labelledby="historial">
           <h2 id="historial">Historial de precios</h2>
@@ -509,6 +542,12 @@ const ld = [
   }
   .ahorro {
     margin: 0 0 var(--espacio-3);
+  }
+  .resumen {
+    display: grid;
+    gap: var(--espacio-3);
+    margin: 0;
+    list-style: none;
   }
   .historiales {
     display: grid;
