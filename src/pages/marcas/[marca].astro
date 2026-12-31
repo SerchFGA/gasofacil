@@ -1,0 +1,372 @@
+---
+// Página de marca (RF-013): el promedio de las estaciones que se identificaron con ella, por estado
+// contra el promedio de ese estado, y las más baratas. Nunca «las estaciones de X»: son las que se
+// pudieron identificar.
+import { getEntry } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import FuenteDenue from '../../components/ui/FuenteDenue.astro';
+import FuenteMarca from '../../components/ui/FuenteMarca.astro';
+import ListaEstaciones from '../../components/ui/ListaEstaciones.astro';
+import parametros from '../../../config/parametros.json';
+import { avisosPrecio, esAtipicoBajo } from '../../lib/banderas';
+import {
+  leerEstacionesMarca,
+  leerFechaDato,
+  leerMedianas,
+  leerPais,
+  leerPromedioEstados,
+  type Producto,
+} from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { nombreMostrado } from '../../lib/datos/nombre';
+import { EDICION_DENUE, MARCAS } from '../../lib/marcas/marcas';
+import { resumenMarca } from '../../lib/marcas/resumen';
+import { deCuantas, estaciones, fechaLarga, pesos, semaforo } from '../../lib/presentacion';
+import { descripcionMarca, tituloMarca } from '../../lib/seo/textos';
+import { rutaFicha } from '../../lib/seo/urls';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+const marca = MARCAS.find((m) => m.id === Astro.params.marca);
+if (!marca) return Astro.rewrite('/404');
+
+const db = baseDatos();
+const [activas, pais, porEstado, fechaDato, guia] = await Promise.all([
+  leerEstacionesMarca(db, marca.permisos),
+  leerPais(db),
+  leerPromedioEstados(db),
+  leerFechaDato(db),
+  getEntry('facturacion', marca.id),
+]);
+cachear(Astro, []);
+const { promedios, estados, baratas } = resumenMarca(activas, {
+  minEstado: parametros.ATIPICO_MIN_ESTACIONES,
+  baratas: parametros.MARCA_MAX_LISTA,
+});
+const medianas = await leerMedianas(
+  db,
+  baratas.map((b) => b.cvegeo),
+  ['regular'],
+);
+const filas = baratas.map((b) => {
+  const nombre = nombreMostrado({
+    tipoVial: b.tipo_vial,
+    calle: b.calle,
+    numero: b.numero,
+    permiso: b.permiso,
+  });
+  const precio = { centavos: b.regular!, banderas: b.regular_banderas };
+  const mediana = medianas[b.cvegeo]?.regular;
+  return {
+    nombre,
+    ruta: rutaFicha({
+      estado: b.estado_slug,
+      municipio: b.municipio_slug,
+      nombre,
+      permiso: b.permiso,
+    }),
+    detalle: `${b.municipio}, ${b.estado}`,
+    centavos: b.regular,
+    dudoso: false,
+    avisos: avisosPrecio('regular', precio, b.estacion_banderas, mediana).map((a) => a.corto),
+    semaforo: esAtipicoBajo(precio, mediana)
+      ? null
+      : semaforo(b.regular!, porEstado[b.cve_ent]?.regular ?? null, parametros.SEMAFORO_PCT),
+  };
+});
+const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
+const ORDEN: Producto[] = ['regular', 'premium', 'diesel'];
+const conPromedio = estados.filter((e) => e.promedio !== null);
+const sinPromedio = estados.filter((e) => e.promedio === null);
+const contra = (propio: number, otro: number) =>
+  propio === otro
+    ? 'Igual que el estado'
+    : `${pesos(Math.abs(propio - otro))} ${propio < otro ? 'menos' : 'más'} que el estado`;
+const fecha = fechaDato ?? '';
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const conCalle = baratas.filter((b) => b.calle);
+const edicionCalles =
+  conCalle
+    .map((b) => b.dir_edicion)
+    .sort()
+    .at(-1) ?? null;
+const ld = filas.length
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: `Las más baratas identificadas como ${marca.nombre}`,
+        itemListElement: filas.map((f, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: f.nombre,
+          url: new URL(f.ruta, sitio).toString(),
+        })),
+      },
+    ]
+  : [];
+---
+
+<Datos
+  titulo={tituloMarca(marca.nombre)}
+  descripcion={descripcionMarca({
+    marca: marca.nombre,
+    n: activas.length,
+    promedio: promedios.regular?.centavos ?? null,
+    fecha,
+  })}
+  indexar={parametros.SITIO_INDEXABLE && promedios.regular !== undefined}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Marcas', ruta: '/marcas/' },
+    { nombre: marca.nombre, ruta: marca.ruta },
+  ]}
+  ld={ld}
+>
+  <div class="rejilla">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Gasolineras {marca.nombre}</h1>
+      <p class="sub">
+        {estaciones(activas.length)} que identificamos como {marca.nombre}. Puede haber más.
+      </p>
+      {ORDEN.some((p) => promedios[p]) ? (
+        <dl>
+          {ORDEN.map(
+            (p) =>
+              promedios[p] && (
+                <div>
+                  <dt>
+                    <span data-combustible={p} class="combustible">
+                      {NOMBRES[p]}
+                    </span>
+                    <small>{deCuantas(promedios[p].n, p)}</small>
+                  </dt>
+                  <dd>
+                    <span class="precio">{pesos(promedios[p].centavos)}</span>
+                    {pais.promedio[p] !== undefined && (
+                      <small>En México, {pesos(pais.promedio[p])}</small>
+                    )}
+                  </dd>
+                </div>
+              ),
+          )}
+        </dl>
+      ) : (
+        <p>Hoy no hay precios suficientes para un promedio.</p>
+      )}
+      {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
+    </section>
+
+    <div class="principal">
+      {filas.length > 0 && (
+        <section aria-labelledby="baratas">
+          <h2 id="baratas">Las más baratas en regular</h2>
+          <ListaEstaciones filas={filas} producto="regular" />
+          <p class="nota">El color compara cada una con el promedio de su estado.</p>
+          {conCalle.length > 0 && <FuenteDenue edicion={edicionCalles} varias="Calles" />}
+        </section>
+      )}
+
+      {estados.length > 0 && (
+        <section aria-labelledby="estados">
+          <h2 id="estados">{marca.nombre} por estado</h2>
+          {conPromedio.length > 0 && (
+            <ul class="tarjeta estados">
+              {conPromedio.map((e) => {
+                const otro = porEstado[e.cve]?.regular;
+                return (
+                  <li>
+                    <span class="quien">
+                      <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a>
+                      <span class="dato">{estaciones(e.estaciones)}</span>
+                    </span>
+                    <span class="cuanto">
+                      <span class="precio">{pesos(e.promedio!)}</span>
+                      {otro !== undefined && <span class="dato">{contra(e.promedio!, otro)}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {sinPromedio.length > 0 && (
+            <p class="nota">
+              También identificamos en{' '}
+              {sinPromedio.map((e, i) => (
+                <Fragment>
+                  <a href={`/gasolineras/${e.slug}/`}>{e.nombre}</a> ({e.estaciones})
+                  {i < sinPromedio.length - 1 ? ', ' : ''}
+                </Fragment>
+              ))}
+              : son pocas para un promedio.
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+
+    <div class="aparte">
+      {guia && (
+        <p>
+          <a class="facturar" href={`/facturacion/${marca.id}/`}>
+            Cómo facturar en {marca.nombre}
+          </a>
+        </p>
+      )}
+      <nav aria-labelledby="otras">
+        <h2 id="otras">Otras marcas</h2>
+        <ul class="opciones">
+          {MARCAS.filter((m) => m.id !== marca.id).map((m) => (
+            <li>
+              <a href={m.ruta}>{m.nombre}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div>
+        <FuenteMarca edicion={EDICION_DENUE} />
+        <p class="nota">gasofacil no es parte de {marca.nombre}.</p>
+      </div>
+      <FuenteCNE fecha={fecha} />
+    </div>
+  </div>
+</Datos>
+
+<style>
+  .rejilla,
+  .principal,
+  .aparte {
+    display: grid;
+    gap: var(--espacio-5);
+    align-content: start;
+  }
+  .rejilla > *,
+  .principal > *,
+  .aparte > * {
+    min-width: 0;
+  }
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+  h2 {
+    margin: 0 0 var(--espacio-3);
+  }
+  .sub,
+  .fecha,
+  .placa small {
+    color: var(--color-placa-suave);
+  }
+  .sub {
+    margin: var(--espacio-1) 0 var(--espacio-4);
+  }
+  .fecha {
+    margin-top: var(--espacio-4);
+    font-size: var(--texto-menor);
+  }
+  dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    padding: var(--espacio-3) 0;
+  }
+  dl > div + div {
+    border-top: 1px solid var(--color-placa-linea);
+  }
+  dt {
+    font-weight: 700;
+  }
+  dd {
+    text-align: right;
+  }
+  small {
+    display: block;
+    font-size: var(--texto-menor);
+    font-weight: 400;
+  }
+  dd .precio {
+    font-size: 1.375rem;
+  }
+  dl > div:first-child .precio {
+    font-size: var(--texto-precio);
+    line-height: 1.1;
+  }
+  .facturar {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  .estados {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+  }
+  .estados li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    padding: var(--espacio-2) var(--espacio-4);
+  }
+  .estados li + li {
+    border-top: 1px solid var(--color-borde);
+  }
+  .quien,
+  .cuanto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .quien a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  .cuanto {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .cuanto .precio {
+    font-size: 1.25rem;
+  }
+  .dato,
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .nota {
+    margin-top: var(--espacio-3);
+  }
+  .nota a {
+    display: inline-block;
+    padding: var(--espacio-1) 0;
+  }
+  .opciones {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 60rem) {
+    .rejilla {
+      grid-template: 'placa principal' auto 'aparte principal' 1fr / 25rem 1fr;
+      gap: var(--espacio-5) var(--espacio-8);
+    }
+    .placa {
+      grid-area: placa;
+    }
+    .principal {
+      grid-area: principal;
+    }
+    .aparte {
+      grid-area: aparte;
+    }
+  }
+</style>

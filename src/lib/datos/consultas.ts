@@ -316,6 +316,40 @@ LEFT JOIN precios_actuales pd
 WHERE e.lat >= ?1 AND e.lat < ?1 + 1 AND e.lon >= ?2 AND e.lon < ?2 + 1 AND e.baja IS NULL
 ORDER BY e.place_id`,
 
+  // Las activas de una lista de permisos (arreglo JSON con los segmentos de la URL), por el índice de
+  // permiso: así se lee una marca (RF-013). Sin estado o municipio no hay ficha que enlazar.
+  estacionesMarca: `
+SELECT e.permiso, e.tipo_vial, e.calle, e.numero, e.dir_edicion, e.banderas AS estacion_banderas,
+       e.cve_ent, e.cve_ent || e.cve_mun AS cvegeo, en.nombre AS estado, en.slug AS estado_slug,
+       m.nombre AS municipio, m.slug AS municipio_slug,
+       p.centavos AS regular, p.banderas AS regular_banderas,
+       pp.centavos AS premium, pp.banderas AS premium_banderas,
+       pd.centavos AS diesel, pd.banderas AS diesel_banderas
+FROM json_each(?1) j
+CROSS JOIN estaciones_publicas e ON lower(replace(e.permiso, '/', '-')) = j.value
+JOIN entidades en ON en.cve_ent = e.cve_ent
+JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+LEFT JOIN precios_actuales p
+  ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VIGENTE}
+LEFT JOIN precios_actuales pp
+  ON pp.place_id = e.place_id AND pp.producto = 'premium' AND pp.ausente_desde IS NULL
+LEFT JOIN precios_actuales pd
+  ON pd.place_id = e.place_id AND pd.producto = 'diesel' AND pd.ausente_desde IS NULL
+WHERE e.baja IS NULL`,
+
+  // El promedio de la regular de varias marcas a la vez: pares [permiso, marca] en un arreglo JSON. Cuenta las
+  // mismas estaciones que la página de cada marca.
+  promedioMarcas: `
+SELECT json_extract(j.value, '$[1]') AS marca, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos,
+       COUNT(*) AS n
+FROM json_each(?1) j
+CROSS JOIN estaciones_ubicacion e
+  ON lower(replace(e.permiso, '/', '-')) = json_extract(j.value, '$[0]') AND e.baja IS NULL
+JOIN entidades en ON en.cve_ent = e.cve_ent
+JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
+CROSS JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VALIDO}
+GROUP BY 1`,
+
   // La mediana de varios municipios y combustibles (dos arreglos JSON), del último día con agregados
   // hasta la fecha del dato: si un día faltan, el aviso de precio atípico no desaparece. Una más
   // vieja que TENDENCIA_DIAS ya no sirve para juzgar. Por llave: una fila por municipio y combustible.
@@ -674,6 +708,51 @@ export async function leerZona(db: BaseDatos, lat: number, lon: number): Promise
     filas.flatMap((f) => f.cvegeo ?? []),
   );
   return { fecha, filas, medianas };
+}
+
+export interface EstacionMarca {
+  permiso: string;
+  tipo_vial: string | null;
+  calle: string | null;
+  numero: string | null;
+  dir_edicion: string | null;
+  estacion_banderas: string;
+  cve_ent: string;
+  cvegeo: string;
+  estado: string;
+  estado_slug: string;
+  municipio: string;
+  municipio_slug: string;
+  regular: number | null;
+  regular_banderas: string | null;
+  premium: number | null;
+  premium_banderas: string | null;
+  diesel: number | null;
+  diesel_banderas: string | null;
+}
+
+/** Las estaciones activas de una lista de permisos (segmentos de la URL). */
+export async function leerEstacionesMarca(
+  db: BaseDatos,
+  permisos: string[],
+): Promise<EstacionMarca[]> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.estacionesMarca)
+    .bind(JSON.stringify(permisos))
+    .all<EstacionMarca>();
+  return results;
+}
+
+/** Promedio de la regular de cada marca, por su id. */
+export async function leerPromedioMarcas(
+  db: BaseDatos,
+  marcas: { id: string; permisos: string[] }[],
+): Promise<Record<string, { centavos: number; n: number }>> {
+  const { results } = await db
+    .prepare(CONSULTAS_SITIO.promedioMarcas)
+    .bind(JSON.stringify(marcas.flatMap((m) => m.permisos.map((p) => [p, m.id]))))
+    .all<{ marca: string; centavos: number; n: number }>();
+  return Object.fromEntries(results.map(({ marca, ...p }) => [marca, p]));
 }
 
 /** Mediana y número de estaciones por combustible de cada municipio, por clave INEGI. */

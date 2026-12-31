@@ -1,8 +1,11 @@
-// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, las fuentes, el aviso de privacidad y
+// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, las fuentes, el aviso de privacidad, las marcas y
 // las guías de facturación, con la fecha en que se verificó cada una.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { leerPromedioMarcas } from '../lib/datos/consultas';
+import { baseDatos } from '../lib/datos/entorno';
 import { responderSitemap } from '../lib/datos/respuesta-sitemap';
+import { MARCAS } from '../lib/marcas/marcas';
 import { urlset } from '../lib/seo/sitemaps';
 import { AVISO_ACTUALIZADO } from '../lib/seo/textos';
 
@@ -18,6 +21,8 @@ export const GET: APIRoute = (contexto) =>
         .map((g) => g.cambio)
         .sort()
         .at(-1) ?? null;
+    // La misma regla que indexa la página: con promedio, que pide más de una estación con precio.
+    const promedios = await leerPromedioMarcas(baseDatos(), MARCAS);
     return urlset(
       [
         { ruta: '/' },
@@ -26,6 +31,8 @@ export const GET: APIRoute = (contexto) =>
         { ruta: '/fuentes/' },
         { ruta: '/facturacion/', cambio: ultima },
         ...guias,
+        { ruta: '/marcas/' },
+        ...MARCAS.filter((m) => (promedios[m.id]?.n ?? 0) > 1).map((m) => ({ ruta: m.ruta })),
         { ruta: '/privacidad/', cambio: AVISO_ACTUALIZADO },
       ],
       sitio,

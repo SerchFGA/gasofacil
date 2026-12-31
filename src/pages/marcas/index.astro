@@ -1,0 +1,171 @@
+---
+// Índice de marcas (RF-013): el promedio de la regular en las estaciones que se identificaron con
+// cada una. No es el de toda la marca, y la página lo dice.
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import FuenteMarca from '../../components/ui/FuenteMarca.astro';
+import parametros from '../../../config/parametros.json';
+import { leerFechaDato, leerPromedioMarcas, leerPromedioPais } from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { EDICION_DENUE, MARCAS } from '../../lib/marcas/marcas';
+import { deCuantas, fechaLarga, pesos } from '../../lib/presentacion';
+import { TITULO_MARCAS } from '../../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [promedios, pais, fechaDato] = await Promise.all([
+  leerPromedioMarcas(db, MARCAS),
+  leerPromedioPais(db),
+  leerFechaDato(db),
+]);
+cachear(Astro, []);
+const fecha = fechaDato ?? '';
+// Con pocas estaciones con precio, el promedio diría más de ellas que de la marca.
+const filas = MARCAS.map((m) => {
+  const p = promedios[m.id];
+  return { ...m, promedio: p && p.n >= parametros.ATIPICO_MIN_ESTACIONES ? p : null };
+});
+---
+
+<Datos
+  titulo={TITULO_MARCAS}
+  descripcion={`Precio promedio de la regular en gasolineras identificadas como ${MARCAS.slice(0, 4)
+    .map((m) => m.nombre)
+    .join(
+      ', ',
+    )} y más.${fecha ? ` Dato de la CNE del ${fechaLarga(fecha)}.` : ''} Por estado y con las más baratas.`}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Marcas', ruta: '/marcas/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Precios por marca</h1>
+      <p class="sub">El promedio de la regular en las gasolineras que identificamos de cada una.</p>
+      {pais.regular !== undefined && (
+        <p class="pais">
+          <span>Promedio en México</span>
+          <strong class="precio">{pesos(pais.regular)}</strong>
+        </p>
+      )}
+      {fecha && <p class="fecha">Dato de la CNE del {fechaLarga(fecha)}</p>}
+    </section>
+
+    <ul class="tarjeta marcas">
+      {filas.map((m) => (
+        <li>
+          <span class="quien">
+            <a href={m.ruta}>{m.nombre}</a>
+            {m.promedio && <span class="dato">{deCuantas(m.promedio.n, 'regular')}</span>}
+          </span>
+          {m.promedio ? (
+            <span class="precio">{pesos(m.promedio.centavos)}</span>
+          ) : (
+            <span class="dato">Pocos precios hoy</span>
+          )}
+        </li>
+      ))}
+    </ul>
+
+    <div>
+      <p class="nota">
+        Una marca puede tener más gasolineras en estados caros o baratos, así que un promedio menor
+        no quiere decir que sea más barata donde tú cargas. En cada marca está por estado.
+      </p>
+      <FuenteMarca edicion={EDICION_DENUE} />
+    </div>
+    <FuenteCNE fecha={fecha} />
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .sub,
+  .fecha {
+    color: var(--color-placa-suave);
+  }
+  .sub {
+    margin-top: var(--espacio-1);
+  }
+  .fecha {
+    margin-top: var(--espacio-3);
+    font-size: var(--texto-menor);
+  }
+  .pais {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    margin-top: var(--espacio-4);
+    font-weight: 600;
+  }
+  .pais .precio {
+    font-size: var(--texto-precio);
+    line-height: 1.1;
+  }
+  .marcas {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+  }
+  .marcas li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: 68px;
+    padding: var(--espacio-3) var(--espacio-4);
+  }
+  .marcas li + li {
+    border-top: 1px solid var(--color-borde);
+  }
+  .marcas li:hover {
+    background: var(--color-fondo);
+  }
+  .quien {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .quien a {
+    color: var(--color-texto);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .quien a::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+  .quien a:focus-visible {
+    outline: none;
+  }
+  .quien a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: -3px;
+  }
+  .dato {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .marcas .precio {
+    font-size: 1.375rem;
+  }
+</style>

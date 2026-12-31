@@ -1,0 +1,23 @@
+---
+// De dónde sale la marca (RF-013, RN-09): la asociación la hizo gasofacil, no la marca ni el INEGI.
+import { edicionDenue } from '../../lib/presentacion';
+
+interface Props {
+  edicion: string | null;
+}
+const edicion = edicionDenue(Astro.props.edicion);
+---
+
+<p class="origen">
+  La marca la identificó gasofacil por cercanía, con los buscadores de estaciones de las marcas
+  (reunidos por All the Places) y los nombres comerciales del INEGI, DENUE
+  {edicion ? `, edición de ${edicion}` : ''}. Una gasolinera puede haber cambiado de marca.
+</p>
+
+<style>
+  .origen {
+    margin: var(--espacio-3) 0 0;
+    color: var(--color-texto-suave);
+    font-size: 0.8125rem;
+  }
+</style>
