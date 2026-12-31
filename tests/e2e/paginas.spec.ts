@@ -160,6 +160,25 @@ test('la ficha muestra el precio con su fecha y fuente, y pasa axe', async ({ pa
   await sinViolaciones(page);
 });
 
+test('la ficha resume cómo han estado sus precios, y calla si no puede decirlo (RF-004, RN-02)', async ({
+  page,
+}) => {
+  await page.goto(FICHA);
+  const frases = page.getByRole('region', { name: 'Cómo han estado sus precios' }).locator('li');
+  await expect(frases.nth(0)).toHaveText(
+    'En los últimos 8 días con dato, su regular estuvo siempre más barata que el promedio de Tijuana: $0.43 menos, en promedio.',
+  );
+  await expect(frases.nth(1)).toHaveText(
+    'Su regular bajó $0.20 desde el 15 de diciembre de 2026: de $23.29 a $23.09.',
+  );
+  await expect(frases.nth(2)).toContainText('Su premium cuesta');
+  await expect(frases.nth(2)).toContainText('y su diésel, ');
+  // Con la regular en $0.01 (dudosa) no se dice nada de ella.
+  await page.goto('/gasolineras/baja-california/tijuana/calle-constitucion-8-pl-9015-exp-es-2016/');
+  await expect(frases).toHaveCount(1);
+  await expect(frases).not.toContainText('regular');
+});
+
 test('un precio FUERA_DE_RANGO lleva su aviso en el letrero y en la lista, sin semáforo', async ({
   page,
 }) => {

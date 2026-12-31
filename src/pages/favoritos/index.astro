@@ -119,7 +119,8 @@ const PRODUCTOS = [
   /** La que se tocó sin internet: enseña sus precios guardados, porque su página no puede abrir. */
   let abierta: string | null = null;
 
-  function detalle(f: Favorito, nodo: HTMLElement) {
+  /** Falso si no hay ningún precio guardado que enseñar. */
+  function detalle(f: Favorito, nodo: HTMLElement): boolean {
     const renglones = (Object.keys(NOMBRES) as Producto[]).flatMap((id) => {
       const p = f.precios[id];
       if (!p || f.fuera) return [];
@@ -131,14 +132,16 @@ const PRODUCTOS = [
       renglon.replaceChildren(nombre, precio);
       return [renglon];
     });
-    if (renglones.length === 0) return;
+    if (renglones.length === 0) return false;
     if (f.fecha) {
       const fecha = document.createElement('p');
+      fecha.className = 'cuando';
       fecha.textContent = `Precios del ${fechaLarga(f.fecha)}`;
       renglones.push(fecha);
     }
     nodo.replaceChildren(...renglones);
     nodo.hidden = false;
+    return true;
   }
 
   function fila(f: Favorito, comun: string | null): Node {
@@ -162,10 +165,8 @@ const PRODUCTOS = [
     );
     pon('[data-precio]', p ? pesos(p[0]) : '');
     pon('[data-avisos]', p ? p[2].join(', ') : f.fuera ? '' : `Sin ${NOMBRES[producto]}`);
-    if (f.id === abierta) {
+    if (f.id === abierta && detalle(f, n.querySelector<HTMLElement>('[data-detalle]')!))
       enlace.setAttribute('aria-expanded', 'true');
-      detalle(f, n.querySelector<HTMLElement>('[data-detalle]')!);
-    }
     const quitar = n.querySelector<HTMLElement>('[data-quitar]')!;
     quitar.dataset.quitar = f.id;
     quitar.setAttribute('aria-pressed', String(!quitados.has(f.id)));
@@ -302,6 +303,8 @@ const PRODUCTOS = [
   document.addEventListener('click', (e) => {
     const enlace = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (!enlace || navigator.onLine || enlace.getAttribute('href')!.startsWith('#')) return;
+    // Esta misma página sí abre sin internet.
+    if (enlace.pathname === location.pathname && enlace.origin === location.origin) return;
     e.preventDefault();
     const id = enlace.closest('li')?.querySelector<HTMLElement>('[data-quitar]')?.dataset.quitar;
     const cerrar = id !== undefined && id === abierta;
@@ -310,7 +313,12 @@ const PRODUCTOS = [
     estado.classList.remove('solo-lector');
     pintar();
     avisar();
-    if (id) document.activeElement?.closest('li')?.scrollIntoView({ block: 'nearest' });
+    // Por la fila y no por el foco: Safari no enfoca un enlace al tocarlo.
+    if (id)
+      lista
+        .querySelector(`[data-quitar="${CSS.escape(id)}"]`)
+        ?.closest('li')
+        ?.scrollIntoView({ block: 'nearest' });
   });
   try {
     const c = localStorage.getItem(LLAVE);
@@ -424,7 +432,7 @@ const PRODUCTOS = [
     padding: var(--espacio-1) var(--espacio-2) var(--espacio-1) 0;
     font-variant-numeric: tabular-nums;
   }
-  .todos :global(p:last-child) {
+  .todos :global(.cuando) {
     color: var(--color-texto-suave);
   }
   li + li {
