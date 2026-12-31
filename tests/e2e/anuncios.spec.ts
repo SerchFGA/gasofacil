@@ -12,13 +12,18 @@ test('apagados: ni hueco, ni rótulo, ni pedidos a Google', async ({ page }) => 
     '/',
     '/gasolineras/baja-california/',
     '/gasolineras/baja-california/tijuana/',
+    '/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/',
     '/marcas/g500/',
     '/cerca/',
     '/favoritos/',
+    '/facturacion/g500/',
+    '/privacidad/',
   ]) {
     await page.goto(ruta);
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await expect(page.locator('.anuncio, .adsbygoogle'), ruta).toHaveCount(0);
   }
   expect(aGoogle).toEqual([]);
+  // La última visitada es el aviso de privacidad, que tiene que decir lo mismo.
+  await expect(page.locator('main')).toContainText('Hoy el sitio no muestra anuncios.');
 });

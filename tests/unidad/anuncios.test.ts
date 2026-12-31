@@ -56,8 +56,8 @@ it('solo EspacioAnuncio.astro pide el script de Google, con la cuenta de ads.txt
 
 // El aviso vigente dice que hoy no hay anuncios: encenderlos obliga a revisarlo y cambiar su fecha.
 it('encendidos, el aviso de privacidad es de una fecha posterior', () => {
-  const aviso = readFileSync('src/pages/privacidad/index.astro', 'utf8');
-  if (!parametros.ANUNCIOS_ACTIVOS) return expect(aviso).toContain('Hoy el sitio no');
+  if (!parametros.ANUNCIOS_ACTIVOS) return;
+  const aviso = readFileSync('src/pages/privacidad/index.astro', 'utf8').replace(/\s+/g, ' ');
   expect(AVISO_ACTUALIZADO > '2026-12-31').toBe(true);
   // El script puede leer lo guardado en el teléfono: esta promesa ya no se podría sostener.
   expect(aviso).not.toContain('ni tus gasolineras guardadas');
