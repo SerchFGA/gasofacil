@@ -128,7 +128,7 @@ const PRODUCTOS = [
       nombre.textContent = NOMBRES[id][0]!.toUpperCase() + NOMBRES[id].slice(1);
       const precio = document.createElement('strong');
       precio.textContent = [pesos(p[0]), ...p[2]].join(', ');
-      renglon.append(nombre, precio);
+      renglon.replaceChildren(nombre, precio);
       return [renglon];
     });
     if (renglones.length === 0) return;
