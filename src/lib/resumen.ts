@@ -19,6 +19,8 @@ export interface DatosResumen {
   max: number;
   /** Días con dato que hacen falta para decir cómo suele estar (RESUMEN_MIN_DIAS). */
   minDias: number;
+  /** Tan abajo del promedio de su día, un precio pasado es dudoso (ATIPICO_BAJO_PCT). */
+  atipicoPct: number;
 }
 
 const NOMBRES = { premium: 'premium', diesel: 'diésel' } as const;
@@ -69,11 +71,9 @@ function lista(partes: (string | 0 | false)[]): string {
   return `${p.join(', ')} ${/^i/i.test(ultima) ? 'e' : 'y'} ${ultima}`;
 }
 
-function cambio(tramos: Tramo[], fecha: string): string | null {
-  const primero = tramos[0];
-  const ultimo = tramos.at(-1);
-  // Sin precio vigente no hay nada que decir de lo que cuesta.
-  if (!primero || !ultimo || ultimo.hasta.slice(0, 10) !== fecha) return null;
+function cambio(tramos: Tramo[], completo: boolean): string | null {
+  const primero = tramos[0]!;
+  const ultimo = tramos.at(-1)!;
   const desde = `el ${fechaLarga(primero.desde)}`;
   const dif = ultimo.centavos - primero.centavos;
   if (dif !== 0)
@@ -81,6 +81,8 @@ function cambio(tramos: Tramo[], fecha: string): string | null {
       `Su regular ${dif > 0 ? 'subió' : 'bajó'} ${pesos(Math.abs(dif))} desde ${desde}: ` +
       `de ${pesos(primero.centavos)} a ${pesos(ultimo.centavos)}.`
     );
+  // Hubo un precio que no se cuenta: «no ha cambiado» no sería cierto.
+  if (!completo) return null;
   const cuesta = `Su regular cuesta ${pesos(ultimo.centavos)}`;
   return tramos.some((t) => t.centavos !== primero.centavos)
     ? `${cuesta}, lo mismo que ${desde}, aunque cambió en medio.`
@@ -100,12 +102,23 @@ function otros({ hoy, municipio }: DatosResumen): string | null {
   return `${partes.join(' y ')}.`;
 }
 
+/** Los periodos pasados no guardan banderas: aquí se juzgan contra el promedio de sus días (RN-02). */
+const esAtipico = (t: Tramo, d: DatosResumen) =>
+  d.promedios.some(
+    (p) =>
+      precioEn([t], p.fecha, d.fecha) !== null &&
+      t.centavos * 100 <= p.centavos * (100 - d.atipicoPct),
+  );
+
 export function resumenEstacion(d: DatosResumen): string[] {
   const tramos = d.tramos
-    .filter((t) => t.centavos >= d.min && t.centavos <= d.max)
+    .filter((t) => t.centavos >= d.min && t.centavos <= d.max && !esAtipico(t, d))
     .sort((a, b) => a.desde.localeCompare(b.desde));
-  const vigente = cambio(tramos, d.fecha);
-  return [vigente && contraMunicipio(d, tramos), vigente, otros(d)].filter(
-    (x): x is string => typeof x === 'string',
-  );
+  // Sin precio vigente no hay nada que decir de su regular.
+  const vende = tramos.at(-1)?.hasta.slice(0, 10) === d.fecha;
+  return [
+    vende && contraMunicipio(d, tramos),
+    vende && cambio(tramos, tramos.length === d.tramos.length),
+    otros(d),
+  ].filter((x): x is string => typeof x === 'string');
 }

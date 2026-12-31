@@ -241,7 +241,7 @@ ORDER BY nombre`,
   // su promedio sería el precio de ella misma.
   tendencia: `
 SELECT fecha_cne AS fecha, promedio AS centavos FROM agregados_diarios
-WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND n > 1
+WHERE ambito = ?1 AND clave = ?2 AND producto = ?3 AND n >= ?5
   AND fecha_cne > (SELECT date(MAX(fecha_cne), ?4) FROM ingestas WHERE estado = 'cargada')
 ORDER BY fecha_cne`,
 
@@ -602,10 +602,12 @@ export async function leerTendencia(
   ambito: 'pais' | 'estado' | 'municipio',
   clave: string,
   producto: Producto,
+  /** Estaciones que debe tener el promedio de un día para contar. */
+  minimo = 2,
 ): Promise<PuntoDiario[]> {
   const { results } = await db
     .prepare(CONSULTAS_SITIO.tendencia)
-    .bind(ambito, clave, producto, `-${parametros.TENDENCIA_DIAS} days`)
+    .bind(ambito, clave, producto, `-${parametros.TENDENCIA_DIAS} days`, minimo)
     .all<PuntoDiario>();
   return results;
 }

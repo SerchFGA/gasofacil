@@ -17,6 +17,7 @@ const base: DatosResumen = {
   min: 1000,
   max: 4000,
   minDias: 7,
+  atipicoPct: 15,
 };
 
 describe('precioEn', () => {
@@ -86,15 +87,23 @@ describe('resumenEstacion', () => {
       { desde: '2026-12-04', hasta: '2026-12-08', centavos: 2300 },
     ];
     // Quedan cinco días: ya no alcanzan.
-    expect(resumenEstacion({ ...base, tramos })).toEqual([
-      'Su regular cuesta $23.00 y no ha cambiado desde el 4 de diciembre de 2026.',
-    ]);
+    expect(resumenEstacion({ ...base, tramos })).toEqual([]);
     expect(
       resumenEstacion({
         ...base,
         tramos: [{ desde: '2026-12-01', hasta: '2026-12-08', centavos: 1 }],
       }),
     ).toEqual([]);
+  });
+
+  it('un precio pasado muy por debajo de su municipio no entra, y no se dice que no cambió', () => {
+    const tramos = [
+      { desde: '2026-12-01', hasta: '2026-12-02', centavos: 1200 },
+      { desde: '2026-12-02', hasta: '2026-12-08', centavos: 2300 },
+    ];
+    expect(resumenEstacion({ ...base, tramos })).toEqual([
+      'En los últimos 7 días con dato, su regular estuvo siempre más barata que el promedio de Tijuana: $0.50 menos, en promedio.',
+    ]);
   });
 
   it('si ya no vende regular no habla de lo que cuesta', () => {

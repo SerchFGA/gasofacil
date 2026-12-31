@@ -111,6 +111,12 @@ describe('lectura de los agregados', () => {
     expect(t[0]).toEqual({ fecha: '2026-12-01', centavos: 2300 });
   });
 
+  it('con un mínimo de estaciones, los días con menos no llegan', async () => {
+    agregado('municipio', '01001', 'regular', '2026-12-30', 2300);
+    expect(await leerTendencia(db(), 'municipio', '01001', 'regular', 2)).toHaveLength(1);
+    expect(await leerTendencia(db(), 'municipio', '01001', 'regular', 1000)).toHaveLength(0);
+  });
+
   it('un día sin precios válidos (n = 0) no llega como punto', async () => {
     agregado('estado', '01', 'regular', '2026-12-29', null);
     agregado('estado', '01', 'regular', '2026-12-30', 2400);

@@ -177,6 +177,10 @@ test('la ficha resume cómo han estado sus precios, y calla si no puede decirlo 
   await page.goto('/gasolineras/baja-california/tijuana/calle-constitucion-8-pl-9015-exp-es-2016/');
   await expect(frases).toHaveCount(1);
   await expect(frases).not.toContainText('regular');
+  // Con «Cambio brusco» el precio está en el rango, pero sin su aviso no se afirma nada.
+  await page.goto('/gasolineras/baja-california/tijuana/blvd-diaz-ordaz-142-pl-9006-exp-es-2016/');
+  await expect(frases).toHaveCount(1);
+  await expect(frases).not.toContainText('regular');
 });
 
 test('un precio FUERA_DE_RANGO lleva su aviso en el letrero y en la lista, sin semáforo', async ({

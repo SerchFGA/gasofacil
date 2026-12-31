@@ -82,7 +82,13 @@ if (Astro.url.pathname !== ruta) return Astro.redirect(ruta, 301);
 const [ficha, fechaDato, tendencia] = await Promise.all([
   completarFicha(db, base),
   leerFechaDato(db),
-  leerTendencia(db, 'municipio', `${base.estado.cve}${base.municipio.cve}`, 'regular'),
+  leerTendencia(
+    db,
+    'municipio',
+    `${base.estado.cve}${base.municipio.cve}`,
+    'regular',
+    parametros.SEMAFORO_MIN_ESTACIONES,
+  ),
 ]);
 
 cachear(Astro, [
@@ -214,6 +220,7 @@ const resumen = resumenEstacion({
   min: MIN,
   max: MAX,
   minDias: parametros.RESUMEN_MIN_DIAS,
+  atipicoPct: parametros.ATIPICO_BAJO_PCT,
 });
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 
