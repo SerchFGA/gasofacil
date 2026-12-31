@@ -106,6 +106,26 @@ describe('resumenEstacion', () => {
     ]);
   });
 
+  it('si el precio de hoy es el raro, no presenta el anterior como actual', () => {
+    const tramos = [
+      { desde: '2026-12-01', hasta: '2026-12-05', centavos: 2300 },
+      { desde: '2026-12-05', hasta: '2026-12-08', centavos: 2340 },
+      { desde: '2026-12-08', hasta: '2026-12-08', centavos: 1900 },
+    ];
+    expect(resumenEstacion({ ...base, tramos })).toEqual([]);
+  });
+
+  it('con un precio pasado descartado sí dice cuánto cambió entre los buenos', () => {
+    const tramos = [
+      { desde: '2026-12-01', hasta: '2026-12-04', centavos: 2300 },
+      { desde: '2026-12-04', hasta: '2026-12-05', centavos: 1200 },
+      { desde: '2026-12-05', hasta: '2026-12-08', centavos: 2340 },
+    ];
+    expect(resumenEstacion({ ...base, tramos }).at(-1)).toBe(
+      'Su regular subió $0.40 desde el 1 de diciembre de 2026: de $23.00 a $23.40.',
+    );
+  });
+
   it('si ya no vende regular no habla de lo que cuesta', () => {
     const tramos = [{ desde: '2026-12-01', hasta: '2026-12-05', centavos: 2300 }];
     expect(resumenEstacion({ ...base, tramos, minDias: 2 })).toEqual([]);

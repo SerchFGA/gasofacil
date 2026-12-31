@@ -111,14 +111,15 @@ const esAtipico = (t: Tramo, d: DatosResumen) =>
   );
 
 export function resumenEstacion(d: DatosResumen): string[] {
-  const tramos = d.tramos
-    .filter((t) => t.centavos >= d.min && t.centavos <= d.max && !esAtipico(t, d))
-    .sort((a, b) => a.desde.localeCompare(b.desde));
-  // Sin precio vigente no hay nada que decir de su regular.
-  const vende = tramos.at(-1)?.hasta.slice(0, 10) === d.fecha;
+  const todos = [...d.tramos].sort((a, b) => a.desde.localeCompare(b.desde));
+  const sirve = (t: Tramo) => t.centavos >= d.min && t.centavos <= d.max && !esAtipico(t, d);
+  const tramos = todos.filter(sirve);
+  // El de hoy se busca antes de descartar: si él es el raro, el anterior no puede ocupar su lugar.
+  const vigente = todos.at(-1);
+  const vende = vigente !== undefined && vigente.hasta.slice(0, 10) === d.fecha && sirve(vigente);
   return [
     vende && contraMunicipio(d, tramos),
-    vende && cambio(tramos, tramos.length === d.tramos.length),
+    vende && cambio(tramos, tramos.length === todos.length),
     otros(d),
   ].filter((x): x is string => typeof x === 'string');
 }
