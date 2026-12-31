@@ -4,7 +4,7 @@
 // promedio del municipio (color, icono y texto) y el aviso de cada bandera (RF-003, RN-02). Un
 // precio fuera de rango no lleva semáforo.
 import Semaforo from './Semaforo.astro';
-import type { SinPublicar } from '../../lib/sin-publicar';
+import { enOrden, type SinPublicar } from '../../lib/sin-publicar';
 import { fechaLarga, pesos, type Semaforo as Valor } from '../../lib/presentacion';
 
 export interface FilaLetrero {
@@ -28,6 +28,8 @@ interface Props {
 
 const { filas, sinPublicar = [], fecha } = Astro.props;
 
+const renglones = enOrden(filas, sinPublicar);
+
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 ---
 
@@ -37,37 +39,34 @@ const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as
     <p class="vacio">Esta estación no reporta precios vigentes a la CNE.</p>
   ) : (
     <dl>
-      {filas.map((f) => (
+      {renglones.map((f) => (
         <div class="fila">
           <dt>
             <span class="combustible" data-combustible={f.producto}>
               {NOMBRES[f.producto]}
             </span>
           </dt>
-          <dd class="precio">{pesos(f.centavos)}</dd>
-          <dd class="nota">
-            {!f.dudoso && f.semaforo && <Semaforo valor={f.semaforo} enPlaca />}
-            {!f.dudoso && f.diferencia !== null && f.diferencia !== 0 && (
-              <span class="dif">
-                {pesos(Math.abs(f.diferencia))} {f.diferencia < 0 ? 'menos' : 'más'} que el promedio
-              </span>
-            )}
-            {f.avisos.map((a) => (
-              <span class="aviso">{a}</span>
-            ))}
-          </dd>
-        </div>
-      ))}
-      {sinPublicar.map((s) => (
-        <div class="fila">
-          <dt>
-            <span class="combustible" data-combustible={s.producto}>
-              {NOMBRES[s.producto]}
-            </span>
-          </dt>
-          <dd class="nota">
-            <span class="aviso">⚠ {s.texto}</span>
-          </dd>
+          {'texto' in f ? (
+            <dd class="nota">
+              <span class="aviso">⚠ {f.texto}</span>
+            </dd>
+          ) : (
+            <>
+              <dd class="precio">{pesos(f.centavos)}</dd>
+              <dd class="nota">
+                {!f.dudoso && f.semaforo && <Semaforo valor={f.semaforo} enPlaca />}
+                {!f.dudoso && f.diferencia !== null && f.diferencia !== 0 && (
+                  <span class="dif">
+                    {pesos(Math.abs(f.diferencia))} {f.diferencia < 0 ? 'menos' : 'más'} que el
+                    promedio
+                  </span>
+                )}
+                {f.avisos.map((a) => (
+                  <span class="aviso">{a}</span>
+                ))}
+              </dd>
+            </>
+          )}
         </div>
       ))}
     </dl>

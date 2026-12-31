@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { abrirSqlite, aplicarMigraciones } from '../../scripts/ingesta/db-sqlite.ts';
 import { CONSULTAS_SITIO, type Cuarentena } from '../../src/lib/datos/consultas';
-import { sinPublicar } from '../../src/lib/sin-publicar';
+import { enOrden, sinPublicar } from '../../src/lib/sin-publicar';
 
 const HOY = '2026-12-30';
 const q = (mas: Partial<Cuarentena> = {}): Cuarentena => ({
@@ -34,6 +34,12 @@ describe('sinPublicar', () => {
     expect(sinPublicar([q()], [{ producto: 'regular' }], HOY)).toHaveLength(1);
     expect(sinPublicar([q()], [], null)).toEqual([]);
   });
+});
+
+it('una regular en conflicto va primero en el letrero, no al final', () => {
+  const sin = sinPublicar([q({ producto: 'regular' })], [], HOY);
+  const filas = [{ producto: 'premium' as const }, { producto: 'diesel' as const }];
+  expect(enOrden(filas, sin).map((f) => f.producto)).toEqual(['regular', 'premium', 'diesel']);
 });
 
 it('la consulta trae la última de cada combustible de esa estación', () => {

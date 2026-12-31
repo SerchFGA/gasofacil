@@ -30,3 +30,13 @@ export function sinPublicar(
     .filter((q) => q.fecha === fecha && !precios.some((p) => p.producto === q.producto))
     .map((q) => ({ producto: q.producto, texto: texto(q) }));
 }
+
+const ORDEN: Producto[] = ['regular', 'premium', 'diesel'];
+
+/** Los renglones del letrero siempre en el mismo orden, con precio o sin él. */
+export function enOrden<F extends { producto: Producto }>(
+  filas: F[],
+  sin: SinPublicar[],
+): (F | SinPublicar)[] {
+  return [...filas, ...sin].sort((a, b) => ORDEN.indexOf(a.producto) - ORDEN.indexOf(b.producto));
+}
