@@ -1,0 +1,67 @@
+---
+// Un anuncio de AdSense (T-012, RF-012, RN-07). Uno por página, después de la lista principal (en la
+// ficha, después de los datos). Con los anuncios apagados, o donde no van, no deja nada en el HTML. El
+// alto es fijo: la página no se mueve cuando llega ni cuando no hay ninguno.
+import { espacioDe } from './permitidos';
+
+interface Props {
+  /** Si la página se indexa: sin contenido propio no lleva anuncio. */
+  indexada: boolean;
+}
+const id = espacioDe(Astro.url.pathname, Astro.props.indexada);
+// La misma cuenta que public/ads.txt (lo revisa tests/unidad/anuncios.test.ts).
+const CLIENTE = 'ca-pub-2123338066498227';
+---
+
+{id && (
+  <Fragment>
+    <aside class="anuncio" aria-label="Anuncio" data-cliente={CLIENTE}>
+      <p>Anuncio</p>
+      <ins class="adsbygoogle" data-ad-client={CLIENTE} data-ad-slot={id} />
+    </aside>
+    <script>
+      // El script de Google se pide solo al acercarse el espacio a la pantalla.
+      const espacio = document.querySelector<HTMLElement>('.anuncio');
+      if (espacio) {
+        const vigia = new IntersectionObserver(
+          (vistos) => {
+            if (!vistos.some((v) => v.isIntersecting)) return;
+            vigia.disconnect();
+            const s = document.createElement('script');
+            s.async = true;
+            s.crossOrigin = 'anonymous';
+            s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${espacio.dataset.cliente}`;
+            document.head.appendChild(s);
+            const w = window as unknown as { adsbygoogle?: object[] };
+            (w.adsbygoogle ??= []).push({});
+          },
+          { rootMargin: '400px' },
+        );
+        vigia.observe(espacio);
+      }
+    </script>
+  </Fragment>
+)}
+
+<style>
+  .anuncio {
+    height: 18.5rem;
+    overflow: hidden;
+    contain: layout paint;
+    text-align: center;
+  }
+  p {
+    height: 1.5rem;
+    margin: 0;
+    color: var(--color-texto-suave);
+    font-size: 0.75rem;
+    line-height: 1.5rem;
+  }
+  ins {
+    display: block;
+    width: 300px;
+    height: 250px;
+    margin: 0 auto;
+    text-decoration: none;
+  }
+</style>

@@ -26,6 +26,8 @@
   "ATIPICO_MIN_ESTACIONES": 4,
   "MARCA_MIN_ESTACIONES": 20,
   "MARCA_MAX_LISTA": 10,
+  "ANUNCIOS_ACTIVOS": false,
+  "ANUNCIOS_ESPACIOS": { "ficha": "", "municipio": "", "estado": "", "marca": "" },
   "ALERTAS_ACTIVAS": true,
   "VAPID_PUBLICA": "BLI2LHc18ACTBGhDLKUQ2T1MJ02ZaqaJs64yxgVoKXQsoqKjSWrJtq9_Wc_jqBglWsSOnNuyvc5iCLYUQOq4kfM",
   "ALERTAS_MAX_SEGUIDAS": 20,

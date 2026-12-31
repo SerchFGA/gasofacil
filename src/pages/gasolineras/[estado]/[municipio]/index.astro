@@ -3,6 +3,7 @@
 // estaciones, ordenable por precio o por nombre sin JS. La canónica no lleva parámetros.
 import Datos from '../../../../layouts/Datos.astro';
 import ListaEstaciones from '../../../../components/ui/ListaEstaciones.astro';
+import EspacioAnuncio from '../../../../components/anuncios/EspacioAnuncio.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
 import FuenteOsm from '../../../../components/ui/FuenteOsm.astro';
@@ -310,6 +311,7 @@ const indexar =
         </button>
       )}
       {delDenue.length > 0 && <FuenteDenue edicion={edicion} varias="Calles y colonias" />}
+      <EspacioAnuncio indexada={indexar} />
     </section>
 
     <div class="aparte">

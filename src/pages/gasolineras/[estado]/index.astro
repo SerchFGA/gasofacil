@@ -3,6 +3,7 @@
 // con estaciones y la regular más barata de cada uno, y la tendencia del promedio de la regular
 // desde los agregados diarios (sale sola cuando hay al menos dos días escritos).
 import Datos from '../../../layouts/Datos.astro';
+import EspacioAnuncio from '../../../components/anuncios/EspacioAnuncio.astro';
 import FuenteCNE from '../../../components/ui/FuenteCNE.astro';
 import Filtro from '../../../components/ui/Filtro.astro';
 import Tendencia from '../../../components/ui/Tendencia.astro';
@@ -46,6 +47,7 @@ const avisosDe = (m: (typeof municipios)[number]) =>
         pagina.medianas[`${estado.cve}${m.cve}`]?.regular,
       );
 const minimoDudoso = dondeMinimo !== undefined && hayDuda(avisosDe(dondeMinimo));
+const indexar = parametros.SITIO_INDEXABLE && hayPromedio(pagina.promedioN);
 const fecha = fechaDato ?? '';
 const ruta = `/gasolineras/${estado.slug}/`;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
@@ -83,7 +85,7 @@ const ld = fecha
         : null,
     fecha,
   })}
-  indexar={parametros.SITIO_INDEXABLE && hayPromedio(pagina.promedioN)}
+  indexar={indexar}
   migas={[
     { nombre: 'Inicio', ruta: '/' },
     { nombre: estado.nombre, ruta },
@@ -163,6 +165,7 @@ const ld = fecha
           </li>
         ))}
       </ul>
+      <EspacioAnuncio indexada={indexar} />
     </section>
 
     <div class="aparte">

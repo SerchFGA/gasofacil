@@ -100,8 +100,9 @@ const CORREO = 'contacto@gasofacil.mx';
 
     <h2>Anuncios y cookies</h2>
     <p>
-      Hoy el sitio no muestra anuncios. Planeamos usar Google AdSense para mantenerlo gratuito.
-      Cuando se active:
+      {parametros.ANUNCIOS_ACTIVOS
+        ? 'El sitio muestra anuncios de Google AdSense para mantenerse gratuito. No van en Cerca de mí ni en Mis gasolineras.'
+        : 'Hoy el sitio no muestra anuncios. Planeamos usar Google AdSense para mantenerlo gratuito. Cuando se active:'}
     </p>
     <ul>
       <li>

@@ -4,6 +4,7 @@
 // pudieron identificar.
 import { getEntry } from 'astro:content';
 import Datos from '../../layouts/Datos.astro';
+import EspacioAnuncio from '../../components/anuncios/EspacioAnuncio.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../components/ui/FuenteDenue.astro';
 import FuenteMarca from '../../components/ui/FuenteMarca.astro';
@@ -84,6 +85,7 @@ const contra = (propio: number, otro: number) =>
   propio === otro
     ? 'Igual que el estado'
     : `${pesos(Math.abs(propio - otro))} ${propio < otro ? 'menos' : 'más'} que el estado`;
+const indexar = parametros.SITIO_INDEXABLE && promedios.regular !== undefined;
 const fecha = fechaDato ?? '';
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 const conCalle = baratas.filter((b) => b.calle);
@@ -117,7 +119,7 @@ const ld = filas.length
     promedio: promedios.regular?.centavos ?? null,
     fecha,
   })}
-  indexar={parametros.SITIO_INDEXABLE && promedios.regular !== undefined}
+  indexar={indexar}
   migas={[
     { nombre: 'Inicio', ruta: '/' },
     { nombre: 'Marcas', ruta: '/marcas/' },
@@ -168,6 +170,8 @@ const ld = filas.length
           {conCalle.length > 0 && <FuenteDenue edicion={edicionCalles} varias="Calles" />}
         </section>
       )}
+
+      <EspacioAnuncio indexada={indexar} />
 
       {estados.length > 0 && (
         <section aria-labelledby="estados">

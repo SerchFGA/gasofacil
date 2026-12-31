@@ -8,6 +8,7 @@ import Posicion from '../../../../components/ui/Posicion.astro';
 import Guardar from '../../../../components/ui/Guardar.astro';
 import Tanque from '../../../../components/ui/Tanque.astro';
 import Historial from '../../../../components/ui/Historial.astro';
+import EspacioAnuncio from '../../../../components/anuncios/EspacioAnuncio.astro';
 import FuenteCNE from '../../../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../../../components/ui/FuenteDenue.astro';
 import FuenteMarca from '../../../../components/ui/FuenteMarca.astro';
@@ -474,6 +475,8 @@ const ld = [
         {hayDireccion && <FuenteDenue edicion={e.dir_edicion} />}
         {marca && <FuenteMarca edicion={EDICION_DENUE} />}
       </section>
+
+      <EspacioAnuncio indexada={indexar} />
 
       <p class="volver">
         <a href={migas[2]!.ruta}>Todas las gasolineras de {mun}</a>
