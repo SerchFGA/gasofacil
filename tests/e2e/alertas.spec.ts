@@ -293,7 +293,9 @@ test('retirados no se ofrecen, pero quien los tenía puede apagarlos', async ({ 
   await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
   await interruptor(page).click();
   await expect.poll(() => servidor.llamadas.at(-1)!.metodo).toBe('DELETE');
-  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(estado(page)).toContainText('datos borrados');
+  // No se ofrece volver a activarlos, porque no se podría.
+  await expect(page.locator('[data-alertas] button')).toBeHidden();
 });
 
 test('en iPhone sin instalar dice cómo recibirlos', async ({ browser, baseURL }) => {
@@ -307,4 +309,35 @@ test('en iPhone sin instalar dice cómo recibirlos', async ({ browser, baseURL }
   await expect(page.locator('[data-alertas-iphone]')).toBeVisible();
   await expect(interruptor(page)).toBeHidden();
   await contexto.close();
+});
+
+test('si el servidor ya no los tiene y no puede darlos de alta, no dice que siguen activos', async ({
+  page,
+}) => {
+  await conAvisos(page);
+  const servidor = await api(page);
+  await conGuardada(page);
+  await interruptor(page).click();
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'true');
+  servidor.codigo = 502;
+  await page.reload();
+  await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('[data-donde]')).toContainText('solo en este teléfono');
+});
+
+test('una baja que el servidor rechaza no se repite en cada visita', async ({ page }) => {
+  await conAvisos(page);
+  await conGuardada(page);
+  let bajas = 0;
+  await page.route(API, async (ruta) => {
+    if (ruta.request().method() === 'DELETE') bajas++;
+    await ruta.fulfill({ status: 400 });
+  });
+  await interruptor(page).click();
+  await expect(estado(page)).toContainText('No se pudieron activar');
+  const antes = bajas;
+  await page.reload();
+  await expect(page.locator('[data-lista] li')).toHaveCount(1);
+  await page.waitForLoadState('networkidle');
+  expect(bajas).toBe(antes);
 });

@@ -110,6 +110,8 @@ const { ALERTAS_ACTIVAS, ALERTAS_MAX_SEGUIDAS } = parametros;
     } catch {
       decir('Tu navegador no dejó guardar el cambio. Inténtalo otra vez.');
     } finally {
+      // Retirados del sitio: apagarlos sí, volver a encenderlos no.
+      if (raiz!.dataset.alertas !== 'true' && !activos()) boton.hidden = true;
       boton.removeAttribute('aria-disabled');
       pintar();
     }

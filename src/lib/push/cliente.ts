@@ -95,7 +95,8 @@ function dejarPendiente(s: Suscripcion): void {
 
 async function mandarBajas(): Promise<void> {
   for (const s of leer<Suscripcion[]>(LLAVE_BAJAS) ?? []) {
-    if ((await mandar('DELETE', s)) !== 204) continue;
+    // Un 400 es definitivo: esos datos nunca pudieron guardarse.
+    if (![204, 400].includes(await mandar('DELETE', s))) continue;
     const quedan = (leer<Suscripcion[]>(LLAVE_BAJAS) ?? []).filter(
       (b) => b.endpoint !== s.endpoint,
     );
@@ -193,8 +194,9 @@ export const sincronizar = (): Promise<void> =>
         await mandarBajas();
       }
       const r = await mandar('PUT', { ...datos, producto: combustible(), seguidas: lista });
-      // Ninguna de las guardadas existe ya: no hay de qué avisar.
-      if (r === 400) await apagar();
+      // 400: ninguna de las guardadas existe ya. 502: el servidor no los tenía y el alta no salió. En
+      // los dos casos no hay avisos, y decir que siguen activos sería falso.
+      if (r === 400 || r === 502) await apagar();
     } catch {
       // Se intenta otra vez en la próxima visita.
     }

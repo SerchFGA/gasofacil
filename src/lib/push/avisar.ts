@@ -259,7 +259,6 @@ async function revisar(e: Entrada, privada: string, { fecha, carga }: Carga, r: 
     const con = (...d: string[]) => cola.filter((s) => d.includes(desenlaces.get(s)!));
     r.enviados += con('enviado').length;
     r.fallas += con('espera', 'falla').length;
-    await borrar(con('muerta').map((s) => s.id));
     const devueltas = con('espera', 'falla', 'sin-intentar').map((s) => {
       const intentos = s.intentos + (desenlaces.get(s) === 'sin-intentar' ? 0 : 1);
       // Al tope se pierde este aviso, nunca la suscripción.
@@ -268,7 +267,9 @@ async function revisar(e: Entrada, privada: string, { fecha, carga }: Carga, r: 
         .prepare(CONSULTAS_AVISAR.devolver)
         .bind(s.id, rendirse ? carga : s.carga, s.avisada, rendirse ? 0 : intentos, carga);
     });
+    // Primero las que hay que reintentar: si el borrado falla, no se pierden.
     if (devueltas.length) await e.db.batch(devueltas);
+    await borrar(con('muerta').map((s) => s.id));
   }
 }
 
