@@ -123,7 +123,8 @@ export function datasetLd(d: { sitio: string; ruta: string; nombre: string; fech
     // El archivo público que descarga la ingesta (scripts/ingesta/main.ts).
     isBasedOn: 'https://publicacionexterna.azurewebsites.net/publicaciones/prices',
     creator: {
-      '@type': 'GovernmentOrganization',
+      // No `GovernmentOrganization`: Search Console la rechaza aquí (2026-12-30).
+      '@type': 'Organization',
       name: 'Comisión Nacional de Energía',
       url: 'https://www.gob.mx/cne',
     },
