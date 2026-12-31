@@ -330,3 +330,16 @@ test('con una lista larga el aviso se ve y no tapa lo que se enfoca ni lo que se
     expect(await tapado(), `tabulación ${i + 1}`).toBe(false);
   }
 });
+
+test('la página no manda que la gasolinera viene de la lista guardada (RN-06)', async ({
+  page,
+}) => {
+  const ficha = '/gasolineras/baja-california/tijuana/av-juarez-107-pl-9001-exp-es-2016/';
+  await page.goto(ficha);
+  await page.getByRole('button', { name: 'Guardar en mis gasolineras' }).click();
+  await page.goto('/favoritos/');
+  await page.locator('[data-lista] li').getByRole('link').click();
+  await expect(page).toHaveURL(ficha);
+  // Lo que leería la estadística en la página de destino (ADR-20).
+  expect(await page.evaluate(() => document.referrer)).toBe('');
+});

@@ -1,6 +1,7 @@
 ---
 // Mis gasolineras (T-014, RF-010). Página fija y sin datos: la lista está en el teléfono y sus
-// precios se piden por municipio. No va en el buscador ni en el sitemap: sin lista no dice nada.
+// precios se piden por municipio. Va sin `referrer`: la estadística de la ficha que se abre no debe
+// saber que viene de aquí (ADR-20). No va en el buscador ni en el sitemap: sin lista no dice nada.
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import Instalar from '../../components/ui/Instalar.astro';
@@ -17,6 +18,7 @@ const PRODUCTOS = [
   titulo="Mis gasolineras | gasofacil"
   descripcion="Las gasolineras que guardaste en este teléfono, con su precio y su cambio contra el dato anterior."
   indexar={false}
+  sinReferrer
   migas={[
     { nombre: 'Inicio', ruta: '/' },
     { nombre: 'Mis gasolineras', ruta: '/favoritos/' },
@@ -303,8 +305,13 @@ const PRODUCTOS = [
   document.addEventListener('click', (e) => {
     const enlace = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (!enlace || navigator.onLine || enlace.getAttribute('href')!.startsWith('#')) return;
-    // Esta misma página sí abre sin internet.
-    if (enlace.pathname === location.pathname && enlace.origin === location.origin) return;
+    // Esta misma página sí abre sin internet, si el teléfono ya la tiene.
+    if (
+      navigator.serviceWorker?.controller &&
+      enlace.pathname === location.pathname &&
+      enlace.origin === location.origin
+    )
+      return;
     e.preventDefault();
     const id = enlace.closest('li')?.querySelector<HTMLElement>('[data-quitar]')?.dataset.quitar;
     const cerrar = id !== undefined && id === abierta;

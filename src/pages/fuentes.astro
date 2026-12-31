@@ -88,7 +88,10 @@ const conRegular = pais.promedioN.regular;
       % o más abajo o arriba del promedio de su municipio; no salen si hay menos de{' '}
       {parametros.SEMAFORO_MIN_ESTACIONES} gasolineras con precio, ni en uno «Dudoso» o «Muy por
       debajo de lo normal». En la página de una gasolinera, las cercanas se comparan con el promedio
-      del municipio de esa gasolinera, aunque estén en otro. Los promedios y los avisos los calcula
+      del municipio de esa gasolinera, aunque estén en otro. «Cómo han estado sus precios» compara
+      cada día con el promedio del municipio ese día, y sale con al menos{' '}
+      {parametros.RESUMEN_MIN_DIAS} días de datos; no cuentan los días con pocas gasolineras ni un
+      precio pasado muy por debajo de ese promedio. Los promedios y los avisos los calcula
       gasofacil, no la CNE.
     </p>
 
