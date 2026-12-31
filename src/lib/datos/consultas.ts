@@ -74,6 +74,15 @@ export interface Cercana {
   distancia_m: number;
 }
 
+/** La última vez que la ingesta no publicó un combustible de la estación, y por qué. */
+export interface Cuarentena {
+  producto: Producto;
+  fecha: string;
+  motivo: string;
+  /** Los textos de la CNE, separados por `|`. */
+  valores: string;
+}
+
 export interface Ficha {
   estacion: EstacionFicha;
   estado: Lugar | null;
@@ -91,6 +100,7 @@ export interface Ficha {
   /** Medianas del municipio propio y de los de las cercanas, por clave INEGI. */
   medianas: Record<string, Medianas>;
   historial: { producto: Producto; desde: string; hasta: string; centavos: number }[];
+  cuarentena: Cuarentena[];
 }
 
 // Condiciones reutilizadas. `p` es el alias de precios_actuales en cada consulta.
@@ -116,6 +126,11 @@ LIMIT 1`,
   precios: `
 SELECT p.producto, p.centavos, p.desde, p.banderas FROM precios_actuales p
 WHERE p.place_id = ?1 AND ${VIGENTE} ORDER BY p.producto`,
+
+  // Con MAX, SQLite toma `motivo` y `valores` de esa misma fila.
+  cuarentena: `
+SELECT q.producto, MAX(q.fecha_cne) AS fecha, q.motivo, q.valores FROM cuarentena q
+WHERE q.place_id = ?1 GROUP BY q.producto`,
 
   promedioMunicipio: `
 SELECT p.producto, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos, COUNT(*) AS n
@@ -441,13 +456,14 @@ export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise
   const primera = punto
     ? cajaCercanas(db, id, punto.lat, punto.lon, cajas[0]!)
     : db.prepare(CONSULTAS_SITIO.cercanas).bind(1, 0, 1, 0, id, 0, 0, 0, 1);
-  const [precios, promMun, promEdo, posicion, candidatas, historial] = await db.batch([
+  const [precios, promMun, promEdo, posicion, candidatas, historial, cuarentena] = await db.batch([
     db.prepare(CONSULTAS_SITIO.precios).bind(id),
     db.prepare(CONSULTAS_SITIO.promedioMunicipio).bind(ent, mun),
     db.prepare(CONSULTAS_SITIO.promedioEstado).bind(ent),
     db.prepare(CONSULTAS_SITIO.posicion).bind(ent, mun, id),
     primera,
     db.prepare(CONSULTAS_SITIO.historial).bind(id, parametros.HISTORIAL_PERIODOS_POR_PRODUCTO),
+    db.prepare(CONSULTAS_SITIO.cuarentena).bind(id),
   ]);
 
   // Una caja cuadrada de media anchura `km` solo es completa dentro de `km` de radio: lo que
@@ -493,6 +509,7 @@ export async function completarFicha(db: BaseDatos, base: EstacionBase): Promise
       ...cercanas.flatMap((c) => c.cvegeo ?? []),
     ]),
     historial: historial!.results as Ficha['historial'],
+    cuarentena: cuarentena!.results as Cuarentena[],
   };
 }
 

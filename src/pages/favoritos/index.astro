@@ -114,6 +114,7 @@ const PRODUCTOS = [
     combinar,
     fechaComun,
     LLAVE_FAVORITOS,
+    nombresAhorro,
     ordenar,
     rutaPrecios,
     textoCambio,
@@ -213,11 +214,12 @@ const PRODUCTOS = [
     const pon = (sel: string, texto: string) => {
       caja.querySelector(sel)!.textContent = texto;
     };
-    pon('[data-ahorro-barata]', `En ${a.barata.nombre} pagas`);
+    const [barata, cara] = nombresAhorro(a);
+    pon('[data-ahorro-barata]', `En ${barata} pagas`);
     pon('[data-ahorro-total]', `${pesos(a.centavos * litros)} menos`);
     pon(
       '[data-ahorro-cara]',
-      `por ${litros} litros de ${NOMBRES[producto]} que en ${a.cara.nombre}, la más cara de las que comparamos.`,
+      `por ${litros} litros de ${NOMBRES[producto]} que en ${cara}, la más cara de las que comparamos.`,
     );
     pon('[data-ahorro-fecha]', `Con el dato del ${fechaLarga(a.fecha)}`);
   }
