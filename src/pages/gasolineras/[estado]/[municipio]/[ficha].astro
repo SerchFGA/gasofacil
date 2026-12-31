@@ -41,6 +41,7 @@ import {
 } from '../../../../lib/presentacion';
 import { EDICION_DENUE, marcaDe } from '../../../../lib/marcas/marcas';
 import { puntoParaLlegar } from '../../../../lib/navegacion/punto';
+import { sinPublicar } from '../../../../lib/sin-publicar';
 import { resumenEstacion } from '../../../../lib/resumen';
 import { estacionLd } from '../../../../lib/seo/jsonld';
 import { descripcionFicha, tituloFicha } from '../../../../lib/seo/textos';
@@ -312,7 +313,11 @@ const ld = [
   ld={ld}
 >
   <div class="rejilla">
-    <Letrero filas={filas} fecha={fecha}>
+    <Letrero
+      filas={filas}
+      sinPublicar={sinPublicar(ficha.cuarentena, precios, fechaDato)}
+      fecha={fecha}
+    >
       <h1>{rotulo(nombre).titulo}</h1>
       <p class="direccion">{direccion}</p>
       <Fragment slot="acciones">

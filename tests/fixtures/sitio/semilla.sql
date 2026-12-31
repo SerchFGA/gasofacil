@@ -86,6 +86,8 @@ INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_
 INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (19, 'denue-2026-05-v4', 0, 'CALLE', 'OCAMPO', '3', 'COLONIA', 'CENTRO', '21400', 20);
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (19, 'regular', 2405, '2026-12-20', '');
 INSERT INTO periodos_precio (place_id, producto, desde, hasta, centavos) VALUES (1, 'regular', '2026-12-15', '2026-12-18', 2329), (1, 'regular', '2026-12-18', '2026-12-20', 2319), (1, 'premium', '2026-12-15', '2026-12-20', 2499), (1, 'regular', '2026-12-13', '2026-12-14', 3);
+-- La 11 no trae diésel publicado: la CNE manda dos precios.
+INSERT INTO cuarentena (place_id, producto, fecha_cne, motivo, valores) VALUES (11, 'diesel', '2026-12-23', 'CONFLICTO_DUPLICADO', '27|25.2');
 INSERT INTO ingestas (fecha_cne, sha256_precios, sha256_ubicaciones, estado, estaciones, precios, cambios, en_cuarentena, creada, cargada_en) VALUES ('2026-12-23', 'semilla', 'semilla', 'cargada', 18, 46, 0, 0, '2026-12-23T00:30:00Z', '2026-12-23T00:31:00Z');
 -- Agregados diarios: el 23 es el promedio real de esta semilla (si cambia un precio, cambia aquí);
 -- los días previos llevan una diferencia inventada y el 16 falta a propósito (un hueco).

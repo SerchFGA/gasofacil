@@ -4,6 +4,7 @@
 // promedio del municipio (color, icono y texto) y el aviso de cada bandera (RF-003, RN-02). Un
 // precio fuera de rango no lleva semáforo.
 import Semaforo from './Semaforo.astro';
+import type { SinPublicar } from '../../lib/sin-publicar';
 import { fechaLarga, pesos, type Semaforo as Valor } from '../../lib/presentacion';
 
 export interface FilaLetrero {
@@ -20,17 +21,19 @@ export interface FilaLetrero {
 
 interface Props {
   filas: FilaLetrero[];
+  /** Combustibles sin precio publicado y por qué. */
+  sinPublicar?: SinPublicar[];
   fecha: string;
 }
 
-const { filas, fecha } = Astro.props;
+const { filas, sinPublicar = [], fecha } = Astro.props;
 
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 ---
 
 <section class="placa letrero" aria-label="Precio por litro">
   <slot />
-  {filas.length === 0 ? (
+  {filas.length + sinPublicar.length === 0 ? (
     <p class="vacio">Esta estación no reporta precios vigentes a la CNE.</p>
   ) : (
     <dl>
@@ -52,6 +55,18 @@ const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as
             {f.avisos.map((a) => (
               <span class="aviso">{a}</span>
             ))}
+          </dd>
+        </div>
+      ))}
+      {sinPublicar.map((s) => (
+        <div class="fila">
+          <dt>
+            <span class="combustible" data-combustible={s.producto}>
+              {NOMBRES[s.producto]}
+            </span>
+          </dt>
+          <dd class="nota">
+            <span class="aviso">⚠ {s.texto}</span>
           </dd>
         </div>
       ))}

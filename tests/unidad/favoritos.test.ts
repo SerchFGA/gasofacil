@@ -9,6 +9,7 @@ import {
   combinar,
   fechaComun,
   leerFavoritos,
+  nombresAhorro,
   ordenar,
   rutaPrecios,
   textoCambio,
@@ -155,6 +156,25 @@ describe('tu ahorro', () => {
       ahorro([fav('a', 1, { fecha: null }), fav('b', 2, { fecha: null })], 'regular'),
     ).toBeNull();
   });
+});
+
+it('dos del ahorro con el mismo nombre se distinguen por municipio o por permiso', () => {
+  const con = (id: string, centavos: number, lugar: string, nombre = 'Gasolinera Juárez 1') =>
+    fav(id, centavos, { nombre, lugar });
+  const nombres = (a: Favorito, b: Favorito) => nombresAhorro(ahorro([a, b], 'regular')!);
+  const barata = con('pl-1-exp-es-2015', 2300, 'Tijuana');
+  expect(nombres(barata, con('pl-2-exp-es-2015', 2400, 'Tecate'))).toEqual([
+    'Gasolinera Juárez 1 (Tijuana)',
+    'Gasolinera Juárez 1 (Tecate)',
+  ]);
+  expect(nombres(barata, con('cne-pl-486-exp-es-2025', 2400, 'Tijuana'))).toEqual([
+    'Gasolinera Juárez 1 (permiso 1)',
+    'Gasolinera Juárez 1 (permiso 486)',
+  ]);
+  expect(nombres(barata, con('pl-3-exp-es-2015', 2400, 'Tijuana', 'Otra'))).toEqual([
+    'Gasolinera Juárez 1',
+    'Otra',
+  ]);
 });
 
 describe('precios del municipio', () => {

@@ -163,6 +163,14 @@ export function ahorro(favoritos: Favorito[], producto: Producto): Ahorro | null
   return centavos > 0 ? { barata, cara, centavos, fecha } : null;
 }
 
+/** Cómo nombrar a las dos del ahorro: si se llaman igual, con su municipio o con su permiso. */
+export function nombresAhorro({ barata, cara }: Ahorro): [string, string] {
+  if (barata.nombre !== cara.nombre) return [barata.nombre, cara.nombre];
+  const distintivo = (f: Favorito) =>
+    barata.lugar !== cara.lugar ? f.lugar : `permiso ${f.id.match(/\d+(?=-exp-)/)?.[0] ?? f.id}`;
+  return [`${barata.nombre} (${distintivo(barata)})`, `${cara.nombre} (${distintivo(cara)})`];
+}
+
 /** De la más barata a la más cara; las dudosas, sin ese combustible o fuera, al final. */
 export function ordenar(favoritos: Favorito[], producto: Producto): Favorito[] {
   const peso = (f: Favorito) => {

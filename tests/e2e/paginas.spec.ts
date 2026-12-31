@@ -497,3 +497,26 @@ test('cada página se ve bien aunque falten sus archivos: los estilos van en el 
   await page.goto('/facturacion/');
   await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
 });
+
+test('la ficha dice por qué falta un combustible con dos precios en la CNE (RN-02)', async ({
+  page,
+}) => {
+  await page.goto(
+    '/gasolineras/baja-california/tecate/calle-benito-juarez-45-pl-9011-exp-es-2016/',
+  );
+  const letrero = page.locator('.letrero');
+  await expect(letrero.locator('.fila')).toHaveCount(3);
+  await expect(letrero).toContainText('dos precios distintos, $25.20 y $27.00');
+  // El precio en duda no sale donde no cabe su aviso.
+  for (const ld of await page.locator('script[type="application/ld+json"]').allTextContents())
+    expect(ld).not.toMatch(/25\.2|27\.0/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(ancho).toBeLessThanOrEqual(0);
+});
+
+test('/gasolineras/ lleva a la lista de estados del inicio', async ({ request }) => {
+  const r = await request.get('/gasolineras/', { maxRedirects: 0 });
+  expect(r.status()).toBe(301);
+  expect(r.headers()['location']).toBe('/#estados');
+});
