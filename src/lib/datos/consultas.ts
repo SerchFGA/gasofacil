@@ -272,7 +272,8 @@ WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'd
 SELECT producto, promedio AS centavos, n, fecha_cne AS fecha FROM agregados_diarios
 WHERE ambito = 'pais' AND clave = 'MX' AND producto IN ('regular', 'premium', 'diesel')
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM agregados_diarios
-    WHERE ambito = 'pais' AND clave = 'MX' AND producto = 'regular' AND fecha_cne <= ?1)
+    WHERE ambito = 'pais' AND clave = 'MX' AND producto = 'regular' AND fecha_cne <= ?1
+      AND promedio IS NOT NULL)
   AND promedio IS NOT NULL`,
 
   // El promedio de cada estado en la fecha del dato, por su llave (32 claves por 3 productos). Con

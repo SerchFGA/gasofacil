@@ -22,6 +22,7 @@ import {
   estadoPeriodo,
   hoyEnMexico,
   periodoReciente,
+  topeVencido,
   ultimoDe2026,
 } from '../lib/precio-2027';
 import { fechaCorta, fechaLarga, pesos } from '../lib/presentacion';
@@ -63,7 +64,9 @@ const corto = (p: { desde: string; hasta: string }) => {
   const [a, b] = [fechaCorta(p.desde), fechaCorta(p.hasta)];
   return a.split(' ')[1] === b.split(' ')[1] ? `${a.split(' ')[0]} al ${b}` : `${a} al ${b}`;
 };
-const estado = estadoPeriodo(ahora, hoyEnMexico(new Date()));
+const hoy = hoyEnMexico(new Date());
+const estado = estadoPeriodo(ahora, hoy);
+const sinTope = topeVencido(hoy);
 const filas = PRODUCTOS.map((p) => ({
   producto: p,
   antes: centavosDe(antes.cuota[p]),
@@ -91,7 +94,11 @@ const preguntas = [
   },
   {
     p: '¿Hay un precio máximo en 2027?',
-    r: `Hay un acuerdo entre el gobierno y la mayoría de los gasolineros para vender por debajo de ${TOPE}. En agosto de 2026 acordaron renovarlo seis meses más. No es una ley: algunas gasolineras venden más caro. La premium no entra.`,
+    r: `${
+      sinTope
+        ? `Hubo un acuerdo entre el gobierno y la mayoría de los gasolineros para vender por debajo de ${TOPE}, con plazo hasta febrero de 2027. No hemos confirmado otra renovación.`
+        : `Hay un acuerdo entre el gobierno y la mayoría de los gasolineros para vender por debajo de ${TOPE}. Lo renovaron por seis meses en agosto de 2026: llega a febrero de 2027.`
+    } No es una ley: algunas gasolineras venden más caro. La premium no entra.`,
   },
   {
     p: '¿Por qué el impuesto cambia durante el año?',
@@ -135,7 +142,7 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
             <tr>
               <th scope="col">Combustible</th>
               <th scope="col">Cierre 2026</th>
-              <th scope="col">Hoy</th>
+              <th scope="col">{fechaCorta(fecha!)}</th>
               <th scope="col">Cambio</th>
             </tr>
           </thead>
@@ -154,13 +161,15 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
     )}
 
     <section class="tarjeta" aria-labelledby="impuesto">
-      <h2 id="impuesto">Cuánto sube el impuesto</h2>
+      <h2 id="impuesto">Cuánto cambia el impuesto</h2>
       <p>
-        Cada litro paga un impuesto federal, el IEPS, que ya viene dentro del precio. Esto se paga
-        del {rango(ahora)}, contra la última semana de 2026.
+        Cada litro paga una cuota federal del IEPS, un impuesto que ya viene dentro del precio. Esto
+        se paga del {rango(ahora)}, contra la última semana de 2026.
       </p>
       <table data-impuesto>
-        <caption>IEPS por litro, ya con el descuento de Hacienda y antes de IVA.</caption>
+        <caption>
+          Cuota federal del IEPS por litro, ya con el descuento de Hacienda y antes de IVA.
+        </caption>
         <thead>
           <tr>
             <th scope="col">Combustible</th>
@@ -181,8 +190,8 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
         </tbody>
       </table>
       {estado === 'terminado' && (
-        <p class="aviso">
-          <strong>Ese periodo ya terminó.</strong> Es el último que revisamos: Hacienda pudo
+        <p>
+          <strong>⚠ Ese periodo ya terminó.</strong> Es el último que revisamos: Hacienda pudo
           publicar otro descuento desde entonces.
         </p>
       )}
@@ -205,8 +214,8 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
           {ahora.acuerdo}
         </a>
         ; cuota de todo el año, en el{' '}
-        <a href={nota(5808625)} rel="noopener">
-          189/2026
+        <a href={nota(impuesto.anual.nota)} rel="noopener">
+          {impuesto.anual.acuerdo}
         </a>
         . Leídos el {fechaLarga(impuesto.verificado_el)}. Redondeado a centavos.
       </p>
@@ -214,11 +223,16 @@ const actualizado = [impuesto.verificado_el, fecha ?? ''].sort().at(-1)!.slice(0
 
     <section class="tarjeta" aria-labelledby="tope">
       <h2 id="tope">Hasta cuándo sigue el tope</h2>
+      {sinTope && (
+        <p>
+          <strong>⚠ El plazo que anunciaron ya pasó.</strong> No hemos confirmado otra renovación.
+        </p>
+      )}
       <p>
-        El gobierno y la mayoría de los gasolineros tienen un acuerdo para vender por debajo de{' '}
-        {TOPE}. El 20 de agosto de 2026 anunciaron que lo renovarían por seis meses más. La premium
-        no entra, y algunas venden más caro: en la página de cada gasolinera te avisamos si está
-        arriba del tope.
+        El gobierno y la mayoría de los gasolineros acordaron vender por debajo de {TOPE}. El{' '}
+        {fechaLarga(impuesto.tope.anunciado)} anunciaron que lo renovarían por seis meses: eso llega
+        a febrero de 2027, sin un día exacto. La premium no entra, y algunas venden más caro: en la
+        página de cada gasolinera te avisamos si está arriba del tope.
       </p>
       <p class="nota">
         Fuente:{' '}

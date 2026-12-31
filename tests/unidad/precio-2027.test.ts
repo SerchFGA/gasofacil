@@ -6,6 +6,7 @@ import {
   centavosDe,
   estadoPeriodo,
   hoyEnMexico,
+  topeVencido,
   ultimoDe2026,
 } from '../../src/lib/precio-2027';
 import { descripcionPrecio2027, TITULO_PRECIO_2027 } from '../../src/lib/seo/textos';
@@ -26,7 +27,7 @@ describe('impuesto por periodo', () => {
       const anual = (['regular', 'premium', 'diesel'] as const).map(
         (c) => p.cuota[c] + p.estimulo[c],
       );
-      expect(anual).toEqual([69593, 58768, 76483]);
+      expect(anual).toEqual(Object.values(impuesto.anual.cuota));
     }
   });
 
@@ -42,6 +43,11 @@ describe('impuesto por periodo', () => {
     expect(estadoPeriodo(p, '2027-01-01')).toBe('vigente');
     expect(estadoPeriodo(p, '2027-01-08')).toBe('vigente');
     expect(estadoPeriodo(p, '2027-01-09')).toBe('terminado');
+  });
+
+  it('el tope se deja de afirmar cuando pasa el plazo anunciado', () => {
+    expect(topeVencido('2027-02-28')).toBe(false);
+    expect(topeVencido('2027-03-01')).toBe(true);
   });
 
   it('el día es el del centro de México, no el de UTC', () => {

@@ -24,6 +24,9 @@ export function estadoPeriodo(
   return hoy <= p.hasta ? 'vigente' : 'terminado';
 }
 
+/** Ya pasó el plazo que anunciaron para el tope: la página deja de afirmar que sigue. */
+export const topeVencido = (hoy: string) => hoy > impuesto.tope.ultimo_dia;
+
 /** `2026-12-31` en el centro de México. */
 export const hoyEnMexico = (ahora: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(ahora);
