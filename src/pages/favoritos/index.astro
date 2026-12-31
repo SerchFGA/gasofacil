@@ -217,7 +217,7 @@ const PRODUCTOS = [
     pon('[data-ahorro-total]', `${pesos(a.centavos * litros)} menos`);
     pon(
       '[data-ahorro-cara]',
-      `por ${litros} litros de ${NOMBRES[producto]} que en ${a.cara.nombre}, la más cara de tu lista.`,
+      `por ${litros} litros de ${NOMBRES[producto]} que en ${a.cara.nombre}, la más cara de las que comparamos.`,
     );
     pon('[data-ahorro-fecha]', `Con el dato del ${fechaLarga(a.fecha)}`);
   }
@@ -438,7 +438,7 @@ const PRODUCTOS = [
     margin-top: var(--espacio-2);
   }
   #titulo-ahorro {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
   }
   .vacio p {
     margin-top: var(--espacio-2);

@@ -32,6 +32,7 @@ test('del pie de página al aviso, con responsable, contacto y cookies de anunci
   await expect(main).toContainText('tu navegador guarda ahí la dirección de avisos y sus claves');
   await expect(main).toContainText('contar cuántos navegadores tienen avisos');
   await expect(main).toContainText(`grupos de ${parametros.TOTALES_MIN_PERSONAS} o más`);
+  await expect(main).toContainText('registro técnico de cada envío');
   await expect(main).toContainText('No la usamos para anuncios');
   await expect(main).toContainText('No pedimos datos personales sensibles');
   await expect(main.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
