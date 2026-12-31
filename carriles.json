@@ -19,6 +19,7 @@
     "scripts/ingesta/**",
     "scripts/geografia/**",
     "scripts/directorio/**",
+    "scripts/marcas/**",
     "scripts/navegacion/**",
     "src/lib/navegacion/**",
     "config/**",

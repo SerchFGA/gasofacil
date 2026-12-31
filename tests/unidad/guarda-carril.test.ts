@@ -84,6 +84,7 @@ describe('carrilDe', () => {
       // PR B: el directorio también arma el SQL que se escribe en producción.
       'scripts/directorio/main.ts',
       'scripts/directorio/asignar.ts',
+      'scripts/marcas/generar.ts',
       'config/directorio.json',
     ]) {
       expect(carrilDe([m(ruta)], config), ruta).toBe('rojo');

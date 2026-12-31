@@ -42,9 +42,9 @@ INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero,
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (8, 'regular', 2372, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (8, 'premium', 2564, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (8, 'diesel', 2628, '2026-12-20', '');
-INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (9, 'PL/9009/EXP/ES/2016', 'Combustibles Inventados 9 SA de CV', 32.536, -117.047, '02', '004', '', '2026-12-15', '2026-12-23');
+INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (9, 'CNE/PL/486/EXP/ES/2025', 'Combustibles Inventados 9 SA de CV', 32.536, -117.047, '02', '004', '', '2026-12-15', '2026-12-23');
 INSERT INTO direcciones (place_id, edicion, eval_baja, tipo_vial, calle, numero, tipo_asent, colonia, cp, distancia) VALUES (9, 'denue-2026-05-v4', 0, 'BOULEVARD', 'DE LOS HEROES', '163', 'COLONIA', 'CENTRO', '22000', 12);
-INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (9, 'regular', 2381, '2026-12-20', '');
+INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (9, 'regular', 2381, '2026-12-20', 'SALTO_BRUSCO');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (9, 'premium', 2572, '2026-12-20', '');
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) VALUES (9, 'diesel', 2634, '2026-12-20', '');
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada) VALUES (10, 'PL/9010/EXP/ES/2016', 'Combustibles Inventados 10 SA de CV', 32.54, -117.05, '02', '004', '', '2026-12-15', '2026-12-23');
@@ -127,12 +127,13 @@ INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, media
 -- El día anterior, para que su regular tenga gráfica y su premium no.
 ('municipio', '22014', 'regular', '2026-12-22', 2390, 2390, 2390, 24);
 -- Un municipio con un precio atípico (ATIPICO_BAJO): cinco estaciones a 2488 y una a 1900. Su
--- promedio es otra vez el nacional. Queda a más de 25 km de Querétaro, en la zona vecina. Sus permisos
--- son seis que src/lib/marcas/estaciones.json da como G500 (RF-013): si la lista cambia, se cambian aquí.
+-- promedio es otra vez el nacional. Queda a más de 25 km de Querétaro, en la zona vecina. Los permisos
+-- de las otras cinco y el de la estación 9 son de los que src/lib/marcas/estaciones.json da como G500
+-- (RF-013): si la lista cambia, se cambian aquí.
 INSERT INTO municipios (cvegeo, cve_ent, cve_mun, nombre, slug) VALUES ('22016', '22', '016', 'San Juan del Río', 'san-juan-del-rio');
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6)
 INSERT INTO estaciones (place_id, permiso, razon_social, lat, lon, cve_ent, cve_mun, banderas, alta, actualizada)
-SELECT 200 + i, json_extract('["CNE/PL/486/EXP/ES/2025","PL/1013/EXP/ES/2015","PL/1015/EXP/ES/2015","PL/1018/EXP/ES/2015","PL/1019/EXP/ES/2015","PL/1020/EXP/ES/2015"]', '$[' || (i - 1) || ']'), 'Combustibles Inventados ' || (200 + i) || ' SA de CV', 20.38 + i * 0.01, -99.9, '22', '016', '', '2026-12-15', '2026-12-20' FROM n;
+SELECT 200 + i, json_extract('["PL/9201/EXP/ES/2016","PL/1013/EXP/ES/2015","PL/1015/EXP/ES/2015","PL/1018/EXP/ES/2015","PL/1019/EXP/ES/2015","PL/1020/EXP/ES/2015"]', '$[' || (i - 1) || ']'), 'Combustibles Inventados ' || (200 + i) || ' SA de CV', 20.38 + i * 0.01, -99.9, '22', '016', '', '2026-12-15', '2026-12-20' FROM n;
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6)
 INSERT INTO precios_actuales (place_id, producto, centavos, desde, banderas) SELECT 200 + i, 'regular', CASE WHEN i = 1 THEN 1900 ELSE 2488 END, '2026-12-15', '' FROM n;
 INSERT INTO agregados_diarios (ambito, clave, producto, fecha_cne, minimo, mediana, promedio, n) VALUES ('municipio', '22016', 'regular', '2026-12-23', 1900, 2488, 2390, 6);

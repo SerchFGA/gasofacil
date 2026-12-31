@@ -95,7 +95,9 @@ const h1 = `Cómo facturar en ${d.marca}`;
 
     {conPrecios && (
       <p>
-        <a href={conPrecios.ruta}>Precios de hoy en gasolineras {conPrecios.nombre}</a>
+        <a class="marca" href={conPrecios.ruta}>
+          Precios de hoy en gasolineras que identificamos como {conPrecios.nombre}
+        </a>
       </p>
     )}
 
@@ -198,5 +200,10 @@ const h1 = `Cómo facturar en ${d.marca}`;
     margin: var(--espacio-3) 0 0;
     padding: 0;
     list-style: none;
+  }
+  .marca {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
   }
 </style>

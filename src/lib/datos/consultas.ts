@@ -337,13 +337,16 @@ LEFT JOIN precios_actuales pd
   ON pd.place_id = e.place_id AND pd.producto = 'diesel' AND pd.ausente_desde IS NULL
 WHERE e.baja IS NULL`,
 
-  // El promedio de la regular de varias marcas a la vez: pares [permiso, marca] en un arreglo JSON.
+  // El promedio de la regular de varias marcas a la vez: pares [permiso, marca] en un arreglo JSON. Cuenta las
+  // mismas estaciones que la página de cada marca.
   promedioMarcas: `
 SELECT json_extract(j.value, '$[1]') AS marca, CAST(ROUND(AVG(p.centavos)) AS INTEGER) AS centavos,
        COUNT(*) AS n
 FROM json_each(?1) j
 CROSS JOIN estaciones_ubicacion e
   ON lower(replace(e.permiso, '/', '-')) = json_extract(j.value, '$[0]') AND e.baja IS NULL
+JOIN entidades en ON en.cve_ent = e.cve_ent
+JOIN municipios m ON m.cvegeo = e.cve_ent || e.cve_mun
 CROSS JOIN precios_actuales p ON p.place_id = e.place_id AND p.producto = 'regular' AND ${VALIDO}
 GROUP BY 1`,
 

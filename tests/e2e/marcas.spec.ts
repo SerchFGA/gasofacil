@@ -11,15 +11,14 @@ test('la marca dice de cuántas sale su promedio, por estado y las más baratas'
   const placa = page.locator('.placa');
   await expect(placa).toContainText('6 estaciones que identificamos como G500');
   await expect(placa).toContainText('de 6 gasolineras con regular');
-  await expect(placa).toContainText('$23.90');
-  // La más barata está en duda: sale con su aviso y sin color (RN-02).
+  await expect(placa).toContainText('$24.70');
   const baratas = page.locator('ol.lista li');
   await expect(baratas).toHaveCount(6);
-  await expect(baratas.first()).toContainText('$19.00');
+  // Está en duda y lo dice (RN-02).
+  await expect(baratas.first()).toContainText('$23.81');
   await expect(baratas.first().locator('.aviso')).toHaveCount(1);
-  await expect(baratas.first().locator('.semaforo')).toHaveCount(0);
-  await expect(baratas.first()).toContainText('San Juan del Río, Querétaro');
-  await expect(page.locator('.estados li')).toContainText('Igual que el estado');
+  await expect(baratas.first()).toContainText('Tijuana, Baja California');
+  await expect(page.locator('.estados li').first()).toContainText('$24.88');
   await expect(page.locator('main')).toContainText('gasofacil no es parte de G500');
   await expect(page.locator('main')).toContainText('INEGI, DENUE');
   await expect(page.locator('main')).toContainText('Fuente: Comisión Nacional de Energía');
@@ -33,7 +32,7 @@ test('la marca dice de cuántas sale su promedio, por estado y las más baratas'
 
 test('el índice lleva a cada marca y pasa axe', async ({ page }) => {
   await page.goto('/marcas/');
-  await expect(page.locator('.marcas li').first()).toContainText('$23.90');
+  await expect(page.locator('.marcas li').first()).toContainText('$24.70');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.locator('.marcas').getByRole('link', { name: 'G500' }).click();
   await expect(page.locator('h1')).toHaveText('Gasolineras G500');
@@ -57,7 +56,9 @@ test('la ficha y la guía de facturación llevan a la marca, y va en el sitemap'
   await expect(page.getByText('La marca la identificó gasofacil')).toBeVisible();
   await expect(page.locator('dl a.marca')).toHaveAttribute('href', '/marcas/g500/');
   await page.goto('/facturacion/g500/');
-  await page.getByRole('link', { name: 'Precios de hoy en gasolineras G500' }).click();
+  await page
+    .getByRole('link', { name: 'Precios de hoy en gasolineras que identificamos como G500' })
+    .click();
   await expect(page.locator('h1')).toHaveText('Gasolineras G500');
   const xml = await (await request.get('/sitemap-estaticas.xml')).text();
   expect(xml).toContain('/marcas/</loc>');

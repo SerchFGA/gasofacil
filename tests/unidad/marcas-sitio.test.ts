@@ -99,15 +99,18 @@ describe('consultas', () => {
     const g500 = MARCAS.find((m) => m.id === 'g500')!;
     const filas = await leerEstacionesMarca(d1Binding(db), g500.permisos);
     expect(filas).toHaveLength(6);
-    expect(filas[0]).toMatchObject({ estado: 'Querétaro', municipio: 'San Juan del Río' });
+    expect(filas.filter((f) => f.municipio === 'San Juan del Río')).toHaveLength(5);
+    // Si falla aquí, la lista cambió: actualiza los permisos en semilla.sql.
     expect(await leerPromedioMarcas(d1Binding(db), MARCAS)).toEqual({
-      g500: { centavos: 2390, n: 6 },
+      g500: { centavos: 2470, n: 6 },
     });
-    db.exec("UPDATE precios_actuales SET banderas = 'FUERA_DE_RANGO' WHERE place_id = 201");
+    db.exec("UPDATE precios_actuales SET banderas = 'FUERA_DE_RANGO' WHERE place_id = 9");
     db.exec("UPDATE estaciones SET baja = '2026-12-22' WHERE place_id = 202");
     expect(await leerEstacionesMarca(d1Binding(db), g500.permisos)).toHaveLength(5);
+    // Sin municipio no sale en la página de la marca, así que tampoco cuenta en el índice.
+    db.exec('UPDATE estaciones SET cve_mun = NULL WHERE place_id = 203');
     expect(await leerPromedioMarcas(d1Binding(db), MARCAS)).toEqual({
-      g500: { centavos: 2488, n: 4 },
+      g500: { centavos: 2488, n: 3 },
     });
   });
 

@@ -129,8 +129,7 @@ const ld = filas.length
     <section class="placa" aria-labelledby="titulo">
       <h1 id="titulo">Gasolineras {marca.nombre}</h1>
       <p class="sub">
-        Promedio de {estaciones(activas.length)} que identificamos como {marca.nombre}. Puede haber
-        más.
+        {estaciones(activas.length)} que identificamos como {marca.nombre}. Puede haber más.
       </p>
       {ORDEN.some((p) => promedios[p]) ? (
         <dl>
