@@ -20,7 +20,14 @@ const RUTA = {
   tiempo_min: 95,
 };
 const bien = (data: unknown) => Response.json({ data, response: { success: true, message: 'OK' } });
-const linea = () => bien({ id_routing_net: '6960', source: '8506', target: 5039, nombre: 'Calle' });
+const punto = (lon: number, lat: number) =>
+  JSON.stringify({ type: 'Point', coordinates: [lon, lat] });
+/** Un camino justo en el punto pedido, o corrido unos grados. */
+const linea = (init: RequestInit, corrido = 0) => {
+  const d = init.body as URLSearchParams;
+  const geojson = punto(Number(d.get('x')), Number(d.get('y')) + corrido);
+  return bien({ id_routing_net: '6960', source: '8506', target: 5039, nombre: 'Calle', geojson });
+};
 
 let db: ReturnType<typeof baseHasta>;
 let pedidas: { url: string; init: RequestInit }[];
@@ -40,7 +47,12 @@ afterEach(() => {
 
 function pedir(
   par = PAR,
-  o: { token?: string; ahora?: Date; sitio?: string | null; buscar?: () => Response } = {},
+  o: {
+    token?: string;
+    ahora?: Date;
+    sitio?: string | null;
+    buscar?: (init: RequestInit) => Response;
+  } = {},
 ) {
   return consultar(par, 'sitio' in o ? o.sitio! : 'same-origin', {
     db: d1Binding(db) as never,
@@ -48,7 +60,7 @@ function pedir(
     ahora: o.ahora ?? AHORA,
     pedir: (async (url: string, init: RequestInit) => {
       pedidas.push({ url, init });
-      return url.endsWith('/buscalinea') ? (o.buscar ?? linea)() : ruta();
+      return url.endsWith('/buscalinea') ? (o.buscar ?? linea)(init) : ruta();
     }) as never,
   });
 }
@@ -235,7 +247,7 @@ it('sin camino cerca prueba con escalas más amplias, y se queda con la primera 
   const escala = (p: { init: RequestInit }) => (p.init.body as URLSearchParams).get('escala');
   const primera = String(parametros.CASETAS_ESCALAS[0]);
   const r = await pedir(PAR, {
-    buscar: () => (escala(pedidas.at(-1)!) === primera ? SIN_LINEA() : linea()),
+    buscar: (init) => (escala({ init }) === primera ? SIN_LINEA() : linea(init)),
   });
   expect(r.status).toBe(200);
   expect(pedidas.map(escala).sort()).toEqual(
@@ -262,6 +274,24 @@ it('quita los espacios que se cuelan al pegar el token', async () => {
   expect((await pedir('puebla_toluca', { token: ' ' })).status).toBe(503);
 });
 
+it('un camino lejos de la ciudad no sirve: la ruta empezaría en otro lado', async () => {
+  // Una décima de grado de latitud son unos 11 km.
+  expect((await pedir(PAR, { buscar: (init) => linea(init, 0.1) })).status).toBe(503);
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'buscalinea: camino lejos de la ciudad');
+  const sinPunto = () => bien({ id_routing_net: 1, source: 2, target: 3 });
+  expect((await pedir('puebla_toluca', { buscar: sinPunto })).status).toBe(503);
+  expect(pedidas.every((p) => p.url.endsWith('/buscalinea'))).toBe(true);
+});
+
+it('si lo que llega no se entiende, el registro dice qué fue, sin el token', async () => {
+  ruta = () => new Response(`{"data":{"costo_caseta":NaN,"k":"${TOKEN}"}}`);
+  expect((await pedir()).status).toBe(503);
+  expect(String(registro.mock.lastCall![1])).toMatch(/^cuota: no es JSON, \d+ letras, .*NaN/);
+  ruta = () => Promise.reject(new Error(`abortado ${TOKEN}`));
+  await pedir('puebla_toluca');
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'cuota: sin respuesta');
+});
+
 it('sin la línea de una ciudad no pide la ruta', async () => {
   expect((await pedir(PAR, { buscar: () => bien([]) })).status).toBe(503);
   expect(pedidas.every((p) => p.url.endsWith('/buscalinea'))).toBe(true);
@@ -269,9 +299,12 @@ it('sin la línea de una ciudad no pide la ruta', async () => {
 
 it('una ruta sin casetas es un cero de verdad, y `data` puede venir en lista', async () => {
   ruta = () => bien([{ ...RUTA, costo_caseta: '0', peaje: 'f', advertencia: 'null' }]);
-  const r = (await (
-    await pedir(PAR, { buscar: () => bien([{ id_routing_net: 1, source: 2, target: 3 }]) })
-  ).json()) as object;
+  const buscar = (init: RequestInit) => {
+    const d = init.body as URLSearchParams;
+    const geojson = punto(Number(d.get('x')), Number(d.get('y')));
+    return bien([{ id_routing_net: 1, source: 2, target: 3, geojson }]);
+  };
+  const r = (await (await pedir(PAR, { buscar })).json()) as object;
   expect(r).toMatchObject({ centavos: 0, aviso: null });
 });
 
