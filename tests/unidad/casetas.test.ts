@@ -205,6 +205,31 @@ it.each(MALAS)('no se inventa una cifra: %s', async (_caso, respuesta) => {
   });
 });
 
+it('el registro dice por qué rechazó el INEGI, sin el token', async () => {
+  const rechazo = (message: string) => () =>
+    Response.json({ response: { success: false, message } });
+  await pedir(PAR, { buscar: rechazo('Clave NO autorizada. Vaya a https://x.mx') });
+  expect(registro).toHaveBeenLastCalledWith(
+    'casetas',
+    'buscalinea: clave no autorizada, no mide 36 caracteres',
+  );
+  await pedir('puebla_toluca', { token: 'a'.repeat(36), buscar: rechazo('Clave NO autorizada.') });
+  expect(registro).toHaveBeenLastCalledWith(
+    'casetas',
+    'buscalinea: clave no autorizada, mide 36 caracteres',
+  );
+  await pedir('puebla_leon', { buscar: rechazo(`Sin línea para ${TOKEN} ${'x'.repeat(200)}`) });
+  const motivo = String(registro.mock.lastCall![1]);
+  expect(motivo).toMatch(/^buscalinea: rechazada, Sin línea para \*\*\* x+$/);
+  expect(motivo.length).toBeLessThan(120);
+});
+
+it('quita los espacios que se cuelan al pegar el token', async () => {
+  await pedir(PAR, { token: ` ${TOKEN}\n` });
+  expect((pedidas[0]!.init.body as URLSearchParams).get('key')).toBe(TOKEN);
+  expect((await pedir('puebla_toluca', { token: ' ' })).status).toBe(503);
+});
+
 it('sin la línea de una ciudad no pide la ruta', async () => {
   expect((await pedir(PAR, { buscar: () => bien([]) })).status).toBe(503);
   expect(pedidas.every((p) => p.url.endsWith('/buscalinea'))).toBe(true);
