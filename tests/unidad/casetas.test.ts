@@ -295,19 +295,30 @@ it('si con caminos contesta vacío, pide la ruta entre los destinos registrados 
   expect(cupo()).toBe(1);
 });
 
-it('sin un destino cerca, o si también contesta vacío, falla y lo dice', async () => {
+it('si la de cuota sigue vacía usa la sugerida, y lo avisa', async () => {
+  ruta = () =>
+    metodos().at(-1) === 'optima'
+      ? bien({ ...RUTA, advertencia: 'Terracería.' })
+      : new Response('');
+  const r = (await (await pedir()).json()) as { aviso: string };
+  expect(r.aviso).toBe('Es la ruta que sugiere el INEGI: no dio una de cuota. Terracería.');
+  expect(metodos().filter((m) => m === 'cuota')).toHaveLength(1);
+  expect(cupo()).toBe(1);
+});
+
+it('si todo contesta vacío, falla con un número fijo de intentos', async () => {
   ruta = () => new Response('');
-  expect((await pedir()).status).toBe(503);
-  expect(registro).toHaveBeenLastCalledWith(
-    'casetas',
-    'con destinos, buscadestino: sin destino cerca',
-  );
   const destinos = (init: RequestInit) => {
     const c = CIUDADES.find((x) => x.nombre === (init.body as URLSearchParams).get('buscar'))!;
     return bien([{ id_dest: 5, geojson: punto(c.lon, c.lat) }]);
   };
-  expect((await pedir('puebla_toluca', { destinos })).status).toBe(503);
-  expect(registro).toHaveBeenLastCalledWith('casetas', 'con destinos, cuota: vacía');
+  expect((await pedir(PAR, { destinos })).status).toBe(503);
+  expect(metodos().filter((m) => m === 'cuota' || m === 'optima')).toEqual([
+    'cuota',
+    'cuota',
+    'optima',
+  ]);
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'cuota y optima: vacías');
 });
 
 it('un camino lejos de la ciudad no sirve: la ruta empezaría en otro lado', async () => {
