@@ -313,12 +313,22 @@ it('si todo contesta vacío, falla con un número fijo de intentos', async () =>
     return bien([{ id_dest: 5, geojson: punto(c.lon, c.lat) }]);
   };
   expect((await pedir(PAR, { destinos })).status).toBe(503);
-  expect(metodos().filter((m) => m === 'cuota' || m === 'optima')).toEqual([
-    'cuota',
-    'cuota',
-    'optima',
+  // Tres intentos y las cuatro variantes del diagnóstico.
+  expect(metodos().filter((m) => !m!.startsWith('busca'))).toEqual([
+    ...['cuota', 'cuota', 'optima'],
+    ...['cuota', 'cuota', 'detalle_c', 'libre'],
   ]);
+  expect(registro).toHaveBeenCalledWith('casetas', 'variante xml: 200, 0 letras, ');
   expect(registro).toHaveBeenLastCalledWith('casetas', 'cuota y optima: vacías');
+});
+
+it('el diagnóstico no cambia la respuesta ni deja salir el token', async () => {
+  ruta = () =>
+    ['detalle_c', 'libre'].includes(metodos().at(-1)!)
+      ? new Response(`<a>${TOKEN}</a>`)
+      : new Response('');
+  expect((await pedir()).status).toBe(503);
+  expect(registro).toHaveBeenCalledWith('casetas', 'variante libre: 200, 37 letras, <a>***</a>');
 });
 
 it('un camino lejos de la ciudad no sirve: la ruta empezaría en otro lado', async () => {
