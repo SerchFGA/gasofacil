@@ -128,6 +128,12 @@ describe('títulos y descripciones', () => {
     expect(raro).toMatch(/^Gasolinera Blvd\. Miguel Hidalgo.*, Reynosa \| gasofacil$/);
   });
 
+  it('ficha: un número sin calle no se toma del permiso', () => {
+    const m = 'Heroica Villa Tezoatlán de Segura y Luna, Cuna de la Independencia de Oaxaca';
+    const n = 'Gasolinera PL/12345/EXP/ES/2015';
+    expect(tituloFicha(n, m, { numero: '45', colonia: null })).toBe(tituloFicha(n, m));
+  });
+
   it('ficha: sin número, la colonia distingue a las de la misma calle', () => {
     const t = (colonia: string | null, numero: string | null = null) =>
       tituloFicha('Gasolinera Av. Central', 'Ecatepec', { numero, colonia });

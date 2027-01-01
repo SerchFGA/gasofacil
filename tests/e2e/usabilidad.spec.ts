@@ -8,12 +8,8 @@ const FICHA = `${MUNICIPIO}av-juarez-107-pl-9001-exp-es-2016/`;
 test('el menú está en todas las páginas, dice dónde estás y cabe desde 320 px', async ({
   page,
 }) => {
-  for (const [ruta, width] of [
-    ['/', 320],
-    ['/calculadora/', 320],
-    ['/facturacion/g500/', 360],
-    [FICHA, 360],
-  ] as const) {
+  const rutas = ['/', '/calculadora/', '/facturacion/g500/', FICHA];
+  for (const [ruta, width] of rutas.flatMap((r) => [[r, 320] as const, [r, 360] as const])) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(ruta);
     const menu = page.getByRole('navigation', { name: 'Principal' });

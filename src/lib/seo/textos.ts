@@ -45,7 +45,11 @@ export function tituloFicha(
   if (cabe) return cabe;
   const lugar = `, ${municipio}`;
   // Se recorta la calle y no el número, salvo que el número traiga media dirección.
-  const cola = numero !== '' && numero.length <= MAX_NUMERO ? nombre.slice(-numero.length - 1) : '';
+  const conNumero = nombre.toLowerCase().endsWith(` ${numero.toLowerCase()}`);
+  const cola =
+    numero !== '' && numero.length <= MAX_NUMERO && conNumero
+      ? nombre.slice(-numero.length - 1)
+      : '';
   const recortarCalle = (max: number) =>
     `${recortar(nombre.slice(0, nombre.length - cola.length), max - cola.length)}${cola}`;
   const conMarca = MAX_TITULO - lugar.length - MARCA.length;
