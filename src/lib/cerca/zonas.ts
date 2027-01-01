@@ -1,7 +1,15 @@
 // «Cerca de mí» en el teléfono (T-013 bloque 3, RF-006, RN-06, ADR-16). Funciones puras: reciben el
 // punto, no lo guardan ni lo escriben en ningún lado. El servidor solo ve qué zonas se piden, y
 // siempre son las mismas cuatro para todo un cuadro de un grado por lado (unos 100 km).
-import parametros from '../../../config/parametros.json';
+// Cada parámetro por su nombre: así el teléfono no baja el archivo entero.
+import {
+  CERCA_MAX_LISTA,
+  CERCA_RADIO_KM,
+  MEXICO_LAT_MAX,
+  MEXICO_LAT_MIN,
+  MEXICO_LON_MAX,
+  MEXICO_LON_MIN,
+} from '../../../config/parametros.json';
 
 const RADIO_TIERRA_M = 6371000;
 
@@ -38,8 +46,6 @@ export interface RespuestaZona {
   edicion: string | null;
   estaciones: EstacionZona[];
 }
-
-const { MEXICO_LAT_MIN, MEXICO_LAT_MAX, MEXICO_LON_MIN, MEXICO_LON_MAX } = parametros;
 
 /** El cuadro de un grado (de medio grado a medio grado) en el que cae: es lo que ve el servidor. */
 const cuadro = (x: number) => Math.floor(x - 0.5);
@@ -106,9 +112,9 @@ export function masCercanas(
       const precio = estacion[COLUMNA[combustible]];
       if (!precio) return [];
       const metros = distanciaM(punto.lat, punto.lon, estacion[0], estacion[1]);
-      return metros <= parametros.CERCA_RADIO_KM * 1000 ? [{ estacion, precio, metros }] : [];
+      return metros <= CERCA_RADIO_KM * 1000 ? [{ estacion, precio, metros }] : [];
     })
     .sort((a, b) => a.metros - b.metros)
-    .slice(0, parametros.CERCA_MAX_LISTA)
+    .slice(0, CERCA_MAX_LISTA)
     .sort((a, b) => a.precio[1] - b.precio[1] || a.precio[0] - b.precio[0] || a.metros - b.metros);
 }

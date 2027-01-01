@@ -25,6 +25,18 @@ export interface UmbralesNavegacion {
   NAVEGACION_VENTAJA_M: number;
 }
 
+/**
+ * Puntos de la CNE que no se mueven aunque cumplan las distancias. Revisados el 2027-01-01 contra las
+ * vías de OpenStreetMap: moverlos cruza una avenida o carretera, y el DENUE no queda del lado de
+ * OpenStreetMap. De los otros 73 que cruzan una, el DENUE sí queda de ese lado.
+ */
+export const DESCARTADOS: readonly string[] = [
+  '16.67496,-93.73772',
+  '18.6085,-98.46573',
+  '19.5137,-96.38981',
+  '20.38848,-99.95061',
+];
+
 // Celdas de 0.01 grados: más de 900 m en México, mayores que cualquier radio de aquí.
 const CELDA = 0.01;
 class Rejilla {
@@ -86,6 +98,7 @@ export function elegirPuntos(
   const osm = new Rejilla(fuentes.osm);
   const denue = new Rejilla(fuentes.denue);
   return fuentes.cne.flatMap((e) => {
+    if (DESCARTADOS.includes(`${e.lat},${e.lon}`)) return [];
     const [o, ...otras] = osm.cerca(e, u.NAVEGACION_AISLADA_M);
     if (!o || otras.length > 0) return [];
     if (osm.cerca(o, u.NAVEGACION_AISLADA_M).length !== 1) return [];
