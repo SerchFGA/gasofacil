@@ -9,6 +9,8 @@ const MARCA = ' | gasofacil';
 const MAX_TITULO = 70;
 /** Con menos letras, un nombre recortado ya no dice qué calle es. */
 const MIN_NOMBRE = 30;
+/** Un número más largo («Lote 4 Manzana 12 Esquina…») se recorta con la calle. */
+const MAX_NUMERO = 8;
 
 function recortar(texto: string, max: number): string {
   return texto.length <= max ? texto : `${texto.slice(0, max - 1).trimEnd()}…`;
@@ -18,8 +20,22 @@ function recortar(texto: string, max: number): string {
  * La primera plantilla que cabe. El municipio distingue calles que se repiten en todo el país: antes
  * que perderlo se quita la marca, que el buscador muestra aparte. Si ninguna cabe, se recorta el nombre.
  */
-export function tituloFicha(nombre: string, municipio: string): string {
+export function tituloFicha(
+  nombre: string,
+  municipio: string,
+  extra: { numero: string | null; colonia: string | null } = { numero: null, colonia: null },
+): string {
+  const numero = extra.numero?.trim() ?? '';
+  // Sin número, dos gasolineras de la misma calle solo se distinguen por su colonia.
+  const colonia = numero === '' ? extra.colonia : null;
   const plantillas = [
+    ...(colonia
+      ? [
+          `${nombre}, ${colonia}, ${municipio}: precio hoy${MARCA}`,
+          `${nombre}, ${colonia}, ${municipio}: precio hoy`,
+          `${nombre}, ${colonia}, ${municipio}: precio`,
+        ]
+      : []),
     `${nombre} en ${municipio}: precio de gasolina hoy${MARCA}`,
     `${nombre}, ${municipio}: precio hoy${MARCA}`,
     `${nombre}, ${municipio}: precio hoy`,
@@ -28,10 +44,14 @@ export function tituloFicha(nombre: string, municipio: string): string {
   const cabe = plantillas.find((t) => t.length <= MAX_TITULO);
   if (cabe) return cabe;
   const lugar = `, ${municipio}`;
+  // Se recorta la calle y no el número, salvo que el número traiga media dirección.
+  const cola = numero !== '' && numero.length <= MAX_NUMERO ? nombre.slice(-numero.length - 1) : '';
+  const recortarCalle = (max: number) =>
+    `${recortar(nombre.slice(0, nombre.length - cola.length), max - cola.length)}${cola}`;
   const conMarca = MAX_TITULO - lugar.length - MARCA.length;
-  if (conMarca >= MIN_NOMBRE) return `${recortar(nombre, conMarca)}${lugar}${MARCA}`;
+  if (conMarca >= MIN_NOMBRE) return `${recortarCalle(conMarca)}${lugar}${MARCA}`;
   // Un municipio muy largo también se recorta: el nombre no baja de MIN_NOMBRE.
-  const calle = recortar(nombre, Math.max(MIN_NOMBRE, MAX_TITULO - lugar.length));
+  const calle = recortarCalle(Math.max(MIN_NOMBRE, MAX_TITULO - lugar.length));
   return `${calle}${recortar(lugar, MAX_TITULO - calle.length)}`;
 }
 

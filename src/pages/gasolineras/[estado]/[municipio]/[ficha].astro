@@ -230,11 +230,8 @@ const resumen = resumenEstacion({
 });
 const NOMBRES = { regular: 'Regular', premium: 'Premium', diesel: 'Diésel' } as const;
 
-const direccion = [
-  asentamiento(e.tipo_asent, e.colonia),
-  e.cp ? `C.P. ${e.cp}` : null,
-  `${mun}, ${edo}`,
-]
+const colonia = asentamiento(e.tipo_asent, e.colonia);
+const direccion = [colonia, e.cp ? `C.P. ${e.cp}` : null, `${mun}, ${edo}`]
   .filter(Boolean)
   .join(', ');
 // Sin un punto que sirva (en (0, 0) o que la CNE ya no reporta): sin navegación ni `geo`.
@@ -308,7 +305,7 @@ const ld = [
 ---
 
 <Datos
-  titulo={tituloFicha(nombre, mun)}
+  titulo={tituloFicha(nombre, mun, { numero: e.numero, colonia })}
   descripcion={descripcionFicha({
     nombre,
     municipio: mun,

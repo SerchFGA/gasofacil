@@ -113,13 +113,17 @@ test('las marcas nuevas tienen guía, y Pemex no promete un portal', async ({ pa
 test('lo que se escribe antes de que cargue el script también cuenta', async ({ page }) => {
   let soltar = () => {};
   const espera = new Promise<void>((r) => (soltar = r));
+  let retenidos = 0;
   await page.route('**/_astro/*.js', async (ruta) => {
+    retenidos++;
     await espera;
     await ruta.continue();
   });
   await page.goto('/calculadora/viaje/', { waitUntil: 'commit' });
   await page.getByLabel('Kilómetros de ida').fill('120');
   await expect(page.locator('[data-total]')).toHaveText('$597.50');
+  // Sin un script retenido, la prueba pasaría sin probar nada.
+  await expect.poll(() => retenidos).toBeGreaterThan(0);
   soltar();
   await expect(page.locator('[data-total]')).toHaveText('$239.00');
 });
