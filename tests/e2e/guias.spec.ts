@@ -18,7 +18,7 @@ test('del índice a cada guía: responde, con cifra del día, fuentes y sitemap'
   const rutas = await page
     .locator('[data-guias] a[href^="/guias/"]')
     .evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
-  expect(rutas).toHaveLength(4);
+  expect(rutas).toHaveLength(5);
   const xml = await (await request.get('/sitemap-estaticas.xml')).text();
   for (const ruta of rutas) {
     await page.goto(ruta);
@@ -49,6 +49,8 @@ test('del índice a cada guía: responde, con cifra del día, fuentes y sitemap'
   await page.goto('/guias/premium-o-regular/');
   await expect(page.locator('[data-cifra]')).toContainText('$68.40');
   await expect(page.getByText('Con precios de la CNE del 23 de diciembre de 2026.')).toBeVisible();
+  await page.goto('/guias/vales-de-gasolina/');
+  await expect(page.locator('[data-cifra]')).toContainText('$956.00');
   expect((await page.goto('/guias/no-existe/'))!.status()).toBe(404);
   await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
   expect((await request.get('/guias/premium-o-regular/?a=1', { maxRedirects: 0 })).status()).toBe(

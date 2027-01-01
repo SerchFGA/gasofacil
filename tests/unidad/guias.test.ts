@@ -17,6 +17,7 @@ describe('cifra de cada guía', () => {
     expect(cifraDe('premium', p, 40, [])?.valor).toBe('$68.40');
     expect(cifraDe('litro', p, 40, [])?.valor).toBe('$23.90');
     expect(cifraDe('llantas', p, 40, [])?.valor).toBe('$47.80');
+    expect(cifraDe('tanque', p, 40, [])?.valor).toBe('$956.00');
     const f = cifraDe('frontera', p, 40, [ciudad('Juárez', 2200), ciudad('Reynosa', 2100)])!;
     expect(f.valor).toBe('$2.90');
     expect(f.texto).toContain('Reynosa');
