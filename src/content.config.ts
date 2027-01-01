@@ -37,7 +37,7 @@ const guias = defineCollection({
     titulo_seo: z.string(),
     descripcion: z.string(),
     orden: z.number().int(),
-    dato: z.enum(['premium', 'litro', 'llantas', 'frontera']),
+    dato: z.enum(['premium', 'litro', 'llantas', 'frontera', 'tanque']),
     respuesta: z.string(),
     secciones: z
       .array(

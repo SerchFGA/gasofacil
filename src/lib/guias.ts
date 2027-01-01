@@ -3,7 +3,7 @@ import { LLANTAS_PCT } from '../../config/parametros.json';
 import type { Producto } from './banderas';
 import { pesos } from './presentacion';
 
-export type DatoGuia = 'premium' | 'litro' | 'llantas' | 'frontera';
+export type DatoGuia = 'premium' | 'litro' | 'llantas' | 'frontera' | 'tanque';
 
 export interface MunicipioPromedio {
   estado_slug: string;
@@ -37,6 +37,11 @@ export function cifraDe(
     return {
       valor: pesos(regular),
       texto: 'cuesta en promedio cada litro de regular: eso pierdes por cada litro que te falte.',
+    };
+  if (dato === 'tanque')
+    return {
+      valor: pesos(regular * litros),
+      texto: `cuestan ${litros} litros de regular, al promedio de México. Revisa que tu saldo alcance.`,
     };
   // Presión incorrecta: catálogo de rendimientos de la Conuee, 2026.
   if (dato === 'llantas')
