@@ -1,6 +1,8 @@
 // Guías cortas y costo de un viaje (T-019; RF-018, RF-019).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { rutaEntre, type TablaRutas } from '../../src/lib/casetas/rutas';
 
 const sinDesborde = async (page: Page) =>
   expect(
@@ -92,6 +94,67 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   await sinDesborde(page);
   expect(pedidos).toEqual([]);
   expect(page.url()).toMatch(/\/calculadora\/viaje\/$/);
+});
+
+test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide la tabla', async ({
+  page,
+}) => {
+  const t = JSON.parse(readFileSync('src/lib/casetas/rutas.json', 'utf8')) as TablaRutas;
+  const ida = rutaEntre(t, 'puebla', 'acapulco')!;
+  const regreso = rutaEntre(t, 'acapulco', 'puebla')!;
+  const km = page.getByLabel('Kilómetros de ida');
+  const casetas = page.getByLabel(/^Casetas/);
+  const ruta = page.locator('[data-ruta]');
+  await page.goto('/calculadora/viaje/');
+  await page.waitForLoadState('load');
+  const pedidos: string[] = [];
+  page.on('request', (r) => pedidos.push(r.url()));
+  await page.getByLabel('Sales de').selectOption({ label: 'Puebla' });
+  expect(pedidos).toEqual([]);
+  await page.getByLabel('Vas a').selectOption({ label: 'Acapulco' });
+  await expect(km).toHaveValue(String(ida.km));
+  await expect(casetas).toHaveValue(String(ida.pesos));
+  await expect(ruta).toContainText(`Son ${ida.km} km`);
+  const gasolina = (k: number) => Math.round((k / 12) * 2390);
+  const total = page.locator('[data-total]');
+  const pesos = (c: number) =>
+    `$${(c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  await expect(total).toHaveText(pesos(gasolina(ida.km) + ida.pesos * 100));
+  await page.getByLabel('Ida y vuelta').check();
+  await expect(casetas).toHaveValue(String(ida.pesos + regreso.pesos));
+  await expect(total).toHaveText(
+    pesos(gasolina(ida.km + regreso.km) + (ida.pesos + regreso.pesos) * 100),
+  );
+  await expect(ruta).toContainText('De regreso');
+  // Lo que la persona corrige no se pisa al quitar la vuelta.
+  await casetas.fill('900');
+  await page.getByLabel('Ida y vuelta').uncheck();
+  await expect(km).toHaveValue(String(ida.km));
+  await expect(casetas).toHaveValue('900');
+  // Una sola petición, con la tabla completa: las ciudades no salen del teléfono.
+  expect(pedidos).toHaveLength(1);
+  expect(pedidos[0]).not.toMatch(/puebla|acapulco/);
+  await page.getByLabel('Vas a').selectOption({ label: 'La Paz' });
+  await expect(ruta).toContainText('transbordador');
+  await expect(km).toHaveValue('');
+  await expect(total).toHaveText('Falta un dato');
+  await page.getByLabel('Vas a').selectOption({ label: 'Puebla' });
+  await expect(ruta).toHaveText('Elige dos ciudades distintas.');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await sinDesborde(page);
+});
+
+test('el viaje sin conexión para la tabla: lo dice y se puede escribir', async ({ page }) => {
+  await page.goto('/calculadora/viaje/');
+  await page.route(/rutas.*\.json/, (r) => r.abort());
+  await page.getByLabel('Sales de').selectOption({ label: 'Puebla' });
+  await page.getByLabel('Vas a').selectOption({ label: 'Acapulco' });
+  await expect(page.locator('[data-ruta]')).toContainText('No pudimos cargar las rutas');
+  await expect(page.getByLabel('Kilómetros de ida')).toHaveValue('300');
+  await page.unroute(/rutas.*\.json/);
+  await page.getByLabel('Vas a').selectOption({ label: 'Atlixco' });
+  await expect(page.locator('[data-ruta]')).toContainText(/^Son \d+ km/);
 });
 
 test('las marcas nuevas tienen guía, y Pemex no promete un portal', async ({ page }) => {
