@@ -147,17 +147,21 @@ async function apartar(e: Entorno): Promise<boolean> {
 async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<Medida> {
   const signal = AbortSignal.timeout(parametros.CASETAS_ESPERA_MS);
   const llamar = async (metodo: string, datos: Record<string, string>) => {
-    const r = await e.pedir(API + metodo, {
-      method: 'POST',
-      body: new URLSearchParams({ ...datos, type: 'json', key: token }),
-      // Seguir una redirección reenviaría el cuerpo, con el token.
-      redirect: 'manual',
-      signal,
-    });
+    const r = await alcanza(metodo, () =>
+      e.pedir(API + metodo, {
+        method: 'POST',
+        body: new URLSearchParams({ ...datos, type: 'json', key: token }),
+        // Seguir una redirección reenviaría el cuerpo, con el token.
+        redirect: 'manual',
+        signal,
+      }),
+    );
     if (r.status !== 200) throw new Falla(`${metodo}: estado ${r.status}`);
-    const json = (await r.json().catch(() => {
-      throw new Falla(`${metodo}: no es JSON`);
-    })) as { data?: unknown; response?: { success?: unknown; message?: unknown } } | null;
+    const texto = await alcanza(metodo, () => r.text());
+    const json = leer(texto, metodo, token) as {
+      data?: unknown;
+      response?: { success?: unknown; message?: unknown };
+    } | null;
     // Una clave rechazada también llega con 200.
     if (json?.response?.success !== true) {
       const mensaje = json?.response?.message;
@@ -182,6 +186,7 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
   };
   const linea = async (c: Ciudad, lado: 'i' | 'f') => {
     const d = await cercana(c);
+    revisarPunto(d.geojson, c);
     return {
       [`id_${lado}`]: entero(d.id_routing_net, 'id_routing_net'),
       [`source_${lado}`]: entero(d.source, 'source'),
@@ -206,6 +211,40 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
     centavos: Math.round(costo * 100),
     aviso: aviso === '' || aviso === 'null' ? null : aviso.slice(0, AVISO_MAX),
   };
+}
+
+/** Se acabó el tiempo o se cortó la red. El error original puede traer la petición: no se usa. */
+async function alcanza<T>(metodo: string, hacer: () => Promise<T>): Promise<T> {
+  try {
+    return await hacer();
+  } catch {
+    throw new Falla(`${metodo}: sin respuesta`);
+  }
+}
+
+/** El error de JSON cita el pedazo que no se entendió: sin el token, sirve para el registro. */
+function leer(texto: string, metodo: string, token: string): unknown {
+  try {
+    return JSON.parse(texto.replaceAll(token, '***'));
+  } catch (error) {
+    const que = (error as Error).message.slice(0, 120);
+    throw new Falla(`${metodo}: no es JSON, ${texto.length} letras, ${que}`);
+  }
+}
+
+/** Con una escala amplia el camino hallado puede estar lejos: la ruta empezaría en otro lugar. */
+function revisarPunto(geojson: unknown, c: Ciudad): void {
+  let p: unknown = null;
+  try {
+    p = typeof geojson === 'string' ? JSON.parse(geojson) : geojson;
+  } catch {
+    // Sin punto no se sabe dónde quedó: cae en la falla de abajo.
+  }
+  const punto = (p as { coordinates?: unknown } | null)?.coordinates;
+  const [lon, lat]: unknown[] = Array.isArray(punto) ? punto : [];
+  const km = distanciaM(c.lat, c.lon, numero(lat, 'punto'), numero(lon, 'punto')) / 1000;
+  if (km > parametros.CASETAS_CAMINO_MAX_KM)
+    throw new Falla('buscalinea: camino lejos de la ciudad');
 }
 
 /** Por qué rechazó el INEGI, sin el token y recortado: va al registro. */
