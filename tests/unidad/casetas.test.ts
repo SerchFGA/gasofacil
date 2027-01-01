@@ -224,6 +224,38 @@ it('el registro dice por qué rechazó el INEGI, sin el token', async () => {
   expect(motivo.length).toBeLessThan(120);
 });
 
+const SIN_LINEA = () =>
+  Response.json({
+    response: {
+      success: false,
+      message: 'No se encontró línea de red en las coordenadas enviadas, intenta con otra escala',
+    },
+  });
+it('sin camino cerca prueba con escalas más amplias, y se queda con la primera que sirve', async () => {
+  const escala = (p: { init: RequestInit }) => (p.init.body as URLSearchParams).get('escala');
+  const primera = String(parametros.CASETAS_ESCALAS[0]);
+  const r = await pedir(PAR, {
+    buscar: () => (escala(pedidas.at(-1)!) === primera ? SIN_LINEA() : linea()),
+  });
+  expect(r.status).toBe(200);
+  expect(pedidas.map(escala).sort()).toEqual(
+    [...parametros.CASETAS_ESCALAS.slice(0, 2).flatMap((n) => [String(n), String(n)]), null].sort(),
+  );
+  // Una ruta gasta un solo cupo, pruebe las escalas que pruebe.
+  expect(cupo()).toBe(1);
+});
+
+it('si ninguna escala sirve, o el rechazo es otro, no insiste', async () => {
+  expect((await pedir(PAR, { buscar: SIN_LINEA })).status).toBe(503);
+  expect(pedidas.length).toBeLessThanOrEqual(2 * parametros.CASETAS_ESCALAS.length);
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'buscalinea: sin camino cerca');
+  pedidas = [];
+  await pedir('puebla_toluca', {
+    buscar: () => Response.json({ response: { success: false, message: 'Otra cosa' } }),
+  });
+  expect(pedidas).toHaveLength(2);
+});
+
 it('quita los espacios que se cuelan al pegar el token', async () => {
   await pedir(PAR, { token: ` ${TOKEN}\n` });
   expect((pedidas[0]!.init.body as URLSearchParams).get('key')).toBe(TOKEN);
