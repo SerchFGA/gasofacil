@@ -5,9 +5,12 @@ import { expect, test } from '@playwright/test';
 const MUNICIPIO = '/gasolineras/baja-california/tijuana/';
 const FICHA = `${MUNICIPIO}av-juarez-107-pl-9001-exp-es-2016/`;
 
-test('el menú está en todas las páginas, dice dónde estás y cabe en 360 px', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  for (const ruta of ['/', '/calculadora/', '/facturacion/g500/', FICHA]) {
+test('el menú está en todas las páginas, dice dónde estás y cabe desde 320 px', async ({
+  page,
+}) => {
+  const rutas = ['/', '/calculadora/', '/facturacion/g500/', FICHA];
+  for (const [ruta, width] of rutas.flatMap((r) => [[r, 320] as const, [r, 360] as const])) {
+    await page.setViewportSize({ width, height: 740 });
     await page.goto(ruta);
     const menu = page.getByRole('navigation', { name: 'Principal' });
     await expect(menu.getByRole('link')).toHaveText([
@@ -99,6 +102,12 @@ test('un precio con duda se comparte sin la cifra (RN-02)', async ({ page }) => 
   await expect(page.locator('[data-compartir]')).toHaveAttribute(
     'data-compartir',
     'Precios de gasolina en San Juan del Río.',
+  );
+  await page.goto('/gasolineras/queretaro/san-juan-del-rio/gasolinera-pl-9201-exp-es-2016/');
+  await expect(page.locator('.letrero')).toContainText('$19.00');
+  await expect(page.locator('[data-compartir]')).toHaveAttribute(
+    'data-compartir',
+    'Precios de Gasolinera PL/9201, San Juan del Río.',
   );
 });
 

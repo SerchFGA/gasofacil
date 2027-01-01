@@ -1,5 +1,4 @@
 // Cuánta gasolina gasta un viaje y cuánto cuesta (RF-019). Todo corre en el teléfono.
-// Se importa cada parámetro por su nombre para no mandar el archivo entero al teléfono.
 import {
   VIAJE_CASETAS_MAX,
   VIAJE_KM_EJEMPLO,

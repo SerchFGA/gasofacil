@@ -191,6 +191,13 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     max-width: 44rem;
     margin: 0;
   }
+  /* A 320 px los cinco siguen a la vista: lo que queda fuera de una fila que se desliza no se ve. */
+  @media (max-width: 22rem) {
+    .menu a {
+      padding: 0 3px;
+      font-size: 0.8125rem;
+    }
+  }
   @media (max-width: 24.5rem) {
     .mx {
       display: none;

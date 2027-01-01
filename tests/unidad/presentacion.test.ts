@@ -111,6 +111,45 @@ describe('títulos y descripciones', () => {
     }
   });
 
+  it('ficha: al recortar la calle se conserva el número, que distingue a las de la misma calle', () => {
+    const calle = 'Gasolinera Blvd. Miguel Hidalgo y Costilla (carretera Ribereña)';
+    const [a, b] = ['1200', '3450'].map((numero) =>
+      tituloFicha(`${calle} ${numero}`, 'Reynosa', { numero, colonia: 'Col. Centro' }),
+    );
+    expect(a).toMatch(/^Gasolinera Blvd\. Miguel Hidalgo.*… 1200, Reynosa \| gasofacil$/);
+    expect(b).toContain('… 3450, Reynosa');
+    for (const t of [a!, b!]) expect(t.length).toBeLessThanOrEqual(70);
+    // Un «número» larguísimo del DENUE no desplaza a la calle ni al municipio.
+    const raro = tituloFicha(`${calle} Lote 4 Manzana 12 Esquina Con Calle Norte`, 'Reynosa', {
+      numero: 'LOTE 4 MANZANA 12 ESQUINA CON CALLE NORTE',
+      colonia: null,
+    });
+    expect(raro.length).toBeLessThanOrEqual(70);
+    expect(raro).toMatch(/^Gasolinera Blvd\. Miguel Hidalgo.*, Reynosa \| gasofacil$/);
+  });
+
+  it('ficha: un número sin calle no se toma del permiso', () => {
+    const m = 'Heroica Villa Tezoatlán de Segura y Luna, Cuna de la Independencia de Oaxaca';
+    const n = 'Gasolinera PL/12345/EXP/ES/2015';
+    expect(tituloFicha(n, m, { numero: '45', colonia: null })).toBe(tituloFicha(n, m));
+  });
+
+  it('ficha: sin número, la colonia distingue a las de la misma calle', () => {
+    const t = (colonia: string | null, numero: string | null = null) =>
+      tituloFicha('Gasolinera Av. Central', 'Ecatepec', { numero, colonia });
+    expect(t('Col. Valle')).toBe(
+      'Gasolinera Av. Central, Col. Valle, Ecatepec: precio hoy | gasofacil',
+    );
+    expect(t('Col. Jardines de Morelos')).toBe(
+      'Gasolinera Av. Central, Col. Jardines de Morelos, Ecatepec: precio hoy',
+    );
+    // Con número no hace falta; si no cabe junto con «precio», queda el título de siempre.
+    const igual = tituloFicha('Gasolinera Av. Central', 'Ecatepec');
+    expect(t('Col. Valle', '12')).toBe(igual);
+    expect(t(null)).toBe(igual);
+    expect(t('Fraccionamiento Ampliación Jardines de Morelos Sección Montes')).toBe(igual);
+  });
+
   it('municipio y estado', () => {
     expect(tituloMunicipio('Tijuana', 'Baja California')).toBe(
       'Gasolineras en Tijuana, Baja California: precios de hoy | gasofacil',
