@@ -241,7 +241,31 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
       if (!(error instanceof Vacia || error instanceof SinDestino)) throw error;
     }
   }
-  if (!d) throw new Falla('cuota y optima: vacías');
+  if (!d) {
+    // Diagnóstico temporal (2027-01-01): qué otra forma de pedirla sí contesta. Solo va al registro.
+    const variantes: [string, string, Record<string, string>][] = [
+      ['merc', 'cuota', { type: 'json', proj: 'MERC' }],
+      ['xml', 'cuota', { type: 'xml' }],
+      ['detalle', 'detalle_c', { type: 'json' }],
+      ['libre', 'libre', { type: 'json' }],
+    ];
+    await Promise.all(
+      variantes.map(async ([nombre, metodo, datos]) => {
+        const body = new URLSearchParams({ ...caminos, ...datos, key: token });
+        const init: RequestInit = { method: 'POST', body, redirect: 'manual', signal };
+        const que = await e
+          .pedir(API + metodo, init)
+          .then(async (r) => {
+            const texto = await r.text();
+            const limpio = texto.replaceAll(token, '***').slice(0, 160);
+            return `${r.status}, ${texto.length} letras, ${limpio}`;
+          })
+          .catch(() => 'sin respuesta');
+        console.log('casetas', `variante ${nombre}: ${que}`);
+      }),
+    );
+    throw new Falla('cuota y optima: vacías');
+  }
 
   const km = numero(d.long_km, 'long_km');
   const recta = distanciaM(a.lat, a.lon, b.lat, b.lon) / 1000;
