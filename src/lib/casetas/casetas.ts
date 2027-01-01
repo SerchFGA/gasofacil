@@ -35,6 +35,7 @@ const API = 'https://gaia.inegi.org.mx/sakbe_v3.1/';
 const MINUTO = 60_000;
 const DIA = 1440 * MINUTO;
 const AVISO_MAX = 300;
+const SUGERIDA = 'Es la ruta que sugiere el INEGI: no dio una de cuota.';
 const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 const vacia = (status: number) => new Response(null, { status, headers });
 
@@ -42,6 +43,7 @@ const vacia = (status: number) => new Response(null, { status, headers });
 class Falla extends Error {}
 class SinCamino extends Falla {}
 class Vacia extends Falla {}
+class SinDestino extends Falla {}
 
 export function leerPar(par: string): [Ciudad, Ciudad] | null {
   const partes = par.split('_');
@@ -210,35 +212,54 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
       .map((d) => ({ id: d?.id_dest, km: kmDe(d?.geojson, c) }))
       .filter((d) => d.km <= parametros.CASETAS_CAMINO_MAX_KM)
       .sort((x, y) => x.km - y.km)[0];
-    if (!cerca) throw new Falla('buscadestino: sin destino cerca');
+    if (!cerca) throw new SinDestino('buscadestino: sin destino cerca');
     return { [`dest_${lado}`]: entero(cerca.id, 'id_dest') };
   };
-  const unir = async (extremo: (c: Ciudad, lado: 'i' | 'f') => Promise<Record<string, string>>) => {
-    const [inicio, fin] = await Promise.all([extremo(a, 'i'), extremo(b, 'f')]);
-    return uno('cuota', { ...inicio, ...fin, v: '1' });
+  const extremos = async (
+    buscar: (c: Ciudad, lado: 'i' | 'f') => Promise<Record<string, string>>,
+  ) => {
+    const [inicio, fin] = await Promise.all([buscar(a, 'i'), buscar(b, 'f')]);
+    return { ...inicio, ...fin, v: '1' };
   };
-  const d = await unir(linea).catch((error: unknown) => {
-    // El camino junto al centro puede no conectar con la red; el destino registrado sí.
-    if (!(error instanceof Vacia)) throw error;
-    return unir(destino).catch((otro: unknown) => {
-      throw otro instanceof Falla ? new Falla(`con destinos, ${otro.message}`) : otro;
-    });
-  });
+  // Contesta vacío cuando no logra unir los extremos: el camino junto al centro puede no conectar con
+  // su red, y en zonas con pocas autopistas falla la de cuota. Solo entonces se prueba lo siguiente.
+  const caminos = await extremos(linea);
+  const destinos = () => extremos(destino);
+  const intentos: [string, () => Promise<Record<string, string>>][] = [
+    ['cuota', async () => caminos],
+    ['cuota', destinos],
+    ['optima', async () => caminos],
+  ];
+  let d: Record<string, unknown> | null = null;
+  let ruta = '';
+  for (const [metodo, datos] of intentos) {
+    try {
+      d = await uno(metodo, await datos());
+      ruta = metodo;
+      break;
+    } catch (error) {
+      if (!(error instanceof Vacia || error instanceof SinDestino)) throw error;
+    }
+  }
+  if (!d) throw new Falla('cuota y optima: vacías');
 
   const km = numero(d.long_km, 'long_km');
   const recta = distanciaM(a.lat, a.lon, b.lat, b.lon) / 1000;
   const holgura = parametros.CASETAS_HOLGURA_KM;
   if (km <= 0 || km < recta - holgura || km > recta * parametros.CASETAS_RODEO_MAX + holgura)
-    throw new Falla('cuota: long_km fuera de rango');
+    throw new Falla(`${ruta}: long_km fuera de rango`);
   const costo = numero(d.costo_caseta, 'costo_caseta');
   if (costo < 0 || costo > parametros.VIAJE_CASETAS_MAX)
-    throw new Falla('cuota: costo_caseta fuera de rango');
-  if (d.peaje !== (costo > 0 ? 't' : 'f')) throw new Falla('cuota: peaje no coincide');
-  const aviso = typeof d.advertencia === 'string' ? d.advertencia.trim() : '';
+    throw new Falla(`${ruta}: costo_caseta fuera de rango`);
+  if (d.peaje !== (costo > 0 ? 't' : 'f')) throw new Falla(`${ruta}: peaje no coincide`);
+  const advertencia = typeof d.advertencia === 'string' ? d.advertencia.trim() : '';
+  const aviso = [ruta === 'optima' ? SUGERIDA : '', advertencia === 'null' ? '' : advertencia]
+    .filter(Boolean)
+    .join(' ');
   return {
     metros: Math.round(km * 1000),
     centavos: Math.round(costo * 100),
-    aviso: aviso === '' || aviso === 'null' ? null : aviso.slice(0, AVISO_MAX),
+    aviso: aviso === '' ? null : aviso.slice(0, AVISO_MAX),
   };
 }
 
