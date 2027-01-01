@@ -291,44 +291,25 @@ it('si con caminos contesta vacío, pide la ruta entre los destinos registrados 
   expect((await pedir(PAR, { destinos })).status).toBe(200);
   const cuerpo = Object.fromEntries(pedidas.at(-1)!.init.body as URLSearchParams);
   expect(cuerpo).toMatchObject({ dest_i: '77', dest_f: '77', v: '1' });
+  // Para saber si este respaldo sirve de algo.
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'salió con destinos');
   expect(cuerpo).not.toHaveProperty('id_i');
   expect(cupo()).toBe(1);
 });
 
-it('si la de cuota sigue vacía usa la sugerida, y lo avisa', async () => {
-  ruta = () =>
-    metodos().at(-1) === 'optima'
-      ? bien({ ...RUTA, advertencia: 'Terracería.' })
-      : new Response('');
-  const r = (await (await pedir()).json()) as { aviso: string };
-  expect(r.aviso).toBe('Es la ruta que sugiere el INEGI: no dio una de cuota. Terracería.');
-  expect(metodos().filter((m) => m === 'cuota')).toHaveLength(1);
-  expect(cupo()).toBe(1);
-});
-
-it('si todo contesta vacío, falla con un número fijo de intentos', async () => {
+it('sin un destino cerca, o si también contesta vacío, falla y lo dice', async () => {
   ruta = () => new Response('');
+  expect((await pedir()).status).toBe(503);
+  expect(registro).toHaveBeenLastCalledWith(
+    'casetas',
+    'con destinos, buscadestino: sin destino cerca',
+  );
   const destinos = (init: RequestInit) => {
     const c = CIUDADES.find((x) => x.nombre === (init.body as URLSearchParams).get('buscar'))!;
     return bien([{ id_dest: 5, geojson: punto(c.lon, c.lat) }]);
   };
-  expect((await pedir(PAR, { destinos })).status).toBe(503);
-  // Tres intentos y las cuatro variantes del diagnóstico.
-  expect(metodos().filter((m) => !m!.startsWith('busca'))).toEqual([
-    ...['cuota', 'cuota', 'optima'],
-    ...['cuota', 'cuota', 'detalle_c', 'libre'],
-  ]);
-  expect(registro).toHaveBeenCalledWith('casetas', 'variante xml: 200, 0 letras, ');
-  expect(registro).toHaveBeenLastCalledWith('casetas', 'cuota y optima: vacías');
-});
-
-it('el diagnóstico no cambia la respuesta ni deja salir el token', async () => {
-  ruta = () =>
-    ['detalle_c', 'libre'].includes(metodos().at(-1)!)
-      ? new Response(`<a>${TOKEN}</a>`)
-      : new Response('');
-  expect((await pedir()).status).toBe(503);
-  expect(registro).toHaveBeenCalledWith('casetas', 'variante libre: 200, 37 letras, <a>***</a>');
+  expect((await pedir('puebla_toluca', { destinos })).status).toBe(503);
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'con destinos, cuota: vacía');
 });
 
 it('un camino lejos de la ciudad no sirve: la ruta empezaría en otro lado', async () => {
