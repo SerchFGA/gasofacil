@@ -69,7 +69,7 @@ export function metrosALinea([x, y]: [number, number], l: [number, number][]): n
 export function leerRed(
   ruta: string,
   p: PesosRuta,
-  corregir: Record<'excluidas' | 'invertidos', ReadonlyMap<number, string>>,
+  corregir: Record<'excluidas' | 'invertidos' | 'dobles', ReadonlyMap<number, string>>,
   maxMetros: number,
 ): Red {
   const db = new DatabaseSync(ruta, { readOnly: true });
@@ -160,7 +160,8 @@ export function leerRed(
       0,
     );
     const peso = minutos * p.RUTA_MINUTO_PESOS + peaje;
-    tramos.push({ id: r.ID_RED, a, b, peso, unSentido: r.CIRCULA === 'Un sentido' });
+    const unSentido = r.CIRCULA === 'Un sentido' && !corregir.dobles.has(r.ID_RED);
+    tramos.push({ id: r.ID_RED, a, b, peso, unSentido });
     metros.set(r.ID_RED, r.LONGITUD);
     minutosDe.set(r.ID_RED, minutos);
     if (sinPavimento) terraceria.add(r.ID_RED);

@@ -10,8 +10,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { distanciaM } from '../directorio/emparejar.ts';
-import { EXCLUIDAS, INVERTIDOS } from './correcciones.ts';
-import { porQueNo, sentidoRoto, type LimitesRuta } from './freno.ts';
+import { DOBLES, EXCLUIDAS, INVERTIDOS } from './correcciones.ts';
+import { fallasDe, type LimitesRuta, type RutaRevisada } from './freno.ts';
 import { Caminos } from './grafo.ts';
 import { sumarPeaje } from './peaje.ts';
 import { leerRed, type PesosRuta } from './red.ts';
@@ -28,14 +28,14 @@ const { values: o } = parseArgs({
 if (!o.red || !/^\d{4}$/.test(o.edicion ?? '')) throw new Error('Faltan --red o --edicion.');
 const n = JSON.parse(readFileSync('config/parametros.json', 'utf8')) as PesosRuta &
   LimitesRuta &
-  Record<'CASETAS_CAMINO_MAX_KM' | 'CASETAS_TARIFA_ANIOS', number>;
+  Record<'CASETAS_TARIFA_ANIOS' | 'CASETAS_DIFERENCIA_PESOS', number>;
 
 type Fila = [slug: string, nombre: string, ent: string, lat: number, lon: number];
 const ciudades = JSON.parse(readFileSync('src/lib/casetas/ciudades.json', 'utf8')) as Fila[];
 const aislada = (x: string, y: string) => x === '03' && y !== '02' && y !== '03';
 const porTierra = (a: Fila, b: Fila) => !aislada(a[2], b[2]) && !aislada(b[2], a[2]);
 
-const red = leerRed(o.red, n, { excluidas: EXCLUIDAS, invertidos: INVERTIDOS }, 1);
+const red = leerRed(o.red, n, { excluidas: EXCLUIDAS, invertidos: INVERTIDOS, dobles: DOBLES }, 1);
 const caminos = new Caminos(red.lon.length, red.tramos, red.maniobras);
 const casetaDe = (camino: number[]) => camino.flatMap((t) => red.plazas.get(t) ?? []);
 
@@ -95,11 +95,8 @@ const cruces = candidatos.map((l, i) => {
 const contra = o.comparar
   ? (JSON.parse(readFileSync(o.comparar, 'utf8')) as Record<string, { km: number; pesos: number }>)
   : null;
-const fallas: string[] = [];
-const detalle: Record<
-  string,
-  { km: number; minutos: number; pesos: number | null; casetas: number[] }
-> = {};
+const detalle: Record<string, (RutaRevisada & { casetas: number[] }) | null> = {};
+const tarifasDesde = Number(o.edicion) - n.CASETAS_TARIFA_ANIOS;
 const km: (number | null)[][] = [];
 const pesos: (number | null)[][] = [];
 /** Por renglón, «1» donde alguna caseta de la ruta trae tarifa vieja. */
@@ -119,24 +116,16 @@ for (const [i, a] of ciudades.entries()) {
     const costo = camino ? sumarPeaje(casetas, red.tarifas) : null;
     filaKm.push(camino ? Math.round(largo / 1000) : null);
     filaPesos.push(costo === null ? null : Math.round(costo));
-    const vieja = casetas.some(
-      (c) => (red.anio.get(c.id) ?? Infinity) < Number(o.edicion) - n.CASETAS_TARIFA_ANIOS,
-    );
+    const vieja = casetas.some((c) => (red.anio.get(c.id) ?? Infinity) < tarifasDesde);
     filaViejas += vieja ? '1' : '0';
     if (!pide(b)) continue;
-    detalle[par] = {
+    detalle[par] = camino && {
       km: largo / 1000,
-      minutos: camino?.reduce((s, t) => s + red.minutos.get(t)!, 0) ?? 0,
+      recta: distanciaM(a[3], a[4], b[3], b[4]) / 1000,
+      minutos: camino.reduce((s, t) => s + red.minutos.get(t)!, 0),
       pesos: costo,
       casetas: casetas.map((c) => c.id),
     };
-    const ruta = camino && {
-      km: largo / 1000,
-      recta: distanciaM(a[3], a[4], b[3], b[4]) / 1000,
-      pesos: costo,
-    };
-    const motivo = porQueNo(ruta, n);
-    if (motivo) fallas.push(`${par}: ${motivo} (${casetas.map((c) => c.id).join()})`);
     const tierra =
       camino?.reduce((s, t) => s + (red.terraceria.has(t) ? red.metros.get(t)! : 0), 0) ?? 0;
     if (tierra > 1000) conTierra++;
@@ -160,11 +149,10 @@ for (const [i, a] of ciudades.entries()) {
 let asimetricas = 0;
 for (const [par, r] of Object.entries(detalle)) {
   const v = detalle[par.split('_').reverse().join('_')];
-  if (!v) continue;
-  if (sentidoRoto(r.minutos, v.minutos, n))
-    fallas.push(`${par}: ${Math.round(r.minutos)} min y ${Math.round(v.minutos)} de regreso`);
-  if (Math.abs((r.pesos ?? 0) - (v.pesos ?? 0)) > 50) asimetricas++;
+  if (r && v && Math.abs((r.pesos ?? 0) - (v.pesos ?? 0)) > n.CASETAS_DIFERENCIA_PESOS)
+    asimetricas++;
 }
+const fallas = fallasDe(detalle, n);
 // Las parejas asimétricas se cuentan dos veces. Si suben mucho de una edición a otra, hay que mirarlas.
 console.log({ conTierra, asimetricas, vistas, iguales, cercaKm, fallas: fallas.length });
 if (fallas.length > 0) console.log(fallas.slice(0, 40).join('\n'));
@@ -179,6 +167,7 @@ writeFileSync(
       'Kilómetros y casetas en pesos, automóvil, de cada ciudad (fila) a cada ciudad (columna). Lo arma scripts/casetas/generar.ts.',
     fuente: `INEGI, SICT e IMT, Red Nacional de Caminos ${o.edicion}`,
     edicion: Number(o.edicion),
+    tarifasDesde,
     ciudades: ciudades.map((c) => c[0]),
     km,
     pesos,

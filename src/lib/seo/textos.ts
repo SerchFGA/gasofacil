@@ -173,7 +173,7 @@ export const descripcionPrecio2027 = (centavos: number | undefined, fecha: strin
 export const TITULO_VIAJE = `¿Cuánto gasto de gasolina en un viaje? Calculadora${MARCA}`;
 
 export const DESCRIPCION_VIAJE =
-  'Elige de dónde sales y a dónde vas: kilómetros, casetas y cuánto gastas de gasolina con el precio promedio de hoy. O pon tus kilómetros y el rendimiento de tu auto.';
+  'Elige de dónde sales y a dónde vas: kilómetros, casetas y cuánto gastas de gasolina con el precio promedio de hoy. O escribe tus kilómetros.';
 
 export const TITULO_GUIAS = `Guías cortas para cargar gasolina${MARCA}`;
 

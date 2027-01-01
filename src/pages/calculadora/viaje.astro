@@ -92,7 +92,13 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
           </div>
         ))}
       </div>
-      <p class="ruta" id="ruta" role="status" data-ruta>
+      <p
+        class="ruta"
+        id="ruta"
+        role="status"
+        data-ruta
+        data-diferencia={parametros.CASETAS_DIFERENCIA_PESOS}
+      >
         Con las dos ciudades llenamos los kilómetros y las casetas. También puedes escribirlos.
       </p>
       <div class="par">
@@ -322,7 +328,10 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
   async function trazar(cambioCiudad: boolean) {
     const [de, a] = [lista('origen').value, lista('destino').value];
     if (!de || !a) {
-      if (cambioCiudad) vaciar();
+      if (cambioCiudad) {
+        vaciar();
+        pon('[data-ruta]', '');
+      }
       return;
     }
     if (de === a) {
@@ -330,6 +339,10 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       pon('[data-ruta]', 'Elige dos ciudades distintas.');
       return;
     }
+    // Lo que escriba mientras baja la tabla tampoco se pisa.
+    const antes: Record<string, string | undefined> = cambioCiudad
+      ? { km: campo('km').value, casetas: campo('casetas').value }
+      : puesto;
     let t: TablaRutas;
     try {
       t = await pedirTabla();
@@ -359,13 +372,21 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       casetas: String(ida.pesos + (doble ? regreso.pesos : 0)),
     };
     for (const [id, valor] of Object.entries(nuevo))
-      if (cambioCiudad || campo(id).value === puesto[id]) llenar(id, valor);
+      if (campo(id).value === antes[id]) llenar(id, valor);
+    // Un camino sin casetas puede tardar casi lo mismo: el regreso lo delata y hay que decirlo.
+    const masBarato =
+      !doble &&
+      ida.pesos - regreso.pesos >
+        Number(raiz.querySelector<HTMLElement>('[data-ruta]')!.dataset.diferencia);
     const vieja = ida.vieja || (doble && regreso.vieja);
     pon(
       '[data-ruta]',
       `${doble ? 'De ida, ' : 'Son '}${decir(ida)}${doble ? `. De regreso, ${decir(regreso)}` : ''}.` +
+        (masBarato
+          ? ` De regreso son $${entero.format(regreso.pesos)}: quizá haya otro camino con menos casetas.`
+          : '') +
         (vieja
-          ? ` Alguna caseta trae una tarifa anterior a ${t.edicion - 1}: puede costar más.`
+          ? ` Alguna caseta trae una tarifa anterior a ${t.tarifasDesde}: puede costar más.`
           : ''),
     );
   }

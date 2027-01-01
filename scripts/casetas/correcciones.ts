@@ -26,3 +26,11 @@ export const INVERTIDOS = new Map([
   [6332610, 'Zitácuaro - Ciudad Altamirano.'],
   [6805620, 'Guadalajara - Entronque Jocotepec.'],
 ]);
+
+/** Tramos de un sentido que en la red no tienen su cuerpo contrario: se recorren en los dos. */
+export const DOBLES = new Map(
+  [432108, 637903, 1205321, 774785].map((id) => [
+    id,
+    'Bulevar Universidad, Tecate: sin él, de Ensenada a Tecate se rodea por la autopista de cuota.',
+  ]),
+);

@@ -140,9 +140,31 @@ test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide la t
   await expect(total).toHaveText('Falta un dato');
   await page.getByLabel('Vas a').selectOption({ label: 'Puebla' });
   await expect(ruta).toHaveText('Elige dos ciudades distintas.');
+  // Al quitar una ciudad no se queda el mensaje de la ruta anterior.
+  await page.getByLabel('Vas a').selectOption({ label: 'Acapulco' });
+  await expect(ruta).toContainText('km');
+  await page.getByLabel('Vas a').selectOption({ index: 0 });
+  await expect(ruta).toHaveText('');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 720 });
   await sinDesborde(page);
+});
+
+test('lo que se escribe mientras baja la tabla no se pisa', async ({ page }) => {
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route(/rutas.*\.json/, async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await page.goto('/calculadora/viaje/');
+  await page.getByLabel('Sales de').selectOption({ label: 'Puebla' });
+  await page.getByLabel('Vas a').selectOption({ label: 'Acapulco' });
+  await page.getByLabel('Kilómetros de ida').fill('410');
+  soltar();
+  await expect(page.locator('[data-ruta]')).toContainText('km');
+  await expect(page.getByLabel('Kilómetros de ida')).toHaveValue('410');
+  await expect(page.getByLabel(/^Casetas/)).not.toHaveValue('');
 });
 
 test('el viaje sin conexión para la tabla: lo dice y se puede escribir', async ({ page }) => {

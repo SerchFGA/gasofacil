@@ -3,6 +3,8 @@
 export interface TablaRutas {
   fuente: string;
   edicion: number;
+  /** Una tarifa de un año anterior a este es vieja. */
+  tarifasDesde: number;
   ciudades: string[];
   /** De la ciudad del renglón a la de la columna. `null`: no hay ruta por tierra. */
   km: (number | null)[][];

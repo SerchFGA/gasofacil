@@ -1,5 +1,6 @@
 // Ciudades entre las que se calcula una ruta (T-019). Coordenadas de su localidad en el catálogo único
-// del INEGI (wscatgeo, 2027-01-01). El slug es la llave guardada en D1: no se cambia.
+// del INEGI (wscatgeo, 2027-01-01). El slug es la llave de la ciudad en
+// rutas.json: si cambia, se corre otra vez el generador.
 import lista from './ciudades.json';
 
 export interface Ciudad {
