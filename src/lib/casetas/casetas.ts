@@ -52,7 +52,10 @@ export function leerPar(par: string): [Ciudad, Ciudad] | null {
 export async function consultar(par: string, sitio: string | null, e: Entorno): Promise<Response> {
   const ciudades = leerPar(par);
   if (!ciudades) return vacia(404);
-  if (!e.token) return vacia(503);
+  if (!e.token) {
+    console.log('casetas', 'sin token');
+    return vacia(503);
+  }
   try {
     const ruta = await resolver(ciudades, sitio === null || sitio === 'same-origin', e, e.token);
     return ruta ? Response.json(ruta, { headers }) : vacia(503);
@@ -173,7 +176,7 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
   const km = numero(d.long_km, 'long_km');
   const recta = distanciaM(a.lat, a.lon, b.lat, b.lon) / 1000;
   const holgura = parametros.CASETAS_HOLGURA_KM;
-  if (km <= 0 || km < recta - holgura || km > recta * 4 + holgura)
+  if (km <= 0 || km < recta - holgura || km > recta * parametros.CASETAS_RODEO_MAX + holgura)
     throw new Falla('cuota: long_km fuera de rango');
   const costo = numero(d.costo_caseta, 'costo_caseta');
   if (costo < 0 || costo > parametros.VIAJE_CASETAS_MAX)

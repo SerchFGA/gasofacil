@@ -40,9 +40,9 @@ afterEach(() => {
 
 function pedir(
   par = PAR,
-  o: { token?: string; ahora?: Date; sitio?: string; buscar?: () => Response } = {},
+  o: { token?: string; ahora?: Date; sitio?: string | null; buscar?: () => Response } = {},
 ) {
-  return consultar(par, o.sitio ?? 'same-origin', {
+  return consultar(par, 'sitio' in o ? o.sitio! : 'same-origin', {
     db: d1Binding(db) as never,
     token: 'token' in o ? o.token : TOKEN,
     ahora: o.ahora ?? AHORA,
@@ -58,7 +58,8 @@ const cupo = () =>
     ?.n ?? 0;
 
 it('las ciudades: llaves únicas, dentro de México y sin repetir nombre en un estado', () => {
-  expect(CIUDADES.length).toBeGreaterThan(100);
+  expect(CIUDADES).toHaveLength(118);
+  expect(new Set(CIUDADES.map((c) => c.ent + c.nombre)).size).toBe(CIUDADES.length);
   expect(new Set(CIUDADES.map((c) => c.slug)).size).toBe(CIUDADES.length);
   for (const c of CIUDADES) {
     expect(c.slug).toMatch(/^[a-z]+(-[a-z]+)*$/);
@@ -165,9 +166,13 @@ it('el cupo del día frena la red, no lo guardado; otro sitio no gasta cupo', as
   ruta = () => bien({ ...RUTA, long_km: 190 });
   expect((await pedir('puebla_toluca', { ahora: mas(0, 6 * 60 + 1) })).status).toBe(200);
   const antes = pedidas.length;
-  expect((await pedir('puebla_leon', { sitio: 'cross-site' })).status).toBe(503);
+  for (const sitio of ['cross-site', 'same-site', 'none'])
+    expect((await pedir('puebla_leon', { sitio })).status, sitio).toBe(503);
   expect((await pedir(PAR, { sitio: 'cross-site' })).status).toBe(200);
   expect(pedidas).toHaveLength(antes);
+  // Safari viejo no manda la cabecera: cuenta como propio.
+  ruta = () => bien({ ...RUTA, long_km: 420 });
+  expect((await pedir('puebla_leon', { sitio: null })).status).toBe(200);
 });
 
 const MALAS: [string, () => Response | Promise<Response>][] = [
