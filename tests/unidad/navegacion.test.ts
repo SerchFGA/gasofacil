@@ -2,7 +2,7 @@
 // OpenStreetMap y el DENUE coinciden contra ella.
 import { describe, expect, it } from 'vitest';
 import parametros from '../../config/parametros.json';
-import { elegirPuntos, leerOsm, type Punto } from '../../scripts/navegacion/elegir.ts';
+import { DESCARTADOS, elegirPuntos, leerOsm, type Punto } from '../../scripts/navegacion/elegir.ts';
 import datos from '../../src/lib/navegacion/puntos.json';
 import { puntoParaLlegar } from '../../src/lib/navegacion/punto';
 
@@ -73,6 +73,22 @@ describe('leerOsm', () => {
     expect(
       leerOsm({ elements: tags.map((t, i) => nodo(i, m(0, i * 500), t)) }, parametros),
     ).toEqual([]);
+  });
+});
+
+describe('DESCARTADOS', () => {
+  it('donde OpenStreetMap y el DENUE quedan en lados distintos de la vía, manda la CNE', () => {
+    expect(DESCARTADOS).toHaveLength(4);
+    for (const d of DESCARTADOS) {
+      const [lat, lon] = d.split(',').map(Number) as [number, number];
+      expect(puntoParaLlegar(lat, lon)).toEqual({ destino: d, osm: false });
+      // Aunque cumpla las distancias, no vuelve al regenerar el archivo.
+      const al = (x: number): Punto => ({ lat: lat + x / 111_195, lon });
+      const fuentes = { osm: [al(40)], denue: [al(45)] };
+      expect(elegirPuntos({ cne: [al(0)], ...fuentes }, parametros)).toEqual([]);
+      const cerca = { lat: lat + 1e-5, lon };
+      expect(elegirPuntos({ cne: [cerca], ...fuentes }, parametros)).toHaveLength(1);
+    }
   });
 });
 
