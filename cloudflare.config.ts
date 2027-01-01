@@ -17,6 +17,9 @@ export default defineConfig({
       // Firma de los avisos de precio (T-015). Se sube con `cf deploy --secrets-file`; en local falta y
       // las alertas responden 503.
       VAPID_PRIVADA: bindings.secret(),
+      // API de Ruteo del INEGI (T-019). Lo puso Sergio en el panel; en local falta y las casetas
+      // responden 503.
+      INEGI_TOKEN: bindings.secret(),
       DB: bindings.d1({ id: 'f3f0170b-886b-4048-aa78-d0402a4329c2' }),
     },
     triggers: [triggers.scheduled({ schedule: '*/15 * * * *' })],

@@ -13,6 +13,7 @@
     "src/lib/purga/**",
     "migrations/**",
     "src/lib/push/**",
+    "src/lib/casetas/**",
     "src/pages/api/**",
     "src/components/anuncios/**",
     "src/panel/**",
