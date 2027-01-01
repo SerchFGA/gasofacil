@@ -41,6 +41,7 @@ const vacia = (status: number) => new Response(null, { status, headers });
 /** Una falla con un motivo fijo: es lo único que va al registro. */
 class Falla extends Error {}
 class SinCamino extends Falla {}
+class Vacia extends Falla {}
 
 export function leerPar(par: string): [Ciudad, Ciudad] | null {
   const partes = par.split('_');
@@ -158,6 +159,8 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
     );
     if (r.status !== 200) throw new Falla(`${metodo}: estado ${r.status}`);
     const texto = await alcanza(metodo, () => r.text());
+    // Así contesta cuando no logra unir los dos extremos.
+    if (texto.trim() === '') throw new Vacia(`${metodo}: vacía`);
     const json = leer(texto, metodo, token) as {
       data?: unknown;
       response?: { success?: unknown; message?: unknown };
@@ -168,7 +171,11 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
       const Tipo = /otra escala/i.test(String(mensaje)) ? SinCamino : Falla;
       throw new Tipo(`${metodo}: ${motivo(mensaje, token)}`);
     }
-    const dato: unknown = Array.isArray(json.data) ? json.data[0] : json.data;
+    return json.data;
+  };
+  const uno = async (metodo: string, datos: Record<string, string>) => {
+    const data = await llamar(metodo, datos);
+    const dato: unknown = Array.isArray(data) ? data[0] : data;
     if (typeof dato !== 'object' || dato === null) throw new Falla(`${metodo}: sin datos`);
     return dato as Record<string, unknown>;
   };
@@ -177,7 +184,7 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
     for (const escala of parametros.CASETAS_ESCALAS) {
       const datos = { x: String(c.lon), y: String(c.lat), proj: 'GRS80', escala: String(escala) };
       try {
-        return await llamar('buscalinea', datos);
+        return await uno('buscalinea', datos);
       } catch (error) {
         if (!(error instanceof SinCamino)) throw error;
       }
@@ -186,15 +193,37 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
   };
   const linea = async (c: Ciudad, lado: 'i' | 'f') => {
     const d = await cercana(c);
-    revisarPunto(d.geojson, c);
+    if (kmDe(d.geojson, c) > parametros.CASETAS_CAMINO_MAX_KM)
+      throw new Falla('buscalinea: camino lejos de la ciudad');
     return {
       [`id_${lado}`]: entero(d.id_routing_net, 'id_routing_net'),
       [`source_${lado}`]: entero(d.source, 'source'),
       [`target_${lado}`]: entero(d.target, 'target'),
     };
   };
-  const [inicio, fin] = await Promise.all([linea(a, 'i'), linea(b, 'f')]);
-  const d = await llamar('cuota', { ...inicio, ...fin, v: '1' });
+  /** El destino registrado por el INEGI (localidad, terminal, museo) más cercano al centro. */
+  const destino = async (c: Ciudad, lado: 'i' | 'f') => {
+    const data = await llamar('buscadestino', { buscar: c.nombre, proj: 'GRS80', num: '50' });
+    const cerca = (
+      Array.isArray(data) ? (data as ({ id_dest?: unknown; geojson?: unknown } | null)[]) : []
+    )
+      .map((d) => ({ id: d?.id_dest, km: kmDe(d?.geojson, c) }))
+      .filter((d) => d.km <= parametros.CASETAS_CAMINO_MAX_KM)
+      .sort((x, y) => x.km - y.km)[0];
+    if (!cerca) throw new Falla('buscadestino: sin destino cerca');
+    return { [`dest_${lado}`]: entero(cerca.id, 'id_dest') };
+  };
+  const unir = async (extremo: (c: Ciudad, lado: 'i' | 'f') => Promise<Record<string, string>>) => {
+    const [inicio, fin] = await Promise.all([extremo(a, 'i'), extremo(b, 'f')]);
+    return uno('cuota', { ...inicio, ...fin, v: '1' });
+  };
+  const d = await unir(linea).catch((error: unknown) => {
+    // El camino junto al centro puede no conectar con la red; el destino registrado sí.
+    if (!(error instanceof Vacia)) throw error;
+    return unir(destino).catch((otro: unknown) => {
+      throw otro instanceof Falla ? new Falla(`con destinos, ${otro.message}`) : otro;
+    });
+  });
 
   const km = numero(d.long_km, 'long_km');
   const recta = distanciaM(a.lat, a.lon, b.lat, b.lon) / 1000;
@@ -232,19 +261,19 @@ function leer(texto: string, metodo: string, token: string): unknown {
   }
 }
 
-/** Con una escala amplia el camino hallado puede estar lejos: la ruta empezaría en otro lugar. */
-function revisarPunto(geojson: unknown, c: Ciudad): void {
+/** Qué tan lejos quedó del centro lo que halló el INEGI. Sin un punto que se entienda, infinito. */
+function kmDe(geojson: unknown, c: Ciudad): number {
   let p: unknown = null;
   try {
     p = typeof geojson === 'string' ? JSON.parse(geojson) : geojson;
   } catch {
-    // Sin punto no se sabe dónde quedó: cae en la falla de abajo.
+    return Infinity;
   }
   const punto = (p as { coordinates?: unknown } | null)?.coordinates;
   const [lon, lat]: unknown[] = Array.isArray(punto) ? punto : [];
-  const km = distanciaM(c.lat, c.lon, numero(lat, 'punto'), numero(lon, 'punto')) / 1000;
-  if (km > parametros.CASETAS_CAMINO_MAX_KM)
-    throw new Falla('buscalinea: camino lejos de la ciudad');
+  if (typeof lon !== 'number' || typeof lat !== 'number') return Infinity;
+  const km = distanciaM(c.lat, c.lon, lat, lon) / 1000;
+  return Number.isFinite(km) ? km : Infinity;
 }
 
 /** Por qué rechazó el INEGI, sin el token y recortado: va al registro. */

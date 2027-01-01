@@ -52,6 +52,7 @@ function pedir(
     ahora?: Date;
     sitio?: string | null;
     buscar?: (init: RequestInit) => Response;
+    destinos?: (init: RequestInit) => Response;
   } = {},
 ) {
   return consultar(par, 'sitio' in o ? o.sitio! : 'same-origin', {
@@ -60,6 +61,7 @@ function pedir(
     ahora: o.ahora ?? AHORA,
     pedir: (async (url: string, init: RequestInit) => {
       pedidas.push({ url, init });
+      if (url.endsWith('/buscadestino')) return (o.destinos ?? (() => bien([])))(init);
       return url.endsWith('/buscalinea') ? (o.buscar ?? linea)(init) : ruta();
     }) as never,
   });
@@ -272,6 +274,40 @@ it('quita los espacios que se cuelan al pegar el token', async () => {
   await pedir(PAR, { token: ` ${TOKEN}\n` });
   expect((pedidas[0]!.init.body as URLSearchParams).get('key')).toBe(TOKEN);
   expect((await pedir('puebla_toluca', { token: ' ' })).status).toBe(503);
+});
+
+const metodos = () => pedidas.map((p) => p.url.split('/').pop());
+it('si con caminos contesta vacío, pide la ruta entre los destinos registrados más cercanos', async () => {
+  ruta = () => (metodos().includes('buscadestino') ? bien(RUTA) : new Response(''));
+  const destinos = (init: RequestInit) => {
+    const c = CIUDADES.find((x) => x.nombre === (init.body as URLSearchParams).get('buscar'))!;
+    return bien([
+      { id_dest: 1, nombre: 'Lejos', geojson: punto(c.lon, c.lat + 1) },
+      { id_dest: 2, nombre: 'Sin punto', geojson: null },
+      { id_dest: '77', nombre: 'Cerca', geojson: punto(c.lon, c.lat + 0.001) },
+      { id_dest: 3, nombre: 'Menos cerca', geojson: punto(c.lon, c.lat + 0.01) },
+    ]);
+  };
+  expect((await pedir(PAR, { destinos })).status).toBe(200);
+  const cuerpo = Object.fromEntries(pedidas.at(-1)!.init.body as URLSearchParams);
+  expect(cuerpo).toMatchObject({ dest_i: '77', dest_f: '77', v: '1' });
+  expect(cuerpo).not.toHaveProperty('id_i');
+  expect(cupo()).toBe(1);
+});
+
+it('sin un destino cerca, o si también contesta vacío, falla y lo dice', async () => {
+  ruta = () => new Response('');
+  expect((await pedir()).status).toBe(503);
+  expect(registro).toHaveBeenLastCalledWith(
+    'casetas',
+    'con destinos, buscadestino: sin destino cerca',
+  );
+  const destinos = (init: RequestInit) => {
+    const c = CIUDADES.find((x) => x.nombre === (init.body as URLSearchParams).get('buscar'))!;
+    return bien([{ id_dest: 5, geojson: punto(c.lon, c.lat) }]);
+  };
+  expect((await pedir('puebla_toluca', { destinos })).status).toBe(503);
+  expect(registro).toHaveBeenLastCalledWith('casetas', 'con destinos, cuota: vacía');
 });
 
 it('un camino lejos de la ciudad no sirve: la ruta empezaría en otro lado', async () => {
