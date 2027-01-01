@@ -52,12 +52,13 @@ export function leerPar(par: string): [Ciudad, Ciudad] | null {
 export async function consultar(par: string, sitio: string | null, e: Entorno): Promise<Response> {
   const ciudades = leerPar(par);
   if (!ciudades) return vacia(404);
-  if (!e.token) {
+  const token = e.token?.trim();
+  if (!token) {
     console.log('casetas', 'sin token');
     return vacia(503);
   }
   try {
-    const ruta = await resolver(ciudades, sitio === null || sitio === 'same-origin', e, e.token);
+    const ruta = await resolver(ciudades, sitio === null || sitio === 'same-origin', e, token);
     return ruta ? Response.json(ruta, { headers }) : vacia(503);
   } catch {
     console.log('casetas', 'base');
@@ -155,9 +156,10 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
     if (r.status !== 200) throw new Falla(`${metodo}: estado ${r.status}`);
     const json = (await r.json().catch(() => {
       throw new Falla(`${metodo}: no es JSON`);
-    })) as { data?: unknown; response?: { success?: unknown } } | null;
+    })) as { data?: unknown; response?: { success?: unknown; message?: unknown } } | null;
     // Una clave rechazada también llega con 200.
-    if (json?.response?.success !== true) throw new Falla(`${metodo}: rechazada`);
+    if (json?.response?.success !== true)
+      throw new Falla(`${metodo}: ${motivo(json?.response?.message, token)}`);
     const dato: unknown = Array.isArray(json.data) ? json.data[0] : json.data;
     if (typeof dato !== 'object' || dato === null) throw new Falla(`${metodo}: sin datos`);
     return dato as Record<string, unknown>;
@@ -188,6 +190,15 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
     centavos: Math.round(costo * 100),
     aviso: aviso === '' || aviso === 'null' ? null : aviso.slice(0, AVISO_MAX),
   };
+}
+
+/** Por qué rechazó el INEGI, sin el token y recortado: va al registro. */
+function motivo(mensaje: unknown, token: string): string {
+  const texto = typeof mensaje === 'string' ? mensaje.replaceAll(token, '***') : 'sin mensaje';
+  // La documentación dice que la clave mide 36: si no, se pegó mal.
+  return /no autorizada/i.test(texto)
+    ? `clave no autorizada, ${token.length === 36 ? 'mide' : 'no mide'} 36 caracteres`
+    : `rechazada, ${texto.slice(0, 80)}`;
 }
 
 /** La API manda números unas veces como número y otras como texto. */
