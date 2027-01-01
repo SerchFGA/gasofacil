@@ -40,6 +40,7 @@ const vacia = (status: number) => new Response(null, { status, headers });
 
 /** Una falla con un motivo fijo: es lo único que va al registro. */
 class Falla extends Error {}
+class SinCamino extends Falla {}
 
 export function leerPar(par: string): [Ciudad, Ciudad] | null {
   const partes = par.split('_');
@@ -158,14 +159,29 @@ async function medir(a: Ciudad, b: Ciudad, e: Entorno, token: string): Promise<M
       throw new Falla(`${metodo}: no es JSON`);
     })) as { data?: unknown; response?: { success?: unknown; message?: unknown } } | null;
     // Una clave rechazada también llega con 200.
-    if (json?.response?.success !== true)
-      throw new Falla(`${metodo}: ${motivo(json?.response?.message, token)}`);
+    if (json?.response?.success !== true) {
+      const mensaje = json?.response?.message;
+      const Tipo = /otra escala/i.test(String(mensaje)) ? SinCamino : Falla;
+      throw new Tipo(`${metodo}: ${motivo(mensaje, token)}`);
+    }
     const dato: unknown = Array.isArray(json.data) ? json.data[0] : json.data;
     if (typeof dato !== 'object' || dato === null) throw new Falla(`${metodo}: sin datos`);
     return dato as Record<string, unknown>;
   };
+  /** El camino más cercano. Con una escala chica el INEGI busca muy cerca y puede no hallar nada. */
+  const cercana = async (c: Ciudad) => {
+    for (const escala of parametros.CASETAS_ESCALAS) {
+      const datos = { x: String(c.lon), y: String(c.lat), proj: 'GRS80', escala: String(escala) };
+      try {
+        return await llamar('buscalinea', datos);
+      } catch (error) {
+        if (!(error instanceof SinCamino)) throw error;
+      }
+    }
+    throw new SinCamino('buscalinea: sin camino cerca');
+  };
   const linea = async (c: Ciudad, lado: 'i' | 'f') => {
-    const d = await llamar('buscalinea', { x: String(c.lon), y: String(c.lat), escala: '10000' });
+    const d = await cercana(c);
     return {
       [`id_${lado}`]: entero(d.id_routing_net, 'id_routing_net'),
       [`source_${lado}`]: entero(d.source, 'source'),
