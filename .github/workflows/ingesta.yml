@@ -9,6 +9,13 @@ name: ingesta
 on:
   schedule:
     # La CNE publica a las 18:00 de la Ciudad de México (UTC-6): intentos tras las 00:00 UTC.
+    # GitHub arranca estas corridas de 5 a 7 horas tarde (medido del 2026-12-18 al 2027-01-01): las
+    # cuatro primeras se piden antes para que caigan entre las 00:00 y las 03:30 UTC (RNF-05). Si una
+    # llega antes de que la CNE publique no cambia nada: da `ya-cargada` o `sin-cambio`.
+    - cron: '50 18 * * *'
+    - cron: '50 19 * * *'
+    - cron: '50 20 * * *'
+    - cron: '50 21 * * *'
     - cron: '20 0 * * *'
     - cron: '20 1 * * *'
     - cron: '20 3 * * *'
