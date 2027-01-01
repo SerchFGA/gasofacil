@@ -9,13 +9,13 @@ secciones:
   - titulo: 'Ticket Car, de Edenred'
     parrafos:
       - 'Edenred dice que se acepta en más de 7,000 gasolineras y gaseras del país. Entre las marcas que anuncia están Hidrosina, G500, Repsol, Gogas, Oxxo Gas y BP.'
-      - 'Su app ubica las estaciones. También publica una lista para descargar, pero es de 2024: úsala solo como guía.'
+      - 'Su app ubica las estaciones. En su página también hay una lista para descargar; confirma en la app, porque puede no estar al día.'
   - titulo: 'Pluxee, antes Sodexo'
     parrafos:
       - 'Pluxee tiene dos tarjetas de gasolina y no funcionan igual.'
     lista:
       - 'Movilidad: según Pluxee, sirve en la mayoría de las gasolineras con terminal bancaria. Destaca Petro Seven, Mobil, G500 e Hidrosina Plus, entre otras.'
-      - 'Control Flota: solo en los puntos de carga de su red. Destaca Oxxo Gas, BP, Shell, Hidrosina, G500 y Mobil, entre otras. Consulta tu ruta antes de salir.'
+      - 'Control Flota: según Pluxee, la aceptación se ajusta a las rutas de tu empresa. Destaca Oxxo Gas, BP, Shell, Hidrosina, G500 y Mobil, entre otras. Consulta tu ruta antes de salir.'
   - titulo: 'Efecticard Combustible, de Efectivale'
     parrafos:
       - 'Efectivale dice tener más de 6,000 estaciones afiliadas. En su página Efectimapas eliges tu tarjeta, tu estado y tu municipio, y te muestra cuáles son.'
