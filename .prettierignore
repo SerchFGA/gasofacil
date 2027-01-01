@@ -3,5 +3,6 @@ dist/
 .cloudflare/
 pnpm-lock.yaml
 tests/fixtures/
+src/lib/casetas/rutas.json
 EN-CURSO*.md
 **/*.md

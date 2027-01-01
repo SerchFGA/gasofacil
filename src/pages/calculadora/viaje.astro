@@ -1,10 +1,12 @@
 ---
 // Costo de gasolina de un viaje (T-019, RF-019): kilómetros entre rendimiento por el promedio de la
-// zona. Las casetas las escribe la persona: su tarifa se consulta en el sitio oficial. Nada de lo que
-// se escribe sale del teléfono.
+// zona. Los kilómetros y las casetas se escriben, o salen de la tabla de rutas entre ciudades. La tabla
+// se pide completa: ni lo que se escribe ni las ciudades que se eligen salen del teléfono.
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import parametros from '../../../config/parametros.json';
+import { CIUDADES } from '../../lib/casetas/ciudades';
+import tabla from '../../lib/casetas/rutas.json';
 import {
   leerEntidades,
   leerFechaDato,
@@ -39,6 +41,7 @@ const inicial =
   pais.regular === undefined
     ? null
     : costoViaje({ ...EJEMPLO, idaYVuelta: false, precio: pais.regular, casetas: 0 });
+const RED_DE_CAMINOS = 'https://www.inegi.org.mx/programas/rnc/';
 const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?action=cmdEscogeRuta';
 ---
 
@@ -73,6 +76,31 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     </section>
 
     <form class="tarjeta controles con-js" aria-label="Datos de tu viaje">
+      <div class="par">
+        {[
+          { id: 'origen', nombre: 'Sales de' },
+          { id: 'destino', nombre: 'Vas a' },
+        ].map((l) => (
+          <div>
+            <label for={l.id}>{l.nombre}</label>
+            <select class="campo" id={l.id} autocomplete="off" aria-describedby="ruta">
+              <option value="">Elige la ciudad</option>
+              {CIUDADES.map((c) => (
+                <option value={c.slug}>{c.nombre}</option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      <p
+        class="ruta"
+        id="ruta"
+        role="status"
+        data-ruta
+        data-diferencia={parametros.CASETAS_DIFERENCIA_PESOS}
+      >
+        Con las dos ciudades llenamos los kilómetros y las casetas. También puedes escribirlos.
+      </p>
       <div class="par">
         <div>
           <label for="km">Kilómetros de ida</label>
@@ -152,12 +180,23 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     <section class="tarjeta" aria-labelledby="casetas-t">
       <h2 id="casetas-t">Cuánto pagas de casetas</h2>
       <p>
-        Consúltalo en{' '}
+        Entre ciudades tomamos la ruta más rápida en automóvil, sin contar el tráfico. Tu mapa puede
+        llevarte por otra, con otras casetas.
+      </p>
+      <p>
+        Las tarifas suben varias veces al año, así que puedes pagar un poco más. Para la tarifa de
+        hoy, o si no viajas en automóvil, consulta{' '}
         <a href={TRAZA_TU_RUTA} rel="noopener">
           Traza tu ruta
         </a>
-        , del gobierno federal. Eliges origen, destino y tipo de vehículo. Luego escribe aquí el
-        total para sumarlo a la gasolina.
+        , del gobierno federal, y escribe aquí el total.
+      </p>
+      <p class="fuente">
+        Rutas calculadas por gasofacil. Fuente:{' '}
+        <a href={RED_DE_CAMINOS} rel="noopener">
+          {tabla.fuente}
+        </a>
+        .
       </p>
     </section>
 
@@ -187,6 +226,8 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
 
 <script>
   import { pesos } from '../../lib/presentacion';
+  import { rutaEntre, type TablaRutas } from '../../lib/casetas/rutas';
+  import urlRutas from '../../lib/casetas/rutas.json?url';
   import { costoViaje, LIMITES, numeroEn } from '../../lib/viaje';
 
   const NOMBRES: Record<string, string> = {
@@ -197,7 +238,8 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
   const raiz = document.querySelector<HTMLElement>('[data-viaje]')!;
   const campo = (id: string) => raiz.querySelector<HTMLInputElement>(`#${id}`)!;
   // Los tipos de Workers redefinen `Element` y chocan con el de <select>.
-  const zona = raiz.querySelector('#zona') as unknown as HTMLSelectElement;
+  const lista = (id: string) => raiz.querySelector(`#${id}`) as unknown as HTMLSelectElement;
+  const zona = lista('zona');
   const pon = (sel: string, texto: string) => (raiz.querySelector(sel)!.textContent = texto);
   const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
   const ERRORES: Record<string, string> = {
@@ -261,12 +303,103 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     );
   }
 
+  let tabla: Promise<TablaRutas> | undefined;
+  const pedirTabla = () =>
+    (tabla ??= fetch(urlRutas)
+      .then((r) => (r.ok ? (r.json() as Promise<TablaRutas>) : Promise.reject(new Error())))
+      .catch((e: unknown) => {
+        // El siguiente cambio de ciudad lo intenta otra vez.
+        tabla = undefined;
+        throw e;
+      }));
+  /** Lo último que llenó la ruta: lo que la persona escribió encima no se toca. */
+  const puesto: Record<string, string> = {};
+  const llenar = (id: string, valor: string) => {
+    campo(id).value = valor;
+    puesto[id] = valor;
+  };
+  const vaciar = () => {
+    for (const id of ['km', 'casetas']) if (campo(id).value === puesto[id]) llenar(id, '');
+  };
+  const entero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+  const decir = (r: { km: number; pesos: number }) =>
+    `${entero.format(r.km)} km ${r.pesos > 0 ? `y $${entero.format(r.pesos)} de casetas` : 'sin casetas'}`;
+
+  async function trazar(cambioCiudad: boolean) {
+    const [de, a] = [lista('origen').value, lista('destino').value];
+    if (!de || !a) {
+      if (cambioCiudad) {
+        vaciar();
+        pon('[data-ruta]', '');
+      }
+      return;
+    }
+    if (de === a) {
+      vaciar();
+      pon('[data-ruta]', 'Elige dos ciudades distintas.');
+      return;
+    }
+    // Lo que escriba mientras baja la tabla tampoco se pisa.
+    const antes: Record<string, string | undefined> = cambioCiudad
+      ? { km: campo('km').value, casetas: campo('casetas').value }
+      : puesto;
+    let t: TablaRutas;
+    try {
+      t = await pedirTabla();
+    } catch {
+      vaciar();
+      pon(
+        '[data-ruta]',
+        'No pudimos cargar las rutas. Revisa tu conexión y vuelve a elegir, o escribe los kilómetros y las casetas.',
+      );
+      return;
+    }
+    // Mientras bajaba pudo elegir otra ciudad.
+    if (de !== lista('origen').value || a !== lista('destino').value) return;
+    const [ida, regreso] = [rutaEntre(t, de, a), rutaEntre(t, a, de)];
+    if (!ida || !regreso) {
+      vaciar();
+      pon(
+        '[data-ruta]',
+        'Entre estas ciudades hay que cruzar en transbordador. A Baja California Sur solo se llega por tierra desde Baja California.',
+      );
+      return;
+    }
+    const doble = campo('vuelta').checked;
+    // La cuenta duplica los kilómetros de ida: con la mitad de los dos sentidos da la suma exacta.
+    const nuevo = {
+      km: String(doble ? (ida.km + regreso.km) / 2 : ida.km),
+      casetas: String(ida.pesos + (doble ? regreso.pesos : 0)),
+    };
+    for (const [id, valor] of Object.entries(nuevo))
+      if (campo(id).value === antes[id]) llenar(id, valor);
+    // Un camino sin casetas puede tardar casi lo mismo: el regreso lo delata y hay que decirlo.
+    const masBarato =
+      !doble &&
+      ida.pesos - regreso.pesos >
+        Number(raiz.querySelector<HTMLElement>('[data-ruta]')!.dataset.diferencia);
+    const vieja = ida.vieja || (doble && regreso.vieja);
+    pon(
+      '[data-ruta]',
+      `${doble ? 'De ida, ' : 'Son '}${decir(ida)}${doble ? `. De regreso, ${decir(regreso)}` : ''}.` +
+        (masBarato
+          ? ` De regreso son $${entero.format(regreso.pesos)}: quizá haya otro camino con menos casetas.`
+          : '') +
+        (vieja
+          ? ` Alguna caseta trae una tarifa anterior a ${t.tarifasDesde}: puede costar más.`
+          : ''),
+    );
+  }
+
   raiz.addEventListener('submit', (e) => e.preventDefault());
   raiz.addEventListener('input', pintar);
   // El total se anuncia al terminar de escribir, no en cada tecla.
   const anunciar = () =>
     pon('[data-aviso]', `Total: ${raiz.querySelector('[data-total]')!.textContent!.trim()}`);
-  raiz.addEventListener('change', () => {
+  raiz.addEventListener('change', async (e) => {
+    const { id } = e.target as unknown as HTMLElement;
+    const ciudad = id === 'origen' || id === 'destino';
+    if (ciudad || id === 'vuelta') await trazar(ciudad);
     pintar();
     anunciar();
   });
@@ -349,6 +482,13 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     height: 1.5rem;
     margin: 0;
     accent-color: var(--color-marca);
+  }
+  .ruta,
+  .fuente {
+    color: var(--color-texto-suave);
+  }
+  .fuente {
+    font-size: var(--texto-menor);
   }
   .error:empty {
     display: none;

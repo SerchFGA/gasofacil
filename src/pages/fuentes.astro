@@ -3,6 +3,7 @@
 // aviso. Los umbrales salen de config/parametros.json: si cambia una regla, la página cambia sola.
 import Datos from '../layouts/Datos.astro';
 import parametros from '../../config/parametros.json';
+import rutas from '../lib/casetas/rutas.json';
 import { leerFechaDato, leerPais } from '../lib/datos/consultas';
 import { baseDatos, cachear } from '../lib/datos/entorno';
 import { fechaLarga, pesos } from '../lib/presentacion';
@@ -105,6 +106,17 @@ const conRegular = pais.promedioN.regular;
         colaboradores de OpenStreetMap
       </a>
       . Cuando no hay calle, verás el número de permiso.
+    </p>
+
+    <h2>Kilómetros y casetas</h2>
+    <p>
+      En la <a href="/calculadora/viaje/">calculadora de viaje</a>, las distancias y las casetas
+      entre ciudades las calculamos con la{' '}
+      <a href="https://www.inegi.org.mx/programas/rnc/" rel="noopener">
+        {rutas.fuente}
+      </a>
+      . Tomamos la ruta más rápida en automóvil, sin tráfico. Las tarifas son las que trae esa
+      edición; si una ruta pasa por alguna de antes de {rutas.tarifasDesde}, lo decimos.
     </p>
 
     <h2>Licencia y contacto</h2>
