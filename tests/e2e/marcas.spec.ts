@@ -38,6 +38,38 @@ test('el índice lleva a cada marca y pasa axe', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Gasolineras G500');
 });
 
+test('cada marca trae su logo junto a su nombre y nada se sale', async ({ page }) => {
+  await page.goto('/marcas/');
+  const filas = page.locator('.marcas li');
+  await expect(page.locator('.marcas li > [data-logo]')).toHaveCount(await filas.count());
+  await expect(page.locator('main')).toContainText('Los logos son de sus dueños');
+  // Cargan de verdad: un archivo que falta deja la imagen sin ancho.
+  await page.waitForLoadState('load');
+  const rotos = await page
+    .locator('[data-logo] img')
+    .evaluateAll((es) => es.filter((e) => !(e as HTMLImageElement).naturalWidth).length);
+  expect(rotos).toBe(0);
+  for (const width of [320, 360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fuera = await page.locator('main :is(li, a, span, img, p)').evaluateAll(
+      (es, w) =>
+        es
+          .filter((e) => {
+            const fila = e.closest('.marcas li')?.getBoundingClientRect().right ?? w;
+            return (
+              e.getBoundingClientRect().right > Math.min(w, fila) + 0.5 ||
+              (e.closest('.quien') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0)
+            );
+          })
+          .map((e) => e.textContent!.trim().slice(0, 30)),
+      width,
+    );
+    expect(fuera, String(width)).toEqual([]);
+  }
+  await page.goto('/marcas/g500/');
+  await expect(page.locator('.placa [data-logo=g500]')).toBeVisible();
+});
+
 test('una marca sin precios no se indexa; una que no existe da 404', async ({ page, request }) => {
   await page.goto('/marcas/shell/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);

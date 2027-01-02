@@ -3,6 +3,7 @@
 // cada una. No es el de toda la marca, y la página lo dice.
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import LogoMarca from '../../components/ui/LogoMarca.astro';
 import FuenteMarca from '../../components/ui/FuenteMarca.astro';
 import parametros from '../../../config/parametros.json';
 import { leerFechaDato, leerPromedioMarcas, leerPromedioPais } from '../../lib/datos/consultas';
@@ -59,15 +60,14 @@ const filas = MARCAS.map((m) => {
     <ul class="tarjeta marcas">
       {filas.map((m) => (
         <li>
+          <LogoMarca id={m.id} nombre={m.nombre} />
           <span class="quien">
             <a href={m.ruta}>{m.nombre}</a>
-            {m.promedio && <span class="dato">{deCuantas(m.promedio.n, 'regular')}</span>}
+            <span class="dato">
+              {m.promedio ? deCuantas(m.promedio.n, 'regular') : 'Pocos precios hoy'}
+            </span>
           </span>
-          {m.promedio ? (
-            <span class="precio">{pesos(m.promedio.centavos)}</span>
-          ) : (
-            <span class="dato">Pocos precios hoy</span>
-          )}
+          {m.promedio && <span class="precio">{pesos(m.promedio.centavos)}</span>}
         </li>
       ))}
     </ul>
@@ -78,6 +78,10 @@ const filas = MARCAS.map((m) => {
         no quiere decir que sea más barata donde tú cargas. En cada marca está por estado.
       </p>
       <FuenteMarca edicion={EDICION_DENUE} />
+      <p class="nota">
+        Los logos son de sus dueños y aquí solo identifican a cada marca. gasofacil no es parte de
+        ninguna.
+      </p>
     </div>
     <FuenteCNE fecha={fecha} />
   </div>
@@ -141,6 +145,7 @@ const filas = MARCAS.map((m) => {
   }
   .quien {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
   }
