@@ -85,7 +85,7 @@ test('de la ruta a la calculadora: llega con las ciudades, la cuenta y el mapa',
   await expect(page.getByRole('img', { name: /Elige dos ciudades/ })).toBeVisible();
   await expect(page.locator('[data-ruta-dibujada]')).toBeHidden();
   // Las ciudades no salen del teléfono: se piden los archivos completos.
-  expect(pedidos.filter((u) => /merida|chetumal|#/.test(new URL(u).pathname))).toEqual([]);
+  expect(pedidos.filter((u) => /merida|chetumal/.test(decodeURIComponent(u)))).toEqual([]);
 });
 
 test('sin el archivo del dibujo la cuenta sigue', async ({ page }) => {
@@ -101,6 +101,14 @@ test('un # desconocido no toca la calculadora', async ({ page }) => {
   await page.goto('/calculadora/viaje/#marte_puebla');
   await expect(page.locator('#destino')).toHaveValue('');
   await expect(page.locator('#km')).toHaveValue('300');
+});
+
+test('la ficha de una gasolinera dice que el tanque es aproximado y por qué', async ({ page }) => {
+  await page.goto('/gasolineras/baja-california/tijuana/');
+  const aviso = page.locator('[data-tanque] [data-aproximado]');
+  await expect(aviso).toContainText('Costo aproximado');
+  await aviso.getByRole('link', { name: 'Por qué puede cambiar' }).click();
+  await expect(page).toHaveURL('/calculadora/#aproximado');
 });
 
 test('el tanque avisa que es aproximado y el mapa sigue al combustible', async ({ page }) => {

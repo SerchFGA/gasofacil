@@ -16,7 +16,7 @@ import { fallasDe, type LimitesRuta, type RutaRevisada } from './freno.ts';
 import { Caminos } from './grafo.ts';
 import { cobrosDe } from './peaje.ts';
 import { leerRed, type PesosRuta } from './red.ts';
-import { Dibujo, separacion } from './trazo.ts';
+import { Dibujo, separacion, simplificar } from './trazo.ts';
 import { PARES } from '../../src/lib/casetas/pares.ts';
 import type { Sentido } from '../../src/lib/casetas/populares.ts';
 import { trazoEntre } from '../../src/lib/casetas/trazos.ts';
@@ -121,8 +121,10 @@ const contra = o.comparar
 const dibujo = new Dibujo(ciudades.map((c) => enMapa(c[3], c[4])));
 const conPagina = new Set(PARES.flatMap(([a, b]) => [`${a}_${b}`, `${b}_${a}`]));
 const populares: Record<string, Sentido> = {};
-/** Para revisar el dibujo contra el camino sin guardar los trece mil. */
-const muestra: { i: number; j: number; puntos: [number, number][] }[] = [];
+/** Cada camino, ya ligero, para revisar su dibujo. */
+const porRevisar: { i: number; j: number; puntos: [number, number][] }[] = [];
+/** En unidades del mapa: unos 50 metros, nada junto al tope de la revisión. */
+const LIGERO = 0.01;
 const detalle: Record<string, (RutaRevisada & { casetas: number[] }) | null> = {};
 const tarifasDesde = Number(o.edicion) - n.CASETAS_TARIFA_ANIOS;
 const km: (number | null)[][] = [];
@@ -159,8 +161,7 @@ for (const [i, a] of ciudades.entries()) {
       const paso = crucesDe(cruces[i]!, camino);
       const puntos = paso.map(puntoDe);
       dibujo.agregar(i, j, puntos);
-      if (conPagina.has(par) || (i * ciudades.length + j) % 23 === 0)
-        muestra.push({ i, j, puntos });
+      porRevisar.push({ i, j, puntos: simplificar(puntos, LIGERO) });
       if (conPagina.has(par) && cobros) {
         const cerca = ciudades.flatMap((c, k) => {
           if (k === i || k === j) return [];
@@ -215,16 +216,26 @@ if (!contra) {
   // Una unidad del mapa en kilómetros, a la latitud del centro del país.
   const unidad = distanciaM(20, -100, 20, -99) / 1000 / (enMapa(20, -99)[0] - enMapa(20, -100)[0]);
   let peor = 0;
-  for (const { i, j, puntos } of muestra) {
-    const par = `${ciudades[i]![0]}_${ciudades[j]![0]}`;
+  // En los dos sentidos: que el dibujo no se salte parte del camino ni dé una vuelta que no existe.
+  const aparta = (i: number, j: number, puntos: [number, number][]) => {
     const linea = trazoEntre(trazos, i, j);
-    const lejos = linea ? separacion(puntos, linea) * unidad : Infinity;
+    return linea
+      ? Math.max(separacion(puntos, linea), separacion(linea, puntos)) * unidad
+      : Infinity;
+  };
+  for (const { i, j, puntos } of porRevisar) {
+    const par = `${ciudades[i]![0]}_${ciudades[j]![0]}`;
+    let lejos = aparta(i, j, puntos);
+    if (lejos > n.RUTA_TRAZO_MAX_KM) {
+      trazos.exactos[`${i}_${j}`] = dibujo.exacto(i, j);
+      lejos = aparta(i, j, puntos);
+    }
     peor = Math.max(peor, lejos);
     if (lejos > n.RUTA_TRAZO_MAX_KM)
       fallas.push(`${par}: el dibujo se aparta ${Math.round(lejos)} km`);
   }
   for (const par of conPagina) if (!populares[par]) fallas.push(`${par}: sin detalle`);
-  console.log({ revisadas: muestra.length, peorKm: peor, cruces: trazos.puntos.length / 2, arcos: trazos.arcos.length }); // prettier-ignore
+  console.log({ revisadas: porRevisar.length, peorKm: peor, exactos: Object.keys(trazos.exactos).length, cruces: trazos.puntos.length / 2, arcos: trazos.arcos.length }); // prettier-ignore
 }
 // Las parejas asimétricas se cuentan dos veces. Si suben mucho de una edición a otra, hay que mirarlas.
 console.log({ conTierra, asimetricas, vistas, iguales, cercaKm, fallas: fallas.length });

@@ -38,6 +38,8 @@ describe('cobrosDe', () => {
 it('nombreCaseta quita las claves de la red y no deja una sin nombre', () => {
   expect(nombreCaseta(5, 'No. 21 "Ojo de Agua"')).toBe('Ojo de Agua');
   expect(nombreCaseta(5, 'Palmillas (5)')).toBe('Palmillas');
+  // Son dos plazas distintas: juntarlas con un solo nombre parecería un cobro repetido.
+  expect(nombreCaseta(5, 'El Vainillo II')).toBe('El Vainillo II');
   expect(nombreCaseta(5, 'Cuerámaro Línea 8')).toBe('Cuerámaro');
   expect(nombreCaseta(5, 'Mérida - Cancún')).toBe('Mérida a Cancún');
   expect(nombreCaseta(1331, 'N/D')).toBe('San Marcos');
@@ -64,6 +66,40 @@ describe('dibujo de las rutas', () => {
         }
       }
   }, 60_000);
+  it('el largo de cada dibujo va con los kilómetros de la tabla', () => {
+    // Una unidad en kilómetros a lo ancho y a lo alto, según la latitud.
+    const alto = 111.2 / (enMapa(20, -100)[1] - enMapa(21, -100)[1]);
+    const grado = enMapa(20, -99)[0] - enMapa(20, -100)[0];
+    for (const [i, a] of CIUDADES.entries())
+      for (const [j, b] of CIUDADES.entries()) {
+        const linea = trazoEntre(trazos, i, j);
+        if (!linea) continue;
+        const ancho = (111.3 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180)) / grado;
+        const km = linea
+          .slice(1)
+          .reduce((s, [x, y], k) => s + Math.hypot((x - linea[k]![0]) * ancho, (y - linea[k]![1]) * alto), 0); // prettier-ignore
+        const real = tabla.km[i]![j]!;
+        // Más corto sí: en la sierra se pierden las curvas. Más largo sería otro camino, salvo los dos
+        // cuadros de unos 2 km que puede agregar la cuadrícula en las puntas.
+        const bien = km > real * 0.68 - 4 && km < real * 1.08 + 4;
+        expect(bien, `${a.slug} ${b.slug}: ${km} contra ${real}`).toBe(true);
+      }
+  }, 60_000);
+  it('una pareja con su propio camino no usa el del árbol', () => {
+    const t = {
+      puntos: [0, 0, 100, 0, 50, 50],
+      ciudades: [0, 1],
+      arcos: [[0, 1], [0, 2], [2, 1]], // prettier-ignore
+      arboles: ['.0.', '0..'],
+      exactos: {} as Record<string, number[]>,
+    };
+    expect(trazoEntre(t, 0, 1)).toEqual([[0, 0], [10, 0]]); // prettier-ignore
+    t.exactos['0_1'] = [2, 1];
+    expect(trazoEntre(t, 0, 1)).toEqual([[0, 0], [5, 5], [10, 0]]); // prettier-ignore
+    // Un arco que no toca el cruce es un archivo roto.
+    t.exactos['0_1'] = [1, 2];
+    expect(trazoEntre(t, 0, 1)).toBeNull();
+  });
   it('las ciudades caen dentro del mapa', () => {
     for (const c of CIUDADES) {
       const [x, y] = enMapa(c.lat, c.lon);
@@ -72,7 +108,7 @@ describe('dibujo de las rutas', () => {
   });
   it('un archivo roto no se queda dando vueltas', () =>
     expect(
-      trazoEntre({ puntos: [0, 0, 1, 1, 2, 2], ciudades: [0, 1], arcos: [[1, 2]], arboles: ['.00', '.'] }, 0, 1), // prettier-ignore
+      trazoEntre({ puntos: [0, 0, 1, 1, 2, 2], ciudades: [0, 1], arcos: [[1, 2]], arboles: ['.00', '.'], exactos: {} }, 0, 1), // prettier-ignore
     ).toBeNull());
   it('une caminos que comparten tramo y corta las vueltas de un entronque', () => {
     const d = new Dibujo([
@@ -195,6 +231,15 @@ describe('rutas con página', () => {
       'A a B: 1,380 km y $1,021 de casetas en automóvil. Con gasolina, cerca de $1,778 al 31 de diciembre de 2026. Tarifa de cada caseta, mapa y regreso.',
     );
   });
+  it('ninguna descripción pasa de 160 letras', () => {
+    for (const r of RUTAS) {
+      const nombres = `${r.de.nombre} a ${r.a.nombre}`;
+      const d = { nombres, km: r.ida.km, casetas: r.ida.pesos, total: 999900, fecha: '2026-09-30' };
+      expect(descripcionRuta(d).length, r.slug).toBeLessThanOrEqual(160);
+    }
+  });
+  it('la página dice de cuándo son las tarifas: con otra edición se revisa ese texto', () =>
+    expect(tabla.edicion).toBe(2026));
   it('duracion', () => {
     expect(duracion(243)).toBe('4 h 3 min');
     expect(duracion(120)).toBe('2 h');
