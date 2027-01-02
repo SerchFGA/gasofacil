@@ -8,6 +8,7 @@ import EspacioAnuncio from '../../components/anuncios/EspacioAnuncio.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import FuenteDenue from '../../components/ui/FuenteDenue.astro';
 import FuenteMarca from '../../components/ui/FuenteMarca.astro';
+import LogoMarca from '../../components/ui/LogoMarca.astro';
 import ListaEstaciones from '../../components/ui/ListaEstaciones.astro';
 import parametros from '../../../config/parametros.json';
 import { avisosPrecio, esAtipicoBajo } from '../../lib/banderas';
@@ -129,6 +130,7 @@ const ld = filas.length
 >
   <div class="rejilla">
     <section class="placa" aria-labelledby="titulo">
+      <LogoMarca id={marca.id} nombre={marca.nombre} />
       <h1 id="titulo">Gasolineras {marca.nombre}</h1>
       <p class="sub">
         {estaciones(activas.length)} que identificamos como {marca.nombre}. Puede haber más.
@@ -239,6 +241,9 @@ const ld = filas.length
 </Datos>
 
 <style>
+  .placa > :global(.logo) {
+    margin-bottom: var(--espacio-3);
+  }
   .rejilla,
   .principal,
   .aparte {

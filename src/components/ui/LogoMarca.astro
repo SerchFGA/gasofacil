@@ -1,0 +1,58 @@
+---
+// Logo de la marca en recuadro blanco, para reconocerla de un vistazo (RF-013). Es de su dueño y va tal
+// cual: sin cambiarle color ni forma. Siempre junto al nombre escrito, así que no se anuncia dos veces.
+// De dónde salió cada uno (2027-01-01): el sitio oficial de la marca; el de Mobil, Wikimedia Commons
+// (dominio público).
+interface Props {
+  id: string;
+  nombre: string;
+}
+const { id, nombre } = Astro.props;
+/** Ancho y alto del archivo en `public/logos/`. */
+const LOGOS: Record<string, [number, number]> = {
+  arco: [167, 41],
+  g500: [151, 39],
+  mobil: [240, 73],
+  'oxxo-gas': [240, 60],
+  'petro-seven': [240, 101],
+  rendichicas: [240, 41],
+  repsol: [240, 51],
+  shell: [67, 63],
+  valero: [169, 120],
+};
+const logo = LOGOS[id];
+---
+
+<span class:list={['logo', { oscuro: id === 'g500' }]} data-logo={id} aria-hidden="true">
+  {logo ? (
+    <img src={`/logos/${id}.webp`} width={logo[0]} height={logo[1]} alt="" decoding="async" />
+  ) : (
+    nombre
+  )}
+</span>
+
+<style>
+  .logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: clamp(4.25rem, 22vw, 6.5rem);
+    height: 3rem;
+    padding: 6px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background: var(--escena-blanco);
+    color: var(--escena-asfalto);
+    font-weight: 800;
+  }
+  /* El logo de G500 es de letras blancas: su sitio lo pone sobre azul. */
+  .oscuro {
+    background: var(--color-placa);
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+</style>
