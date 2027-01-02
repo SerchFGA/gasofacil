@@ -36,6 +36,7 @@ export class Dibujo {
   private readonly suma: [x: number, y: number, n: number][] = [];
   private readonly caminos: { de: number; a: number; celdas: number[] }[] = [];
   private readonly ciudades: number[];
+  private readonly arcosDe = new Map<string, number[]>();
 
   constructor(ciudades: Punto[]) {
     this.ciudades = ciudades.map((p) => this.celda(p));
@@ -72,6 +73,11 @@ export class Dibujo {
     for (const p of linea) pasa(this.celda(p));
     pasa(this.ciudades[a]!);
     this.caminos.push({ de, a, celdas: camino });
+  }
+
+  /** Los arcos de una pareja, de la llegada a la salida, para `exactos`. Después de `armar`. */
+  exacto(de: number, a: number): number[] {
+    return this.arcosDe.get(`${de}_${a}`)!;
   }
 
   armar(): Trazos {
@@ -128,17 +134,20 @@ export class Dibujo {
 
     /** Por ciudad de salida: en cada cruce, por cuál arco se llegó. */
     const llegada = this.ciudades.map(() => new Map<number, number>());
-    for (const { de, celdas } of this.caminos) {
+    for (const { de, a, celdas } of this.caminos) {
       const arbol = llegada[de]!;
+      const suyos: number[] = [];
       let desde = 0;
       for (let i = 1; i < celdas.length; i++) {
         if (!esCruce(celdas[i]!)) continue;
         const k = arco(celdas.slice(desde, i + 1));
+        suyos.unshift(k);
         const fin = cruce(celdas[i]!);
         // El primero que llega manda: cada cruce nuevo cuelga de uno que ya está, así que no hay vueltas.
         if (fin !== ciudades[de] && !arbol.has(fin)) arbol.set(fin, k);
         desde = i;
       }
+      this.arcosDe.set(`${de}_${a}`, suyos);
     }
     return {
       puntos,
@@ -150,6 +159,7 @@ export class Dibujo {
           return k === undefined ? '.' : incidentes[c]!.indexOf(k).toString(36);
         }).join(''),
       ),
+      exactos: {},
     };
   }
 }

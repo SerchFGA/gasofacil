@@ -29,7 +29,7 @@ const puntas = linea ? [linea[0]!, linea.at(-1)!] : [];
       <path class="borde" d={dibujo?.d} />
       <path class="linea" d={dibujo?.d} />
       {casetas.map(([x, y]) => (
-        <circle class="caseta" cx={x} cy={y} r={dibujo!.radio * 0.75} />
+        <circle class="caseta" cx={x} cy={y} r={(dibujo?.radio ?? 0) * 0.75} />
       ))}
       {[de, a].map((nombre, i) => (
         <>

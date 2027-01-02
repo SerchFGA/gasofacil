@@ -2,7 +2,6 @@
 // Índice de las rutas con página (T-021, RF-020), por ciudad de salida.
 import Datos from '../../layouts/Datos.astro';
 import Aproximado from '../../components/ui/Aproximado.astro';
-import Calculadoras from '../../components/ui/Calculadoras.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import parametros from '../../../config/parametros.json';
 import { CIUDADES } from '../../lib/casetas/ciudades';
@@ -45,7 +44,6 @@ const total = (km: number, casetas: number) =>
   ]}
 >
   <div class="pagina">
-    <Calculadoras />
     <section class="placa" aria-labelledby="titulo">
       <h1 id="titulo">Cuánto cuesta ir de una ciudad a otra</h1>
       <p>Gasolina y casetas de ida, en un auto que rinde {EJEMPLO.rendimiento} km por litro.</p>

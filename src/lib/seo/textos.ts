@@ -214,5 +214,8 @@ export function descripcionRuta(d: {
     d.total !== null && d.fecha
       ? ` Con gasolina, cerca de $${Math.round(d.total / 100).toLocaleString('en-US')} al ${fechaLarga(d.fecha)}.`
       : '';
-  return `${d.nombres}: ${d.km.toLocaleString('en-US')} km y $${d.casetas.toLocaleString('en-US')} de casetas en automóvil.${total} Tarifa de cada caseta, mapa y regreso.`;
+  const cifras = `${d.nombres}: ${d.km.toLocaleString('en-US')} km y $${d.casetas.toLocaleString('en-US')} de casetas en automóvil.${total}`;
+  const cierre = ' Tarifa de cada caseta, mapa y regreso.';
+  // Google corta cerca de las 160 letras: con nombres largos se queda sin el cierre.
+  return cifras.length + cierre.length <= 160 ? cifras + cierre : cifras;
 }

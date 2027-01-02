@@ -48,7 +48,7 @@ export function nombreCaseta(id: number, nombre: string): string {
   const limpio = (SIN_NOMBRE.get(id) ?? nombre)
     .replace(/^No\. \d+ "(.+)"$/, '$1')
     .replace(/^San Marcos - .+$/, 'San Marcos')
-    .replace(/ (Bis|A\d|\d+|\(\d+\)|Línea \d+|II)$/, '');
+    .replace(/ (Bis|A\d|\d+|\(\d+\)|Línea \d+)$/, '');
   if (limpio === 'N/D') throw new Error(`La caseta ${id} no tiene nombre.`);
   return limpio.replace(' - ', ' a ');
 }

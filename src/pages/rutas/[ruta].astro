@@ -86,7 +86,7 @@ const preguntas = [
   },
   {
     p: `¿Cuántos kilómetros hay de ${nombres}?`,
-    r: `${km.format(r.ida.km)} kilómetros por la ruta más rápida, unas ${duracion(r.ida.minutos)} de manejo sin tráfico ni paradas.`,
+    r: `${km.format(r.ida.km)} kilómetros por la ruta más rápida, cerca de ${duracion(r.ida.minutos)} de manejo sin tráfico ni paradas.`,
   },
   ...(ida && fecha
     ? [
@@ -213,7 +213,7 @@ const TARIFAS =
           </table>
         )}
         <p class="nota">
-          {km.format(camino.km)} km, unas {duracion(camino.minutos)} sin tráfico.
+          {km.format(camino.km)} km, cerca de {duracion(camino.minutos)} sin tráfico.
         </p>
       </section>
     ))}
@@ -222,8 +222,8 @@ const TARIFAS =
       <a href="https://www.inegi.org.mx/programas/rnc/" rel="noopener">
         {tabla.fuente}
       </a>
-      . Casi todas son de abril de 2026. CAPUFE subió las suyas el 30 de noviembre, así que en sus
-      casetas puedes pagar unos pesos más: mira{' '}
+      . Casi todas son de abril de 2026. CAPUFE subió las suyas el 30 de noviembre de 2026, así que
+      en sus casetas puedes pagar unos pesos más: mira{' '}
       <a href={TARIFAS} rel="noopener">
         su lista vigente
       </a>
