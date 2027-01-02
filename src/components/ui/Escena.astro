@@ -15,6 +15,7 @@ const { tema, hora } = Astro.props;
 const bombas: Partial<Record<Tema, { x: number; tapa: string; letrero?: string }[]>> = {
   impuesto: [{ x: 98, tapa: 'azul' }],
   multas: [{ x: 94, tapa: 'azul' }],
+  pago: [{ x: 94, tapa: 'azul' }],
   octanaje: [
     { x: 92, tapa: 'verde', letrero: '87' },
     { x: 172, tapa: 'rojo', letrero: '91' },
@@ -128,6 +129,24 @@ const bombas: Partial<Record<Tema, { x: number; tapa: string; letrero?: string }
         <path class="gris" d="M180 80h44v4h-44zm0 10h32v4h-32z" />
         <circle class="aro-rojo" cx="214" cy="112" r="10" />
         <path class="trazo-rojo" d="M214 106v6m0 5v.1" />
+      </g>
+    </>
+  )}
+  {tema === 'pago' && (
+    <>
+      {/* Terminal con una tarjeta que se acerca. */}
+      <rect class="oscuro" x="172" y="66" width="48" height="82" rx="7" />
+      <rect class="blanco" x="178" y="73" width="36" height="24" rx="3" />
+      <path class="trazo-verde" d="m188 85 6 6 11-12" />
+      <path
+        class="gris"
+        d="M179 105h9v7h-9zm13 0h9v7h-9zm13 0h9v7h-9zm-26 12h9v7h-9zm13 0h9v7h-9zm13 0h9v7h-9z"
+      />
+      <path class="verde" d="M179 130h35v9h-35z" />
+      <g transform="rotate(-14 206 48)">
+        <rect class="azul" x="180" y="33" width="52" height="31" rx="4" />
+        <path class="oscuro" d="M180 39h52v6h-52z" />
+        <path class="amarillo" d="M186 51h11v7h-11z" />
       </g>
     </>
   )}
@@ -334,6 +353,7 @@ const bombas: Partial<Record<Tema, { x: number; tapa: string; letrero?: string }
     .aro-rojo,
     .aro-azul,
     .trazo-rojo,
+    .trazo-verde,
     .filete,
     .flecha,
     .borde,
@@ -363,6 +383,9 @@ const bombas: Partial<Record<Tema, { x: number; tapa: string; letrero?: string }
   .trazo-rojo {
     stroke: var(--color-premium);
     stroke-width: 3.5;
+  }
+  .trazo-verde {
+    stroke: var(--color-regular);
   }
   .aro-azul {
     stroke: var(--color-placa);

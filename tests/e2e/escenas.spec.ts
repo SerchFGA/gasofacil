@@ -38,6 +38,8 @@ test('cada tarjeta trae su dibujo, se abre tocando el dibujo y nada se sale', as
     ['/guias/litros-completos/', '.respuesta'],
     ['/guias/gasolina-en-la-frontera/', '.respuesta'],
     ['/noticias/multas-profeco-gasolineras-2027/', '.respuesta'],
+    ['/noticias/pago-digital-gasolineras-2027/', '.respuesta'],
+    ['/noticias/casetas-sin-efectivo-2027/', '.respuesta'],
     ['/noticias/precios-de-la-semana/', '[data-regular]'],
   ] as const) {
     await page.goto(ruta);
