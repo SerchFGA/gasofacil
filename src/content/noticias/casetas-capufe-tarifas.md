@@ -1,10 +1,10 @@
 ---
-titulo: 'Casetas de CAPUFE: cuánto cuestan desde el 30 de noviembre'
-titulo_seo: 'Tarifas de casetas CAPUFE vigentes'
-descripcion: 'Cuánto paga un automóvil en las autopistas de CAPUFE más usadas, según la lista vigente desde el 30 de noviembre de 2026.'
+titulo: 'Casetas de CAPUFE: cuánto cuestan desde el 30 de noviembre de 2026'
+titulo_seo: 'Casetas de CAPUFE: tarifas de noviembre de 2026'
+descripcion: 'Cuánto paga un automóvil en siete autopistas de CAPUFE, según su lista vigente desde el 30 de noviembre de 2026.'
 publicada: '2027-01-01'
 orden: 2
-respuesta: 'Ir en automóvil de México a Puebla cuesta $235 de casetas; de México a Cuernavaca, $159.'
+respuesta: 'Con la lista del 30 de noviembre de 2026, ir en automóvil de México a Puebla cuesta $235 de casetas; de México a Cuernavaca, $159.'
 tabla:
   titulo: 'Tarifa para automóvil, con IVA'
   columnas: ['Autopista completa', 'Automóvil']

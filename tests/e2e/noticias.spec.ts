@@ -1,6 +1,10 @@
 // Noticias y precios de la semana (T-022, RF-021).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+
+/** Una nota nueva no obliga a tocar estas pruebas. */
+const NOTAS = readdirSync('src/content/noticias').length;
 
 const sinDesborde = () => document.documentElement.scrollWidth <= window.innerWidth;
 const tipos = (textos: string[]) => textos.map((t) => JSON.parse(t)['@type']).sort();
@@ -11,8 +15,12 @@ test('del inicio a las noticias y a una nota, con su fecha y su fuente oficial',
   await page.goto('/');
   await page.getByRole('link', { name: 'Ver todas las noticias' }).click();
   await expect(page).toHaveURL('/noticias/');
-  await expect(page.locator('[data-noticias] li')).toHaveCount(3);
-  expect(await page.evaluate(sinDesborde)).toBe(true);
+  await expect(page.locator('[data-noticias] li')).toHaveCount(NOTAS);
+  // Desde 640 px el menú trae sus ocho nombres.
+  for (const width of [640, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(sinDesborde), String(width)).toBe(true);
+  }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('link', { name: /Sube el impuesto/ }).click();
   await expect(page).toHaveURL('/noticias/impuesto-gasolina-enero-2027/');
@@ -51,7 +59,7 @@ test('404, parámetros, sitemap y buscador', async ({ request }) => {
     expect(r.status()).toBe(301);
   }
   const mapa = await (await request.get('/sitemap-estaticas.xml')).text();
-  expect(mapa.match(/\/noticias\/[a-z0-9-]+\//g)).toHaveLength(4);
+  expect(mapa.match(/\/noticias\/[a-z0-9-]+\//g)).toHaveLength(NOTAS + 1);
   const { paginas } = await (await request.get('/lugares.json')).json();
-  expect(paginas.filter((p: string[]) => p[2]!.startsWith('/noticias/'))).toHaveLength(5);
+  expect(paginas.filter((p: string[]) => p[2]!.startsWith('/noticias/'))).toHaveLength(NOTAS + 2);
 });

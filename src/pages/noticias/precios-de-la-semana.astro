@@ -29,7 +29,9 @@ const listas = s
       { id: 'subieron', titulo: 'Donde más subió la regular', filas: s.subieron },
       { id: 'bajaron', titulo: 'Donde más bajó la regular', filas: s.bajaron },
       { id: 'baratos', titulo: 'Estados con la regular más barata', filas: s.baratos },
-    ].filter((l) => l.filas.length > 0)
+    ]
+      .map((l) => ({ ...l, filas: l.filas.filter((f) => estado(f.clave)) }))
+      .filter((l) => l.filas.length > 0)
   : [];
 ---
 

@@ -30,6 +30,8 @@ describe('notas', () => {
     for (const n of [impuesto.anual.nota, antes!.nota, ahora!.nota])
       expect(texto).toContain(`sidof.segob.gob.mx/notas/${n}`);
     // «42 centavos más».
+    expect(texto).toContain(`descuento de ${Math.round(antes!.estimulo.regular / 100)} centavos`);
+    expect(antes!.estimulo.premium).toBe(0);
     const sube = Math.round((ahora!.cuota.regular - antes!.cuota.regular) / 100);
     expect(texto).toContain(`${sube} centavos más`);
   });

@@ -1,13 +1,13 @@
 ---
 titulo: 'Sube el impuesto a la gasolina en 2027: cuánto pagas por litro'
 titulo_seo: 'IEPS de la gasolina 2027: cuánto sube por litro'
-descripcion: 'Desde el 1 de enero de 2027 el IEPS es de $6.96 por litro en la regular y $5.88 en la premium. Cuánto era en diciembre y qué pasa con el diésel.'
+descripcion: 'Del 1 al 8 de enero de 2027 el IEPS es de $6.96 por litro en la regular y $5.88 en la premium. Cuánto era en diciembre y qué pasa con el diésel.'
 publicada: '2027-01-01'
 orden: 1
-respuesta: 'Del 1 al 8 de enero, la regular paga $6.96 de IEPS por litro: 42 centavos más que en la última semana de diciembre.'
+respuesta: 'Del 1 al 8 de enero de 2027, la regular paga $6.96 de IEPS por litro: 42 centavos más que en la última semana de diciembre.'
 tabla:
-  titulo: 'IEPS por litro'
-  columnas: ['Combustible', 'Del 26 al 31 de diciembre', 'Del 1 al 8 de enero']
+  titulo: 'IEPS por litro, antes de IVA'
+  columnas: ['Combustible', 'Del 26 al 31 de diciembre de 2026', 'Del 1 al 8 de enero de 2027']
   filas:
     - ['Regular', '$6.5392', '$6.9593']
     - ['Premium', '$5.6579', '$5.8768']
@@ -16,7 +16,7 @@ secciones:
   - titulo: 'Por qué sube'
     parrafos:
       - 'Hacienda actualiza el impuesto cada año con la inflación. Para 2027 lo multiplicó por 1.0387, es decir, 3.87 % más.'
-      - 'Además, en la primera semana del año no hay descuento para la regular ni para la premium. El diésel sí lo tiene: $2.5963 por litro, menos que los $3.4698 de la última semana de diciembre.'
+      - 'Además, la regular perdió el descuento de 16 centavos que tenía a fines de diciembre. La premium no tenía. El diésel lo conserva, más chico: $2.5963 por litro, menos que los $3.4698 de la última semana de diciembre.'
   - titulo: '¿Va a subir el precio en la bomba?'
     parrafos:
       - 'No por fuerza lo mismo. El impuesto es una parte del precio y cada gasolinera pone el suyo.'

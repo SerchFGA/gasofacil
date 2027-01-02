@@ -10,15 +10,15 @@ secciones:
     lista:
       - 'Regular: menos de 24 pesos por litro.'
       - 'Diésel: menos de 27 pesos por litro.'
-      - 'En la franja fronteriza el precio es menor, porque el IVA es de 8 %.'
+      - 'En la franja fronteriza, menos todavía: según el comunicado, por el IVA de 8 %.'
     parrafos:
       - 'Lo anunció la Secretaría de Energía. Participa la mayoría de las gasolineras y marcas, no todas. El comunicado no menciona la premium.'
   - titulo: 'Qué sigue'
     parrafos:
       - 'El comunicado no da un día exacto de término y, al 1 de enero de 2027, no encontramos un anuncio oficial de otra renovación. Cuando lo haya, actualizaremos esta nota.'
-  - titulo: 'Cómo saber si tu gasolinera lo cumple'
+  - titulo: 'Cómo saber si tu gasolinera está dentro del tope'
     parrafos:
-      - 'Busca tu gasolinera: su página dice si el precio que reportó está dentro del tope.'
+      - 'Busca tu gasolinera: mientras dure el acuerdo, su página compara el precio que reportó con el tope.'
 enlaces:
   - { texto: 'Buscar gasolineras cerca de mí', ruta: '/cerca/' }
   - { texto: 'Precio de la gasolina en 2027', ruta: '/precio-gasolina-2027/' }
