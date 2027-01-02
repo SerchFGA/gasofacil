@@ -1,0 +1,94 @@
+---
+// Índice de noticias (T-022, RF-021): la semana en precios y las notas, de la más nueva a la más vieja.
+import { getCollection } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+import { cachear } from '../../lib/datos/entorno';
+import { ordenarNoticias } from '../../lib/noticias';
+import { fechaLarga } from '../../lib/presentacion';
+import { DESCRIPCION_NOTICIAS, TITULO_NOTICIAS } from '../../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+cachear(Astro, []);
+
+const notas = ordenarNoticias(await getCollection('noticias'));
+---
+
+<Datos
+  titulo={TITULO_NOTICIAS}
+  descripcion={DESCRIPCION_NOTICIAS}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Noticias', ruta: '/noticias/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Noticias de la gasolina</h1>
+      <p>Qué cambió, cuánto te cuesta y el documento oficial donde se publicó.</p>
+      <p class="acciones">
+        <a class="boton principal" href="/noticias/precios-de-la-semana/">
+          Precios de esta semana
+        </a>
+      </p>
+    </section>
+    <ul data-noticias>
+      {notas.map((n) => (
+        <li class="tarjeta">
+          <h2>
+            <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
+          </h2>
+          <p>{n.data.respuesta}</p>
+          <p class="nota">
+            <time datetime={n.data.publicada}>{fechaLarga(n.data.publicada)}</time>
+          </p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  p {
+    margin: 0;
+  }
+  .placa p {
+    margin-top: var(--espacio-3);
+    font-size: 1.125rem;
+  }
+  .acciones {
+    display: flex;
+  }
+  ul {
+    display: grid;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    gap: var(--espacio-2);
+    padding: var(--espacio-4);
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+  h2 a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+  }
+  .nota {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+</style>

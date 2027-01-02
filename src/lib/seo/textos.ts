@@ -180,6 +180,18 @@ export const TITULO_GUIAS = `Guías cortas para cargar gasolina${MARCA}`;
 export const DESCRIPCION_GUIAS =
   'Premium o regular, litros completos, cómo gastar menos y por qué cambia el precio en la frontera. Con fuentes oficiales y el precio de hoy.';
 
+export const TITULO_NOTICIAS = `Noticias de la gasolina en México${MARCA}`;
+
+export const DESCRIPCION_NOTICIAS =
+  'Qué cambió en el precio, el impuesto, el tope y las casetas, con el documento oficial donde se publicó. Y cómo se movieron los precios esta semana.';
+
+export const TITULO_SEMANA = `Precio de la gasolina esta semana en México${MARCA}`;
+
+export const descripcionSemana = (centavos?: number, fecha?: string) =>
+  centavos === undefined || !fecha
+    ? 'Cuánto subió o bajó la gasolina en México esta semana, por combustible y por estado.'
+    : `La regular promedia ${pesos(centavos)} al ${fechaLarga(fecha)}. Cuánto subió o bajó en la semana, por combustible y por estado.`;
+
 export const TITULO_RUTAS = `Cuánto cuesta viajar por carretera: casetas y gasolina${MARCA}`;
 
 export const DESCRIPCION_RUTAS =

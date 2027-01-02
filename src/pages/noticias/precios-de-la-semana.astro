@@ -1,0 +1,166 @@
+---
+// Precios de la semana (T-022, RF-021). Una sola página que se pone al día con cada ingesta: una por semana
+// serían casi iguales entre sí, porque el promedio nacional se mueve uno o dos centavos.
+import Datos from '../../layouts/Datos.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import Tendencia from '../../components/ui/Tendencia.astro';
+import parametros from '../../../config/parametros.json';
+import { leerEntidades, leerSemana, leerTendencia } from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { COMBUSTIBLES, fechaLarga, pesos } from '../../lib/presentacion';
+import { cambioEnPalabras, resumirSemana } from '../../lib/semana';
+import { TITULO_SEMANA, descripcionSemana } from '../../lib/seo/textos';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+const db = baseDatos();
+const [filas, entidades, puntos] = await Promise.all([
+  leerSemana(db),
+  leerEntidades(db),
+  leerTendencia(db, 'pais', 'MX', 'regular'),
+]);
+cachear(Astro, []);
+const s = resumirSemana(filas, 5);
+const regular = s?.pais.find((p) => p.producto === 'regular');
+const estado = (clave: string) => entidades.find((e) => e.cve === clave);
+const listas = s
+  ? [
+      { id: 'subieron', titulo: 'Donde más subió la regular', filas: s.subieron },
+      { id: 'bajaron', titulo: 'Donde más bajó la regular', filas: s.bajaron },
+      { id: 'baratos', titulo: 'Estados con la regular más barata', filas: s.baratos },
+    ]
+      .map((l) => ({ ...l, filas: l.filas.filter((f) => estado(f.clave)) }))
+      .filter((l) => l.filas.length > 0)
+  : [];
+---
+
+<Datos
+  titulo={TITULO_SEMANA}
+  descripcion={descripcionSemana(regular?.hoy, s?.hasta)}
+  indexar={parametros.SITIO_INDEXABLE && s !== null}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Noticias', ruta: '/noticias/' },
+    { nombre: 'Precios de la semana', ruta: '/noticias/precios-de-la-semana/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Precio de la gasolina esta semana</h1>
+      {s && regular ? (
+        <>
+          <p class="precio grande" data-regular>
+            {pesos(regular.hoy)}
+          </p>
+          <p>
+            Promedio de la regular en México: {cambioEnPalabras(regular.cambio)} desde el{' '}
+            {fechaLarga(s.desde)}.
+          </p>
+          <p class="fecha">Precios de la CNE del {fechaLarga(s.hasta)}.</p>
+        </>
+      ) : (
+        <p>Aún no hay dos días que comparar. Vuelve mañana.</p>
+      )}
+    </section>
+
+    {s && (
+      <section class="tarjeta" aria-labelledby="pais">
+        <h2 id="pais">Promedio en México</h2>
+        <ul data-pais-semana>
+          {s.pais.map((p) => (
+            <li>
+              <span>
+                <span class="combustible" data-combustible={p.producto}>
+                  {COMBUSTIBLES[p.producto]}
+                </span>
+                <span class="nota">{cambioEnPalabras(p.cambio)}</span>
+              </span>
+              <span class="precio">{pesos(p.hoy)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    <Tendencia titulo="Promedio de la regular en México" puntos={puntos} />
+    {listas.map((l) => (
+      <section class="tarjeta" aria-labelledby={l.id}>
+        <h2 id={l.id}>{l.titulo}</h2>
+        <ol>
+          {l.filas.map((f) => (
+            <li>
+              <span>
+                <a href={`/gasolineras/${estado(f.clave)?.slug}/`}>{estado(f.clave)?.nombre}</a>
+                <span class="nota">{cambioEnPalabras(f.cambio)}</span>
+              </span>
+              <span class="precio">{pesos(f.hoy)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+    <p>
+      <a href="/noticias/">Ver las noticias</a>
+    </p>
+    <FuenteCNE fecha={s?.hasta ?? ''} />
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .placa p {
+    margin-top: var(--espacio-2);
+  }
+  .grande {
+    font-size: var(--texto-precio);
+    line-height: 1.1;
+  }
+  .fecha {
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  section.tarjeta {
+    padding: var(--espacio-4);
+  }
+  :is(ul, ol) {
+    margin: var(--espacio-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-2) 0;
+    border-top: 1px solid var(--color-borde);
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  .nota {
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .pagina > p a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

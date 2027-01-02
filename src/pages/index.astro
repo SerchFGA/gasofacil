@@ -19,6 +19,7 @@ import {
   leerTendencia,
 } from '../lib/datos/consultas';
 import { baseDatos, cachear } from '../lib/datos/entorno';
+import { ordenarNoticias } from '../lib/noticias';
 import { deCuantas, fechaLarga, pesos } from '../lib/presentacion';
 import { datasetLd, sitioLd } from '../lib/seo/jsonld';
 
@@ -52,6 +53,7 @@ const conteo = new Intl.ListFormat('es-MX').format(
 const estados = entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }));
 const litros = parametros.LITROS_TANQUE_REFERENCIA;
 const marcas = (await getCollection('facturacion')).length;
+const notas = ordenarNoticias(await getCollection('noticias')).slice(0, 2);
 const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
 const accesos = [
   {
@@ -157,6 +159,23 @@ const ld = [
       <MapaPrecios estados={estados} />
     </div>
   </div>
+
+  <section class="guias" aria-labelledby="titulo-noticias">
+    <h2 id="titulo-noticias">Noticias de la gasolina</h2>
+    <ul>
+      <li class="tarjeta">
+        <a href="/noticias/precios-de-la-semana/">Cuánto subió o bajó esta semana</a>
+      </li>
+      {notas.map((n) => (
+        <li class="tarjeta">
+          <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
+        </li>
+      ))}
+    </ul>
+    <p class="ano mas">
+      <a href="/noticias/">Ver todas las noticias</a>
+    </p>
+  </section>
 
   <section class="guias" aria-labelledby="titulo-guias">
     <h2 id="titulo-guias">Guías para cargar gasolina</h2>

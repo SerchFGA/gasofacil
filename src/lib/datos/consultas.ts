@@ -12,6 +12,12 @@ import parametros from '../../../config/parametros.json';
 import { tienePunto, type Medianas, type Mediana } from '../banderas';
 import { distanciaM } from '../cerca/zonas';
 import type { PuntoDiario } from '../grafica';
+import type { FilaSemana } from '../semana';
+
+/** El país y las 32 claves del INEGI, para buscar los agregados por su llave. */
+const CLAVES_SEMANA = ['MX', ...Array.from({ length: 32 }, (_, i) => `${i + 1}`.padStart(2, '0'))]
+  .map((c) => `'${c}'`)
+  .join(', ');
 
 /** Lo que el sitio usa de `env.DB`; `D1Database` lo cumple. */
 export interface BaseDatos {
@@ -285,6 +291,22 @@ WHERE ambito = 'estado' AND clave IN (SELECT cve_ent FROM entidades WHERE cve_en
   AND producto IN ('regular', 'premium', 'diesel')
   AND fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
   AND n > 1 AND promedio IS NOT NULL`,
+
+  // El país y cada estado, hoy y hace siete días (o el primer día guardado después de eso). Con una sola
+  // estación en cualquiera de los dos días el promedio es ella misma: no cuenta.
+  promedioSemana: `
+SELECT b.clave, b.producto, a.fecha_cne AS desde, b.fecha_cne AS hasta,
+  a.promedio AS antes, b.promedio AS hoy
+FROM agregados_diarios b
+JOIN agregados_diarios a ON a.ambito = b.ambito AND a.clave = b.clave AND a.producto = b.producto
+WHERE b.ambito IN ('pais', 'estado')
+  AND b.clave IN (${CLAVES_SEMANA})
+  AND b.producto IN ('regular', 'premium', 'diesel')
+  AND b.fecha_cne = (SELECT MAX(fecha_cne) FROM ingestas WHERE estado = 'cargada')
+  AND a.fecha_cne = (SELECT MIN(fecha_cne) FROM agregados_diarios
+    WHERE ambito = 'pais' AND clave = 'MX' AND producto = 'regular' AND promedio IS NOT NULL
+      AND fecha_cne >= (SELECT date(MAX(fecha_cne), '-7 days') FROM ingestas WHERE estado = 'cargada'))
+  AND a.n > 1 AND b.n > 1 AND a.promedio IS NOT NULL AND b.promedio IS NOT NULL`,
 
   // Promedio de la regular en las ciudades de la frontera, para su guía. Claves fijas del código.
   promedioFrontera: `
@@ -731,6 +753,11 @@ export async function leerPromedioEstados(
   const por: Record<string, Partial<Record<Producto, number>>> = {};
   for (const r of results) (por[r.clave] ??= {})[r.producto] = r.centavos;
   return por;
+}
+
+/** El promedio del país y de los estados, hoy y hace siete días. */
+export async function leerSemana(db: BaseDatos): Promise<FilaSemana[]> {
+  return (await db.prepare(CONSULTAS_SITIO.promedioSemana).all<FilaSemana>()).results;
 }
 
 export async function leerFrontera(db: BaseDatos): Promise<MunicipioPromedio[]> {

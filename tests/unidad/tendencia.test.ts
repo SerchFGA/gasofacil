@@ -10,6 +10,7 @@ import {
   leerPromedioEstados,
   leerPromedioPais,
   leerPaisHasta,
+  leerSemana,
   leerTendencia,
 } from '../../src/lib/datos/consultas';
 import { posicionesDiarias, resumenTendencia, trazoDiario } from '../../src/lib/grafica';
@@ -134,6 +135,29 @@ describe('lectura de los agregados', () => {
       fecha: '2026-12-30',
       promedio: { regular: 2395, diesel: 2700 },
     });
+  });
+
+  it('la semana compara con hace siete días, o con el primer día guardado después', async () => {
+    expect(await leerSemana(db())).toEqual([]);
+    agregado('pais', 'MX', 'regular', '2026-12-30', 2374);
+    // Un solo día: se compara consigo mismo y la página lo descarta (resumirSemana).
+    expect((await leerSemana(db()))[0]).toMatchObject({ desde: '2026-12-30', hasta: '2026-12-30' });
+    agregado('pais', 'MX', 'regular', '2026-12-26', 2373);
+    agregado('pais', 'MX', 'regular', '2026-12-22', 2200);
+    agregado('estado', '01', 'regular', '2026-12-26', 2400);
+    agregado('estado', '01', 'regular', '2026-12-30', 2390);
+    // Sin uno de los dos días, el estado no entra.
+    agregado('estado', '02', 'regular', '2026-12-30', 2390);
+    agregado('municipio', '01001', 'regular', '2026-12-26', 1);
+    agregado('municipio', '01001', 'regular', '2026-12-30', 2);
+    const filas = (await leerSemana(db())).toSorted((a, b) => b.clave.localeCompare(a.clave));
+    const dias = { producto: 'regular', desde: '2026-12-26', hasta: '2026-12-30' };
+    expect(filas).toEqual([
+      { clave: 'MX', ...dias, antes: 2373, hoy: 2374 },
+      { clave: '01', ...dias, antes: 2400, hoy: 2390 },
+    ]);
+    agregado('pais', 'MX', 'regular', '2026-12-23', 2370);
+    expect((await leerSemana(db()))[0]).toMatchObject({ clave: 'MX', desde: '2026-12-23' });
   });
 
   it('el promedio del país es el de la fecha del dato; uno viejo no se muestra como actual', async () => {
