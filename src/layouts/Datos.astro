@@ -26,7 +26,7 @@ const {
   sinReferrer = false,
 } = Astro.props;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
-// Nombres cortos: seis caben en un celular de 320 px sin deslizar. «Marcas» sale si hay ancho.
+// Nombres cortos: seis caben en un celular de 320 px sin deslizar. «Marcas» y «Noticias» salen si hay ancho.
 const MENU = [
   { nombre: 'Cerca', ruta: '/cerca/' },
   { nombre: 'Viaje', ruta: '/calculadora/viaje/', incluye: '/rutas/' },
@@ -34,6 +34,7 @@ const MENU = [
   { nombre: 'Facturar', ruta: '/facturacion/' },
   { nombre: 'Marcas', ruta: '/marcas/', ancho: true },
   { nombre: 'Guías', ruta: '/guias/' },
+  { nombre: 'Noticias', ruta: '/noticias/', ancho: true },
   { nombre: 'Guardadas', ruta: '/favoritos/' },
 ];
 // Una ruta puede colgar de otra (el viaje, de la calculadora): se marca solo la más precisa.
@@ -89,6 +90,7 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
       <a href="/marcas/">Precios por marca</a>
       <a href="/precio-gasolina-2027/">Precio en 2027</a>
       <a href="/guias/">Guías</a>
+      <a href="/noticias/">Noticias</a>
       <a href="/fuentes/">De dónde salen los precios</a>
       <a href="/privacidad/">Privacidad</a>
     </nav>

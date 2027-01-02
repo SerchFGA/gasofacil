@@ -89,7 +89,7 @@ export function estaciones(n: number): string {
   return `${n} ${n === 1 ? 'estación' : 'estaciones'}`;
 }
 
-const COMBUSTIBLES = { regular: 'regular', premium: 'premium', diesel: 'diésel' } as const;
+export const COMBUSTIBLES = { regular: 'regular', premium: 'premium', diesel: 'diésel' } as const;
 
 /**
  * «de 12,345 gasolineras con regular»: de cuántas sale un promedio. Son las que tienen un precio

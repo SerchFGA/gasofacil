@@ -54,4 +54,41 @@ const guias = defineCollection({
   }),
 });
 
-export const collections = { facturacion, guias };
+/**
+ * Noticias (T-022, RF-021). Cada cifra sale de un documento oficial que se abrió en `verificado_el`; la
+ * nota lleva su fecha y no promete un precio de hoy: ese vive en /noticias/precios-de-la-semana/.
+ */
+const fechaTexto = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const noticias = defineCollection({
+  loader: glob({ pattern: '*.md', base: './src/content/noticias' }),
+  schema: z.object({
+    titulo: z.string(),
+    titulo_seo: z.string(),
+    descripcion: z.string(),
+    publicada: fechaTexto,
+    /** Entre notas del mismo día. */
+    orden: z.number().int(),
+    respuesta: z.string(),
+    tabla: z
+      .object({
+        titulo: z.string(),
+        columnas: z.array(z.string()).min(2),
+        filas: z.array(z.array(z.string()).min(2)).min(1),
+      })
+      .optional(),
+    secciones: z
+      .array(
+        z.object({
+          titulo: z.string(),
+          parrafos: z.array(z.string()).default([]),
+          lista: z.array(z.string()).default([]),
+        }),
+      )
+      .min(1),
+    enlaces: z.array(z.object({ texto: z.string(), ruta: z.string().startsWith('/') })).min(1),
+    fuentes: z.array(z.object({ nombre: z.string(), url: https })).min(1),
+    verificado_el: fechaTexto,
+  }),
+});
+
+export const collections = { facturacion, guias, noticias };

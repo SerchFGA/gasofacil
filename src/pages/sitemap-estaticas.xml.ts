@@ -1,4 +1,4 @@
-// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, el viaje, las rutas, las guías, el precio en 2027, las fuentes, el aviso de privacidad, las marcas y
+// Páginas sin dato propio en la ruta: el inicio, «cerca de mí», la calculadora, el viaje, las rutas, las guías, las noticias, el precio en 2027, las fuentes, el aviso de privacidad, las marcas y
 // las guías de facturación, con la fecha en que se verificó cada una.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
@@ -21,6 +21,10 @@ export const GET: APIRoute = (contexto) =>
       ruta: `/guias/${g.id}/`,
       cambio: g.data.verificado_el,
     }));
+    const notas = (await getCollection('noticias')).map((n) => ({
+      ruta: `/noticias/${n.id}/`,
+      cambio: n.data.verificado_el,
+    }));
     const ultima =
       guias
         .map((g) => g.cambio)
@@ -40,6 +44,9 @@ export const GET: APIRoute = (contexto) =>
         { ruta: '/fuentes/' },
         { ruta: '/guias/' },
         ...cortas,
+        { ruta: '/noticias/' },
+        { ruta: '/noticias/precios-de-la-semana/' },
+        ...notas,
         { ruta: '/facturacion/', cambio: ultima },
         ...guias,
         { ruta: '/marcas/' },

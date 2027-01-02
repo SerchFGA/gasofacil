@@ -1,0 +1,199 @@
+---
+// Una nota (T-022, RF-021). El texto y sus fuentes viven en src/content/noticias/. Las cifras son las del
+// documento oficial en su fecha: una nota vieja no se reescribe, se corrige o se publica otra.
+import { getCollection } from 'astro:content';
+import Datos from '../../layouts/Datos.astro';
+import parametros from '../../../config/parametros.json';
+import { cachear } from '../../lib/datos/entorno';
+import { ordenarNoticias } from '../../lib/noticias';
+import { fechaLarga } from '../../lib/presentacion';
+import { noticiaLd } from '../../lib/seo/jsonld';
+
+export const prerender = false;
+
+const notas = ordenarNoticias(await getCollection('noticias'));
+const nota = notas.find((n) => n.id === Astro.params.nota);
+if (!nota) return Astro.rewrite('/404');
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+cachear(Astro, []);
+
+const d = nota.data;
+const ruta = `/noticias/${nota.id}/`;
+const sitio = String(Astro.site ?? 'https://gasofacil.mx');
+const otras = notas.filter((n) => n.id !== nota.id).slice(0, 4);
+---
+
+<Datos
+  titulo={`${d.titulo_seo} | gasofacil`}
+  descripcion={d.descripcion}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Noticias', ruta: '/noticias/' },
+    { nombre: d.titulo, ruta },
+  ]}
+  ld={[
+    noticiaLd({
+      sitio,
+      ruta,
+      titulo: d.titulo,
+      publicada: d.publicada,
+      cambiada: d.verificado_el,
+    }),
+  ]}
+>
+  <article class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">{d.titulo}</h1>
+      <p class="respuesta">{d.respuesta}</p>
+      <p class="fecha">
+        Publicada el <time datetime={d.publicada}>{fechaLarga(d.publicada)}</time>.
+      </p>
+    </section>
+
+    {d.tabla && (
+      <section class="tarjeta" aria-labelledby="tabla">
+        <h2 id="tabla">{d.tabla.titulo}</h2>
+        <table aria-labelledby="tabla">
+          <thead>
+            <tr>
+              {d.tabla.columnas.map((c) => (
+                <th scope="col">{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {d.tabla.filas.map(([nombre, ...cifras]) => (
+              <tr>
+                <th scope="row">{nombre}</th>
+                {cifras.map((c) => (
+                  <td class="precio">{c}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )}
+
+    {d.secciones.map((s, i) => (
+      <section class="tarjeta" aria-labelledby={`s${i}`}>
+        <h2 id={`s${i}`}>{s.titulo}</h2>
+        {s.lista.length > 0 && (
+          <ul>
+            {s.lista.map((l) => (
+              <li>{l}</li>
+            ))}
+          </ul>
+        )}
+        {s.parrafos.map((p) => (
+          <p>{p}</p>
+        ))}
+      </section>
+    ))}
+
+    <ul class="enlaces">
+      {d.enlaces.map((e) => (
+        <li>
+          <a href={e.ruta}>{e.texto}</a>
+        </li>
+      ))}
+    </ul>
+
+    <section aria-labelledby="fuentes">
+      <h2 id="fuentes">De dónde sale</h2>
+      <p>Revisado el {fechaLarga(d.verificado_el)}.</p>
+      <ul class="enlaces">
+        {d.fuentes.map((f) => (
+          <li>
+            <a href={f.url} rel="noopener">
+              {f.nombre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <nav aria-labelledby="otras">
+      <h2 id="otras">Otras noticias</h2>
+      <ul class="enlaces">
+        {otras.map((n) => (
+          <li>
+            <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
+          </li>
+        ))}
+        <li>
+          <a href="/noticias/">Ver todas</a>
+        </li>
+      </ul>
+    </nav>
+  </article>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .respuesta {
+    margin-top: var(--espacio-3);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .fecha {
+    margin-top: var(--espacio-3);
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .tarjeta {
+    display: grid;
+    gap: var(--espacio-3);
+    padding: var(--espacio-4);
+  }
+  .tarjeta ul {
+    margin: 0;
+    padding-left: var(--espacio-5);
+  }
+  .tarjeta li + li {
+    margin-top: var(--espacio-2);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: var(--espacio-3) 0 var(--espacio-3) var(--espacio-3);
+    border-top: 1px solid var(--color-borde);
+    text-align: right;
+    vertical-align: bottom;
+  }
+  thead th {
+    border-top: 0;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .enlaces {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .enlaces a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    padding: var(--espacio-2) 0;
+    font-weight: 700;
+  }
+</style>

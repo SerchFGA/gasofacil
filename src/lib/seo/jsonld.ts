@@ -147,6 +147,22 @@ export function articuloLd(d: { sitio: string; ruta: string; titulo: string; fec
   };
 }
 
+/** Una nota con fecha (RF-021): `cambiada` es la última vez que se revisó contra su fuente. */
+export function noticiaLd(d: {
+  sitio: string;
+  ruta: string;
+  titulo: string;
+  publicada: string;
+  cambiada: string;
+}): Ld {
+  return {
+    ...articuloLd({ ...d, fecha: d.cambiada }),
+    '@type': 'NewsArticle',
+    datePublished: d.publicada,
+    image: [abs(d.sitio, '/compartir.png')],
+  };
+}
+
 export function calculadoraLd(
   sitio: string,
   name = 'Calculadora para llenar el tanque',

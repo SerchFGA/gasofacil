@@ -18,6 +18,13 @@ const HERRAMIENTAS: Lugares['paginas'] = [
     '/calculadora/viaje/',
     'viaje costo casetas caseta peaje kilometros carretera ruta',
   ],
+  ['Noticias', 'Impuesto, tope y casetas', '/noticias/', 'noticias noticia blog'],
+  [
+    'Precios de la semana',
+    'Cuánto subió o bajó',
+    '/noticias/precios-de-la-semana/',
+    'semana subio bajo cambio precios',
+  ],
   ['Casetas por ruta', 'Las rutas más buscadas', '/rutas/', 'casetas rutas carretera'],
   ['Precios por marca', 'Todas las marcas', '/marcas/', 'marcas marca precios'],
   ['Calculadora', 'Llenar el tanque', '/calculadora/', 'calculadora calcular tanque litros'],
@@ -37,6 +44,7 @@ export const GET: APIRoute = async (contexto) => {
   const [estados, municipios] = await Promise.all([leerEntidades(db), leerLugares(db)]);
   const guias = await getCollection('facturacion');
   const cortas = await getCollection('guias');
+  const notas = await getCollection('noticias');
   const paginas: Lugares['paginas'] = [
     ...MARCAS.map((m): Lugares['paginas'][number] => [
       m.nombre,
@@ -55,6 +63,12 @@ export const GET: APIRoute = async (contexto) => {
       'Guía',
       `/guias/${g.id}/`,
       g.data.titulo,
+    ]),
+    ...notas.map((n): Lugares['paginas'][number] => [
+      n.data.titulo,
+      'Noticia',
+      `/noticias/${n.id}/`,
+      n.data.titulo,
     ]),
     ...HERRAMIENTAS,
   ];
