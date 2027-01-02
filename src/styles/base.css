@@ -127,6 +127,36 @@ h2 {
     padding: var(--espacio-8);
   }
 }
+/* Portada de una nota o una guía: el dibujo va dentro del filete, arriba en el celular y al lado en ancho. */
+.placa.portada {
+  display: grid;
+  gap: var(--espacio-5);
+  padding-top: 7px;
+  overflow: hidden;
+}
+.placa.portada > .escena {
+  width: calc(100% + 2 * (var(--espacio-5) - 7px));
+  height: auto;
+  margin-inline: calc(7px - var(--espacio-5));
+  border-radius: calc(var(--radio-placa) - 7px) calc(var(--radio-placa) - 7px) 0 0;
+  aspect-ratio: 5 / 2;
+}
+@media (min-width: 40rem) {
+  .placa.portada {
+    grid-template-columns: 1fr 42%;
+    gap: var(--espacio-6);
+    align-items: center;
+    padding: var(--espacio-6);
+  }
+  /* Enmarcado y con su proporción: a todo el alto se recortaba el tema por los lados. */
+  .placa.portada > .escena {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    border-radius: var(--radio);
+    aspect-ratio: 16 / 10;
+  }
+}
 
 .tarjeta {
   padding: var(--espacio-4);

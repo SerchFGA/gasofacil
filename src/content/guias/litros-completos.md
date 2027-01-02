@@ -5,6 +5,7 @@ descripcion: 'Qué mirar en la bomba antes y después de cargar, cuánto puede v
 orden: 2
 dato: litro
 respuesta: 'Mira que la bomba empiece en ceros, busca el holograma y pide tu ticket.'
+tema: litros
 secciones:
   - titulo: 'Qué revisar al cargar'
     lista:

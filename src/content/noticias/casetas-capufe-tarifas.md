@@ -5,6 +5,7 @@ descripcion: 'Cuánto paga un automóvil en siete autopistas de CAPUFE, según s
 publicada: '2027-01-01'
 orden: 2
 respuesta: 'Con la lista del 30 de noviembre de 2026, ir en automóvil de México a Puebla cuesta $235 de casetas; de México a Cuernavaca, $159.'
+tema: casetas
 tabla:
   titulo: 'Tarifa para automóvil, con IVA'
   columnas: ['Autopista completa', 'Automóvil']

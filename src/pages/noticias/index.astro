@@ -1,11 +1,12 @@
 ---
 // Índice de noticias (T-022, RF-021): la semana en precios y las notas, de la más nueva a la más vieja.
 import { getCollection } from 'astro:content';
+import Escena from '../../components/ui/Escena.astro';
+import Notas from '../../components/ui/Notas.astro';
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
 import { cachear } from '../../lib/datos/entorno';
 import { ordenarNoticias } from '../../lib/noticias';
-import { fechaLarga } from '../../lib/presentacion';
 import { DESCRIPCION_NOTICIAS, TITULO_NOTICIAS } from '../../lib/seo/textos';
 
 export const prerender = false;
@@ -26,28 +27,31 @@ const notas = ordenarNoticias(await getCollection('noticias'));
   ]}
 >
   <div class="pagina">
-    <section class="placa" aria-labelledby="titulo">
-      <h1 id="titulo">Noticias de la gasolina</h1>
-      <p>Qué cambió, cuánto te cuesta y el documento oficial donde se publicó.</p>
-      <p class="acciones">
-        <a class="boton principal" href="/noticias/precios-de-la-semana/">
-          Precios de esta semana
-        </a>
-      </p>
+    <section class="placa portada" aria-labelledby="titulo">
+      <Escena tema="semana" hora="amanecer" />
+      <div>
+        <h1 id="titulo">Noticias de la gasolina</h1>
+        <p>Qué cambió, cuánto te cuesta y el documento oficial donde se publicó.</p>
+        <p class="acciones">
+          <a class="boton principal" href="/noticias/precios-de-la-semana/">
+            Precios de esta semana
+          </a>
+        </p>
+      </div>
     </section>
-    <ul data-noticias>
-      {notas.map((n) => (
-        <li class="tarjeta">
-          <h2>
-            <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
-          </h2>
-          <p>{n.data.respuesta}</p>
-          <p class="nota">
-            <time datetime={n.data.publicada}>{fechaLarga(n.data.publicada)}</time>
-          </p>
-        </li>
-      ))}
-    </ul>
+    <Notas
+      hora="amanecer"
+      nivel={2}
+      destacar
+      data-noticias
+      notas={notas.map((n) => ({
+        titulo: n.data.titulo,
+        ruta: `/noticias/${n.id}/`,
+        tema: n.data.tema,
+        texto: n.data.respuesta,
+        fecha: n.data.publicada,
+      }))}
+    />
   </div>
 </Datos>
 
@@ -55,7 +59,7 @@ const notas = ordenarNoticias(await getCollection('noticias'));
   .pagina {
     display: grid;
     gap: var(--espacio-4);
-    max-width: 44rem;
+    max-width: 60rem;
   }
   p {
     margin: 0;
@@ -66,29 +70,5 @@ const notas = ordenarNoticias(await getCollection('noticias'));
   }
   .acciones {
     display: flex;
-  }
-  ul {
-    display: grid;
-    gap: var(--espacio-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  li {
-    display: grid;
-    gap: var(--espacio-2);
-    padding: var(--espacio-4);
-  }
-  h2 {
-    font-size: 1.125rem;
-  }
-  h2 a {
-    display: flex;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
-  }
-  .nota {
-    color: var(--color-texto-suave);
-    font-size: var(--texto-menor);
   }
 </style>

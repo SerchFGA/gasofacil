@@ -5,6 +5,7 @@ descripcion: 'Dónde consultar las gasolineras que aceptan Ticket Car de Edenred
 orden: 5
 dato: tanque
 respuesta: 'Depende de tu tarjeta: cada empresa de vales tiene su propia red. Consulta la suya antes de cargar.'
+tema: vales
 secciones:
   - titulo: 'Ticket Car, de Edenred'
     parrafos:

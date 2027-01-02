@@ -48,6 +48,24 @@
   --color-mapa-5: #0b3f86;
   --color-mapa-sin: #dfe4ec;
 
+  /* Ilustraciones de noticias (amanecer) y guías (día): `Escena.astro`. Iguales en claro y oscuro, como una
+     foto. Sus colores no salen de ahí: no son para texto, botones ni precios. */
+  --escena-amanecer-1: #f28a4b;
+  --escena-amanecer-2: #fbb868;
+  --escena-amanecer-sol: #fff1cf;
+  --escena-amanecer-3: #a8475a;
+  --escena-amanecer-4: #6a3153;
+  --escena-dia-1: #8fd0ee;
+  --escena-dia-2: #c9eaf5;
+  --escena-dia-sol: #ffe28a;
+  --escena-dia-3: #5c93a8;
+  --escena-dia-4: #5fa86b;
+  --escena-agave: #2c6e63;
+  --escena-asfalto: #232c3d;
+  --escena-amarillo: #ffcb3d;
+  --escena-gris: #a9b4c4;
+  --escena-blanco: #ffffff;
+
   --espacio-1: 0.25rem;
   --espacio-2: 0.5rem;
   --espacio-3: 0.75rem;
