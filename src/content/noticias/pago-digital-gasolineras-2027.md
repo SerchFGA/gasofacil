@@ -1,5 +1,5 @@
 ---
-titulo: '¿Ya no aceptarán efectivo en las gasolineras? Qué dice el acuerdo de 2027'
+titulo: '¿Ya no aceptarán efectivo en las gasolineras? Qué dice el acuerdo'
 titulo_seo: 'Gasolineras sin efectivo en 2027: qué cambia'
 descripcion: 'Las gasolineras deben aceptar pago digital en todas sus islas en el primer semestre de 2027. Después abrirán islas sin efectivo.'
 publicada: '2027-01-02'
