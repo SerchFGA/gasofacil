@@ -1,5 +1,5 @@
 ---
-// Accesos del inicio a la calculadora, las guías de facturación y los favoritos. El pictograma
+// Accesos del inicio a las calculadoras, las guías de facturación y los favoritos. El pictograma
 // imita las señales de servicios de la carretera: cuadro azul con filete blanco. Todo el recuadro
 // es el enlace.
 interface Props {
@@ -7,7 +7,7 @@ interface Props {
     titulo: string;
     detalle: string;
     ruta: string;
-    icono: 'tanque' | 'factura' | 'estrella';
+    icono: 'viaje' | 'tanque' | 'factura' | 'estrella';
   }[];
 }
 const { accesos } = Astro.props;
@@ -29,6 +29,12 @@ const { accesos } = Astro.props;
               />
               <path class="lleno" d="M17.5 23.5h7V32h-7z" />
               <path class="trazo" d="M17.5 17h7" />
+            </>
+          ) : a.icono === 'viaje' ? (
+            <>
+              {/* Carretera que se aleja. */}
+              <path class="trazo" d="M12.5 36.5 19.5 12M35.5 36.5 28.5 12" />
+              <path class="trazo" d="M24 13.5v3M24 22v4M24 31.5v5" />
             </>
           ) : a.icono === 'estrella' ? (
             <path
@@ -81,12 +87,6 @@ const { accesos } = Astro.props;
   }
   li:active {
     transform: scale(0.98);
-  }
-  /* Con tres, el último ocupa el renglón completo. */
-  li:nth-child(3):last-child {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
   }
   svg {
     display: block;

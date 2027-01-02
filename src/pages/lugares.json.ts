@@ -14,9 +14,9 @@ const HERRAMIENTAS: Lugares['paginas'] = [
   ['Cerca de mí', 'Mapa y lista', '/cerca/', 'cerca de mi cercanas'],
   [
     'Costo de un viaje',
-    'Gasolina por kilómetros',
+    'Gasolina y casetas',
     '/calculadora/viaje/',
-    'viaje costo casetas kilometros carretera',
+    'viaje costo casetas caseta peaje kilometros carretera ruta',
   ],
   ['Calculadora', 'Llenar el tanque', '/calculadora/', 'calculadora calcular tanque litros'],
   [

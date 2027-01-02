@@ -170,7 +170,7 @@ export const descripcionPrecio2027 = (centavos: number | undefined, fecha: strin
     ? `La regular promedia ${pesos(centavos)} al ${fechaLarga(fecha)}. Cuánto sube el impuesto en 2027, hasta cuándo sigue el tope y cómo va el precio cada día.`
     : 'Cuánto sube el impuesto a la gasolina y al diésel en 2027, hasta cuándo sigue el tope y cómo va el precio promedio cada día.';
 
-export const TITULO_VIAJE = `¿Cuánto gasto de gasolina en un viaje? Calculadora${MARCA}`;
+export const TITULO_VIAJE = `Costo de un viaje: gasolina y casetas${MARCA}`;
 
 export const DESCRIPCION_VIAJE =
   'Elige de dónde sales y a dónde vas: kilómetros, casetas y cuánto gastas de gasolina con el precio promedio de hoy. O escribe tus kilómetros.';

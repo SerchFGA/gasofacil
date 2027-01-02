@@ -260,7 +260,7 @@ h2 {
 .opciones :is(a, button):hover {
   background: var(--color-borde);
 }
-.opciones :is([aria-current='true'], [aria-pressed='true']) {
+.opciones :is([aria-current], [aria-pressed='true']) {
   background: var(--color-elegido);
   color: var(--color-marca);
   font-weight: 800;

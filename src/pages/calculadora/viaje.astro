@@ -3,6 +3,7 @@
 // zona. Los kilómetros y las casetas se escriben, o salen de la tabla de rutas entre ciudades. La tabla
 // se pide completa: ni lo que se escribe ni las ciudades que se eligen salen del teléfono.
 import Datos from '../../layouts/Datos.astro';
+import Calculadoras from '../../components/ui/Calculadoras.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import parametros from '../../../config/parametros.json';
 import { CIUDADES } from '../../lib/casetas/ciudades';
@@ -57,14 +58,15 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
   ld={[
     calculadoraLd(
       String(Astro.site ?? 'https://gasofacil.mx'),
-      'Calculadora de gasolina para un viaje',
+      'Calculadora de gasolina y casetas para un viaje',
       '/calculadora/viaje/',
     ),
   ]}
 >
   <div class="pagina" data-viaje>
+    <Calculadoras />
     <section class="placa" aria-labelledby="titulo">
-      <h1 id="titulo">¿Cuánta gasolina gasta tu viaje?</h1>
+      <h1 id="titulo">¿Cuánto cuesta tu viaje?</h1>
       <p class="precio total" data-total>
         {inicial ? pesos(inicial.total) : 'Sin dato'}
       </p>

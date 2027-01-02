@@ -52,10 +52,12 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
   await page.goto('/');
   const accesos = page.getByRole('navigation', { name: 'Herramientas' });
   await expect(accesos.getByRole('link')).toHaveText([
+    'Costo de mi viaje',
     'Calcular mi tanque',
     'Facturar mi carga',
     'Mis gasolineras',
   ]);
+  await expect(accesos).toContainText('Gasolina y casetas entre 118 ciudades');
   await expect(accesos).toContainText('40 litros de regular al promedio nacional: $956.00');
   const y = async (l: Locator) => (await l.boundingBox())!.y;
   const placa = (await page.locator('.placa').boundingBox())!;
@@ -70,7 +72,7 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
     .locator('li')
     .first()
     .click({ position: { x: 20, y: 20 } });
-  await expect(page).toHaveURL('/calculadora/');
+  await expect(page).toHaveURL('/calculadora/viaje/');
 });
 
 test('cada combustible lleva el color de su bomba, el mismo en inicio, municipio y ficha', async ({

@@ -26,16 +26,22 @@ const {
   sinReferrer = false,
 } = Astro.props;
 const sitio = String(Astro.site ?? 'https://gasofacil.mx');
-// Nombres cortos: los cinco caben en un celular de 360 px sin deslizar.
+// Nombres cortos: seis caben en un celular de 320 px sin deslizar. «Marcas» sale si hay ancho.
 const MENU = [
   { nombre: 'Cerca', ruta: '/cerca/' },
-  { nombre: 'Calculadora', ruta: '/calculadora/' },
+  { nombre: 'Viaje', ruta: '/calculadora/viaje/' },
+  { nombre: 'Tanque', ruta: '/calculadora/' },
   { nombre: 'Facturar', ruta: '/facturacion/' },
-  { nombre: 'Marcas', ruta: '/marcas/' },
+  { nombre: 'Marcas', ruta: '/marcas/', ancho: true },
+  { nombre: 'Guías', ruta: '/guias/' },
   { nombre: 'Guardadas', ruta: '/favoritos/' },
 ];
+// Una ruta puede colgar de otra (el viaje, de la calculadora): se marca solo la más precisa.
+const abierta = MENU.map((m) => m.ruta)
+  .filter((r) => Astro.url.pathname.startsWith(r))
+  .sort((a, b) => b.length - a.length)[0];
 const actual = (ruta: string) =>
-  Astro.url.pathname === ruta ? 'page' : Astro.url.pathname.startsWith(ruta) ? 'true' : undefined;
+  ruta !== abierta ? undefined : Astro.url.pathname === ruta ? 'page' : 'true';
 const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
 ---
 
@@ -58,7 +64,7 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
   <nav class="menu" aria-label="Principal">
     <ul>
       {MENU.map((m) => (
-        <li>
+        <li class:list={{ ancho: m.ancho }}>
           <a href={m.ruta} aria-current={actual(m.ruta)}>
             {m.nombre}
           </a>
@@ -74,11 +80,11 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     <nav aria-label="Más de gasofacil">
       <a href="/cerca/">Cerca de mí</a>
       <a href="/favoritos/">Mis gasolineras</a>
-      <a href="/calculadora/">Calculadora</a>
+      <a href="/calculadora/viaje/">Costo de un viaje y casetas</a>
+      <a href="/calculadora/">Llenar el tanque</a>
       <a href="/facturacion/">Facturar gasolina</a>
       <a href="/marcas/">Precios por marca</a>
       <a href="/precio-gasolina-2027/">Precio en 2027</a>
-      <a href="/calculadora/viaje/">Costo de un viaje</a>
       <a href="/guias/">Guías</a>
       <a href="/fuentes/">De dónde salen los precios</a>
       <a href="/privacidad/">Privacidad</a>
@@ -191,7 +197,12 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
     max-width: 44rem;
     margin: 0;
   }
-  /* A 320 px los cinco siguen a la vista: lo que queda fuera de una fila que se desliza no se ve. */
+  @media (max-width: 39.99rem) {
+    .menu .ancho {
+      display: none;
+    }
+  }
+  /* A 320 px los seis siguen a la vista: lo que queda fuera de una fila que se desliza no se ve. */
   @media (max-width: 22rem) {
     .menu a {
       padding: 0 3px;

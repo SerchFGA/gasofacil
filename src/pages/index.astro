@@ -10,6 +10,7 @@ import Instalar from '../components/ui/Instalar.astro';
 import MapaPrecios from '../components/ui/MapaPrecios.astro';
 import Tendencia from '../components/ui/Tendencia.astro';
 import parametros from '../../config/parametros.json';
+import { CIUDADES } from '../lib/casetas/ciudades';
 import {
   leerEntidades,
   leerFechaDato,
@@ -51,7 +52,14 @@ const conteo = new Intl.ListFormat('es-MX').format(
 const estados = entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }));
 const litros = parametros.LITROS_TANQUE_REFERENCIA;
 const marcas = (await getCollection('facturacion')).length;
+const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
 const accesos = [
+  {
+    titulo: 'Costo de mi viaje',
+    detalle: `Gasolina y casetas entre ${CIUDADES.length} ciudades`,
+    ruta: '/calculadora/viaje/',
+    icono: 'viaje' as const,
+  },
   {
     titulo: 'Calcular mi tanque',
     detalle:
@@ -149,6 +157,20 @@ const ld = [
       <MapaPrecios estados={estados} />
     </div>
   </div>
+
+  <section class="guias" aria-labelledby="titulo-guias">
+    <h2 id="titulo-guias">Guías para cargar gasolina</h2>
+    <ul>
+      {guias.slice(0, 3).map((g) => (
+        <li class="tarjeta">
+          <a href={`/guias/${g.id}/`}>{g.data.titulo}</a>
+        </li>
+      ))}
+    </ul>
+    <p class="ano">
+      <a href="/guias/">Ver todas las guías</a>
+    </p>
+  </section>
 
   <section
     class="estados"
@@ -352,6 +374,9 @@ const ld = [
     font-size: clamp(1.25rem, 1rem + 1.3vw, 1.75rem);
     line-height: 1.2;
   }
+  .guias {
+    margin-top: var(--espacio-8);
+  }
   .estados {
     margin-top: var(--espacio-8);
     scroll-margin-top: var(--espacio-4);
@@ -363,7 +388,7 @@ const ld = [
     justify-content: space-between;
     gap: var(--espacio-3);
   }
-  .estados ul {
+  :is(.estados, .guias) ul {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
     gap: var(--espacio-2);
@@ -371,7 +396,7 @@ const ld = [
     padding: 0;
     list-style: none;
   }
-  .estados li {
+  :is(.estados, .guias) li {
     position: relative;
     display: flex;
     align-items: center;
@@ -382,28 +407,28 @@ const ld = [
     box-shadow: none;
     transition: border-color 0.15s;
   }
-  .estados li:hover {
+  :is(.estados, .guias) li:hover {
     border-color: var(--color-marca);
   }
-  .estados li:active {
+  :is(.estados, .guias) li:active {
     background: var(--color-hundido);
   }
-  .estados li a {
+  :is(.estados, .guias) li a {
     color: var(--color-texto);
     font-weight: 700;
     line-height: 1.25;
     text-decoration: none;
   }
-  .estados li a::after {
+  :is(.estados, .guias) li a::after {
     position: absolute;
     inset: 0;
     border-radius: var(--radio);
     content: '';
   }
-  .estados li a:focus-visible {
+  :is(.estados, .guias) li a:focus-visible {
     outline: none;
   }
-  .estados li a:focus-visible::after {
+  :is(.estados, .guias) li a:focus-visible::after {
     outline: 3px solid var(--color-marca);
   }
   .estados[data-producto='regular'] .precio:not([data-de='regular']),

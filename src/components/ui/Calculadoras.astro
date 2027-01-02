@@ -1,0 +1,25 @@
+---
+// Pestañas entre las dos calculadoras. Van arriba de la placa: dentro del texto nadie las veía.
+const CALCULADORAS = [
+  { nombre: 'Llenar el tanque', ruta: '/calculadora/' },
+  { nombre: 'Viaje y casetas', ruta: '/calculadora/viaje/' },
+];
+---
+
+<nav aria-label="Calculadoras">
+  <ul class="opciones">
+    {CALCULADORAS.map((c) => (
+      <li>
+        <a href={c.ruta} aria-current={Astro.url.pathname === c.ruta ? 'page' : undefined}>
+          {c.nombre}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  a {
+    padding: 0 var(--espacio-1);
+  }
+</style>
