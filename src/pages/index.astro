@@ -167,8 +167,9 @@ const ld = [
         </li>
       ))}
     </ul>
-    <p class="ano">
+    <p class="ano mas">
       <a href="/guias/">Ver todas las guías</a>
+      <a href="/marcas/">Comparar precios por marca</a>
     </p>
   </section>
 
@@ -373,6 +374,11 @@ const ld = [
     padding: var(--espacio-3) var(--espacio-1);
     font-size: clamp(1.25rem, 1rem + 1.3vw, 1.75rem);
     line-height: 1.2;
+  }
+  .mas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--espacio-5);
   }
   .guias {
     margin-top: var(--espacio-8);

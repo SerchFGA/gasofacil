@@ -9,7 +9,9 @@ test('el menú está en todas las páginas, dice dónde estás y cabe desde 320 
   page,
 }) => {
   const rutas = ['/', '/calculadora/', '/calculadora/viaje/', '/facturacion/g500/', FICHA];
-  for (const [ruta, width] of rutas.flatMap((r) => [[r, 320] as const, [r, 360] as const])) {
+  for (const [ruta, width] of rutas.flatMap((r) =>
+    [320, 353, 360, 377].map((w) => [r, w] as const),
+  )) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(ruta);
     const menu = page.getByRole('navigation', { name: 'Principal' });
@@ -54,6 +56,10 @@ test('el buscador entiende municipio con estado, un error y una marca', async ({
   await campo.fill('');
   await campo.fill('tijuna');
   await expect(primera).toHaveAccessibleName('Tijuana Baja California');
+  await campo.fill('g500');
+  await expect(primera).toHaveAccessibleName('G500 Precios por marca');
+  await campo.fill('marcas');
+  await expect(primera).toHaveAccessibleName('Precios por marca Todas las marcas');
   await campo.fill('g500');
   await expect(primera).toHaveAccessibleName('G500 Precios por marca');
   await campo.press('Enter');

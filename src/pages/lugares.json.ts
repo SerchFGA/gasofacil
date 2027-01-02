@@ -18,6 +18,7 @@ const HERRAMIENTAS: Lugares['paginas'] = [
     '/calculadora/viaje/',
     'viaje costo casetas caseta peaje kilometros carretera ruta',
   ],
+  ['Precios por marca', 'Todas las marcas', '/marcas/', 'marcas marca precios'],
   ['Calculadora', 'Llenar el tanque', '/calculadora/', 'calculadora calcular tanque litros'],
   [
     'Precio en 2027',

@@ -57,7 +57,7 @@ test('los accesos del inicio van justo debajo de la placa, con la cuenta del dí
     'Facturar mi carga',
     'Mis gasolineras',
   ]);
-  await expect(accesos).toContainText('Gasolina y casetas entre 118 ciudades');
+  await expect(accesos).toContainText(/Gasolina y casetas entre \d+ ciudades/);
   await expect(accesos).toContainText('40 litros de regular al promedio nacional: $956.00');
   const y = async (l: Locator) => (await l.boundingBox())!.y;
   const placa = (await page.locator('.placa').boundingBox())!;

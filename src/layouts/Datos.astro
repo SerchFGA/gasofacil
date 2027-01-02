@@ -202,8 +202,8 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
       display: none;
     }
   }
-  /* A 320 px los seis siguen a la vista: lo que queda fuera de una fila que se desliza no se ve. */
-  @media (max-width: 22rem) {
+  /* En un celular angosto los seis siguen a la vista: lo que queda fuera de una fila que se desliza no se ve. */
+  @media (max-width: 23.5rem) {
     .menu a {
       padding: 0 3px;
       font-size: 0.8125rem;

@@ -101,7 +101,11 @@ test('las guías y el viaje se encuentran desde el inicio y entre las calculador
 }) => {
   await page.goto('/');
   const guias = page.getByRole('region', { name: 'Guías para cargar gasolina' });
-  await expect(guias.getByRole('link')).toHaveCount(4);
+  await expect(guias.getByRole('link')).toHaveCount(5);
+  await expect(guias.getByRole('link', { name: 'Comparar precios por marca' })).toHaveAttribute(
+    'href',
+    '/marcas/',
+  );
   await guias.getByRole('link', { name: 'Ver todas las guías' }).click();
   await expect(page).toHaveURL('/guias/');
   await page.goto('/calculadora/');
