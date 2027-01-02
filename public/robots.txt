@@ -1,4 +1,11 @@
 User-agent: *
 Disallow: /api/
 
+# Las direcciones con parámetros repiten la página o redirigen a ella: sin provecho para estos
+# rastreadores. Los buscadores van en el grupo de arriba, porque deben ver el noindex.
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /api/
+Disallow: /*?
+
 Sitemap: https://gasofacil.mx/sitemap.xml
