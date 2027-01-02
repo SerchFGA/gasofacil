@@ -29,7 +29,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
 // Nombres cortos: seis caben en un celular de 320 px sin deslizar. «Marcas» sale si hay ancho.
 const MENU = [
   { nombre: 'Cerca', ruta: '/cerca/' },
-  { nombre: 'Viaje', ruta: '/calculadora/viaje/' },
+  { nombre: 'Viaje', ruta: '/calculadora/viaje/', incluye: '/rutas/' },
   { nombre: 'Tanque', ruta: '/calculadora/' },
   { nombre: 'Facturar', ruta: '/facturacion/' },
   { nombre: 'Marcas', ruta: '/marcas/', ancho: true },
@@ -37,8 +37,10 @@ const MENU = [
   { nombre: 'Guardadas', ruta: '/favoritos/' },
 ];
 // Una ruta puede colgar de otra (el viaje, de la calculadora): se marca solo la más precisa.
-const abierta = MENU.map((m) => m.ruta)
-  .filter((r) => Astro.url.pathname.startsWith(r))
+const abierta = MENU.filter((m) =>
+  [m.ruta, m.incluye].some((r) => r && Astro.url.pathname.startsWith(r)),
+)
+  .map((m) => m.ruta)
   .sort((a, b) => b.length - a.length)[0];
 const actual = (ruta: string) =>
   ruta !== abierta ? undefined : Astro.url.pathname === ruta ? 'page' : 'true';
@@ -81,6 +83,7 @@ const bloques = [...ld, ...(migas.length > 1 ? [migasLd(sitio, migas)] : [])];
       <a href="/cerca/">Cerca de mí</a>
       <a href="/favoritos/">Mis gasolineras</a>
       <a href="/calculadora/viaje/">Costo de un viaje y casetas</a>
+      <a href="/rutas/">Casetas por ruta</a>
       <a href="/calculadora/">Llenar el tanque</a>
       <a href="/facturacion/">Facturar gasolina</a>
       <a href="/marcas/">Precios por marca</a>

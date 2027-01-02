@@ -1,0 +1,1725 @@
+{
+ "acapulco_ciudad-de-mexico": {
+  "minutos": 242,
+  "pasa": [
+   "chilpancingo",
+   "cuernavaca"
+  ],
+  "casetas": [
+   [
+    "Las Cruces (Maxitúnel)",
+    195,
+    2026,
+    364.1,
+    368.9
+   ],
+   [
+    "La Venta",
+    171,
+    2026,
+    364.8,
+    368
+   ],
+   [
+    "Palo Blanco",
+    190,
+    2026,
+    372,
+    357.1
+   ],
+   [
+    "Paso Morelos",
+    209,
+    2026,
+    377.2,
+    339.2
+   ],
+   [
+    "Ing. Francisco Velasco Durán",
+    100,
+    2026,
+    375.9,
+    328.9
+   ],
+   [
+    "Tlalpan",
+    156,
+    2026,
+    378.7,
+    316.8
+   ]
+  ]
+ },
+ "cancun_ciudad-de-mexico": {
+  "minutos": 1073,
+  "pasa": [
+   "valladolid",
+   "merida",
+   "campeche",
+   "ciudad-del-carmen",
+   "cardenas",
+   "cordoba",
+   "orizaba",
+   "puebla"
+  ],
+  "casetas": [
+   [
+    "Tintal",
+    427,
+    2026,
+    625.4,
+    279.5
+   ],
+   [
+    "Mérida a Cancún",
+    248,
+    2026,
+    601.2,
+    283.4
+   ],
+   [
+    "Seybaplaya",
+    99,
+    2026,
+    557.2,
+    307.9
+   ],
+   [
+    "La Unidad",
+    102,
+    2026,
+    539.9,
+    326.9
+   ],
+   [
+    "Puente Zacatal",
+    114,
+    2026,
+    532.2,
+    330.7
+   ],
+   [
+    "Nacajuca Remota",
+    77,
+    2026,
+    509.7,
+    342.6
+   ],
+   [
+    "Sánchez Magallanes",
+    106,
+    2026,
+    491.1,
+    343.7
+   ],
+   [
+    "Puente Ing. Antonio Dovalí Jaime",
+    22,
+    2023,
+    478.8,
+    344
+   ],
+   [
+    "Acayucan",
+    270,
+    2026,
+    467.4,
+    346.3
+   ],
+   [
+    "Cosamaloapan",
+    290,
+    2026,
+    448.7,
+    336.9
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.3,
+    325.7
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.3,
+    321
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.8,
+    316.8
+   ],
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ]
+  ]
+ },
+ "cancun_merida": {
+  "minutos": 213,
+  "pasa": [
+   "valladolid"
+  ],
+  "casetas": [
+   [
+    "Tintal",
+    427,
+    2026,
+    625.4,
+    279.5
+   ],
+   [
+    "Mérida a Cancún",
+    248,
+    2026,
+    601.2,
+    283.4
+   ]
+  ]
+ },
+ "ciudad-de-mexico_acapulco": {
+  "minutos": 243,
+  "pasa": [
+   "tepoztlan",
+   "cuernavaca",
+   "chilpancingo"
+  ],
+  "casetas": [
+   [
+    "Tlalpan",
+    156,
+    2026,
+    378.6,
+    316.7
+   ],
+   [
+    "Ing. Francisco Velasco Durán",
+    100,
+    2026,
+    376,
+    328.8
+   ],
+   [
+    "Paso Morelos",
+    209,
+    2026,
+    377.3,
+    339.2
+   ],
+   [
+    "Palo Blanco",
+    190,
+    2026,
+    371.9,
+    357.1
+   ],
+   [
+    "La Venta",
+    171,
+    2026,
+    365,
+    368
+   ],
+   [
+    "Las Cruces (Maxitúnel)",
+    195,
+    2026,
+    364.1,
+    368.9
+   ]
+  ]
+ },
+ "ciudad-de-mexico_cancun": {
+  "minutos": 1073,
+  "pasa": [
+   "puebla",
+   "orizaba",
+   "cordoba",
+   "cardenas",
+   "villahermosa",
+   "ciudad-del-carmen",
+   "campeche",
+   "merida",
+   "valladolid"
+  ],
+  "casetas": [
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.7,
+    316.7
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.1,
+    321
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.2,
+    325.7
+   ],
+   [
+    "Cosamaloapan",
+    290,
+    2026,
+    448.7,
+    336.9
+   ],
+   [
+    "Acayucan",
+    270,
+    2026,
+    467.4,
+    346.3
+   ],
+   [
+    "Puente Ing. Antonio Dovalí Jaime",
+    22,
+    2023,
+    478.7,
+    344
+   ],
+   [
+    "Sánchez Magallanes",
+    106,
+    2026,
+    491,
+    343.6
+   ],
+   [
+    "Puente Zacatal",
+    114,
+    2026,
+    532.2,
+    330.7
+   ],
+   [
+    "La Unidad",
+    102,
+    2026,
+    539.9,
+    326.9
+   ],
+   [
+    "Seybaplaya",
+    99,
+    2026,
+    557.2,
+    308
+   ],
+   [
+    "Mérida a Cancún",
+    248,
+    2026,
+    601.2,
+    283.4
+   ],
+   [
+    "Tintal",
+    427,
+    2026,
+    625.4,
+    279.5
+   ]
+  ]
+ },
+ "ciudad-de-mexico_cuernavaca": {
+  "minutos": 71,
+  "pasa": [
+   "tepoztlan"
+  ],
+  "casetas": [
+   [
+    "Tlalpan",
+    156,
+    2026,
+    378.6,
+    316.7
+   ]
+  ]
+ },
+ "ciudad-de-mexico_guadalajara": {
+  "minutos": 336,
+  "pasa": [],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Atlacomulco",
+    133,
+    2026,
+    363.8,
+    301.7
+   ],
+   [
+    "Atlacomulco",
+    69,
+    2026,
+    362.1,
+    303.5
+   ],
+   [
+    "Contepec",
+    69,
+    2026,
+    356.8,
+    302.6
+   ],
+   [
+    "Zinapécuaro",
+    200,
+    2026,
+    344.1,
+    302
+   ],
+   [
+    "Panindícuaro",
+    261,
+    2026,
+    323.7,
+    300.4
+   ],
+   [
+    "Ecuandureo",
+    140,
+    2026,
+    314.6,
+    295.8
+   ],
+   [
+    "Ocotlán",
+    275,
+    2026,
+    303,
+    290.7
+   ]
+  ]
+ },
+ "ciudad-de-mexico_leon": {
+  "minutos": 238,
+  "pasa": [
+   "celaya"
+  ],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.5,
+    293.3
+   ],
+   [
+    "Apaseo el Grande",
+    186,
+    2026,
+    348.1,
+    288.3
+   ],
+   [
+    "Cerro Gordo",
+    61,
+    2026,
+    336.8,
+    286.5
+   ],
+   [
+    "Mendoza",
+    69,
+    2026,
+    335.2,
+    284.7
+   ],
+   [
+    "Puerto Interior",
+    105,
+    2026,
+    328.3,
+    277.7
+   ],
+   [
+    "Cuerámaro",
+    38,
+    2026,
+    325.4,
+    275.7
+   ]
+  ]
+ },
+ "ciudad-de-mexico_monterrey": {
+  "minutos": 560,
+  "pasa": [
+   "san-juan-del-rio",
+   "matehuala"
+  ],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.3,
+    293.1
+   ],
+   [
+    "Chichimequillas",
+    65,
+    2026,
+    353.5,
+    283.9
+   ],
+   [
+    "San Nicolás de los Jassos",
+    110,
+    2026,
+    343.3,
+    251.7
+   ],
+   [
+    "Ventura a El Peyote",
+    109,
+    2026,
+    346.9,
+    242.8
+   ],
+   [
+    "Matehuala",
+    45,
+    2026,
+    347.9,
+    216.6
+   ],
+   [
+    "Los Chorros",
+    82,
+    2026,
+    345.3,
+    181.4
+   ],
+   [
+    "La Carbonera",
+    53,
+    2026,
+    342.4,
+    173.8
+   ],
+   [
+    "Periférico",
+    150,
+    2026,
+    348.8,
+    169.6
+   ]
+  ]
+ },
+ "ciudad-de-mexico_morelia": {
+  "minutos": 196,
+  "pasa": [],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Atlacomulco",
+    133,
+    2026,
+    363.8,
+    301.7
+   ],
+   [
+    "Atlacomulco",
+    69,
+    2026,
+    362.1,
+    303.5
+   ],
+   [
+    "Contepec",
+    69,
+    2026,
+    356.8,
+    302.6
+   ],
+   [
+    "Zinapécuaro",
+    200,
+    2026,
+    344.1,
+    302
+   ],
+   [
+    "Aeropuerto",
+    25,
+    2026,
+    339.4,
+    302.3
+   ],
+   [
+    "Morelia",
+    85,
+    2026,
+    337.5,
+    305.6
+   ]
+  ]
+ },
+ "ciudad-de-mexico_oaxaca": {
+  "minutos": 296,
+  "pasa": [
+   "puebla",
+   "tehuacan"
+  ],
+  "casetas": [
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.7,
+    316.7
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.1,
+    321
+   ],
+   [
+    "Tehuacán",
+    58,
+    2026,
+    414.3,
+    333.5
+   ],
+   [
+    "Miahuatlán",
+    42,
+    2026,
+    417.3,
+    338.5
+   ],
+   [
+    "Suchixtlahuaca",
+    99,
+    2026,
+    416.5,
+    350.4
+   ],
+   [
+    "Huitzo",
+    114,
+    2026,
+    425.7,
+    360.3
+   ]
+  ]
+ },
+ "ciudad-de-mexico_pachuca": {
+  "minutos": 72,
+  "pasa": [],
+  "casetas": [
+   [
+    "Ojo de Agua",
+    72,
+    2026,
+    381.2,
+    308.3
+   ]
+  ]
+ },
+ "ciudad-de-mexico_puebla": {
+  "minutos": 97,
+  "pasa": [],
+  "casetas": [
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.7,
+    316.7
+   ]
+  ]
+ },
+ "ciudad-de-mexico_queretaro": {
+  "minutos": 143,
+  "pasa": [
+   "san-juan-del-rio"
+  ],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.3,
+    293.1
+   ]
+  ]
+ },
+ "ciudad-de-mexico_san-luis-potosi": {
+  "minutos": 263,
+  "pasa": [
+   "san-juan-del-rio"
+  ],
+  "casetas": [
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.3,
+    293.1
+   ],
+   [
+    "Chichimequillas",
+    65,
+    2026,
+    353.5,
+    283.9
+   ]
+  ]
+ },
+ "ciudad-de-mexico_veracruz": {
+  "minutos": 252,
+  "pasa": [
+   "puebla",
+   "orizaba",
+   "cordoba"
+  ],
+  "casetas": [
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.7,
+    316.7
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.1,
+    321
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.2,
+    325.7
+   ],
+   [
+    "Paso del Toro",
+    136,
+    2026,
+    440.8,
+    320.3
+   ]
+  ]
+ },
+ "cuernavaca_ciudad-de-mexico": {
+  "minutos": 70,
+  "pasa": [],
+  "casetas": [
+   [
+    "Tlalpan",
+    156,
+    2026,
+    378.7,
+    316.8
+   ]
+  ]
+ },
+ "ensenada_tijuana": {
+  "minutos": 104,
+  "pasa": [],
+  "casetas": [
+   [
+    "Tijuana a Ensenada",
+    53,
+    2026,
+    8.3,
+    20.2
+   ],
+   [
+    "Rosarito",
+    49,
+    2026,
+    1.7,
+    10.1
+   ]
+  ]
+ },
+ "guadalajara_ciudad-de-mexico": {
+  "minutos": 338,
+  "pasa": [],
+  "casetas": [
+   [
+    "Ocotlán",
+    275,
+    2026,
+    303,
+    290.6
+   ],
+   [
+    "Ecuandureo",
+    135,
+    2025,
+    314.6,
+    295.8
+   ],
+   [
+    "Panindícuaro",
+    261,
+    2026,
+    323.7,
+    300.4
+   ],
+   [
+    "Zinapécuaro",
+    200,
+    2026,
+    344.1,
+    302
+   ],
+   [
+    "Contepec",
+    69,
+    2026,
+    356.7,
+    302.6
+   ],
+   [
+    "Atlacomulco",
+    69,
+    2026,
+    361.8,
+    303.4
+   ],
+   [
+    "Querétaro",
+    133,
+    2026,
+    371.5,
+    299.9
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "guadalajara_manzanillo": {
+  "minutos": 211,
+  "pasa": [
+   "ciudad-guzman",
+   "colima"
+  ],
+  "casetas": [
+   [
+    "Acatlán",
+    122,
+    2026,
+    285.4,
+    291.4
+   ],
+   [
+    "Sayula",
+    92,
+    2026,
+    286.4,
+    301.3
+   ],
+   [
+    "San Marcos",
+    213,
+    2026,
+    286.4,
+    313
+   ]
+  ]
+ },
+ "guadalajara_mazatlan": {
+  "minutos": 313,
+  "pasa": [],
+  "casetas": [
+   [
+    "El Arenal",
+    214,
+    2026,
+    283.6,
+    282.3
+   ],
+   [
+    "Plan de Barrancas",
+    320,
+    2026,
+    275.2,
+    278.5
+   ],
+   [
+    "Santa María del Oro",
+    187,
+    2026,
+    262.5,
+    269.9
+   ],
+   [
+    "La Cantera",
+    104,
+    2026,
+    259.3,
+    266
+   ],
+   [
+    "Trapichillo",
+    151,
+    2026,
+    255.7,
+    264.4
+   ],
+   [
+    "Estación Ruiz",
+    215,
+    2026,
+    253,
+    255.7
+   ],
+   [
+    "Acaponeta",
+    440,
+    2026,
+    246.5,
+    244.3
+   ],
+   [
+    "Rosario",
+    251,
+    2026,
+    236.9,
+    232.2
+   ]
+  ]
+ },
+ "guadalajara_puerto-vallarta": {
+  "minutos": 227,
+  "pasa": [],
+  "casetas": [
+   [
+    "El Arenal",
+    214,
+    2026,
+    283.6,
+    282.3
+   ],
+   [
+    "Plan de Barrancas",
+    320,
+    2026,
+    275.2,
+    278.5
+   ],
+   [
+    "Amado Nervo",
+    214,
+    2026,
+    261.4,
+    275.3
+   ],
+   [
+    "La Peñita",
+    189,
+    2026,
+    250.8,
+    275.8
+   ],
+   [
+    "Vallarta",
+    695,
+    2026,
+    250.1,
+    282.2
+   ]
+  ]
+ },
+ "leon_ciudad-de-mexico": {
+  "minutos": 243,
+  "pasa": [
+   "celaya"
+  ],
+  "casetas": [
+   [
+    "Cuerámaro",
+    38,
+    2026,
+    325.3,
+    275.7
+   ],
+   [
+    "Puerto Interior",
+    105,
+    2026,
+    328.2,
+    277.6
+   ],
+   [
+    "Mendoza",
+    69,
+    2026,
+    335.1,
+    284.6
+   ],
+   [
+    "Cerro Gordo",
+    61,
+    2026,
+    336.8,
+    286.5
+   ],
+   [
+    "Atlacomulco",
+    186,
+    2026,
+    361.8,
+    293.3
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.4,
+    293.2
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "manzanillo_guadalajara": {
+  "minutos": 212,
+  "pasa": [
+   "colima",
+   "ciudad-guzman"
+  ],
+  "casetas": [
+   [
+    "San Marcos",
+    213,
+    2026,
+    286.4,
+    313
+   ],
+   [
+    "Sayula",
+    92,
+    2026,
+    286.4,
+    301.3
+   ],
+   [
+    "Acatlán",
+    122,
+    2026,
+    285.4,
+    291.4
+   ]
+  ]
+ },
+ "mazatlan_guadalajara": {
+  "minutos": 312,
+  "pasa": [],
+  "casetas": [
+   [
+    "El Vainillo II",
+    28,
+    2026,
+    228.8,
+    226.9
+   ],
+   [
+    "El Vainillo",
+    75,
+    2026,
+    228.8,
+    226.9
+   ],
+   [
+    "Rosario",
+    251,
+    2026,
+    236.9,
+    232.2
+   ],
+   [
+    "Acaponeta",
+    440,
+    2026,
+    246.4,
+    244.3
+   ],
+   [
+    "Estación Ruiz",
+    215,
+    2026,
+    253,
+    255.7
+   ],
+   [
+    "Trapichillo",
+    151,
+    2026,
+    255.6,
+    264.3
+   ],
+   [
+    "La Cantera",
+    104,
+    2026,
+    259.3,
+    266
+   ],
+   [
+    "Santa María del Oro",
+    187,
+    2026,
+    262.5,
+    269.8
+   ],
+   [
+    "Plan de Barrancas",
+    320,
+    2026,
+    273.4,
+    277.1
+   ],
+   [
+    "El Arenal",
+    214,
+    2026,
+    283.6,
+    282.3
+   ]
+  ]
+ },
+ "merida_cancun": {
+  "minutos": 215,
+  "pasa": [
+   "valladolid"
+  ],
+  "casetas": [
+   [
+    "Mérida a Cancún",
+    248,
+    2026,
+    601.2,
+    283.4
+   ],
+   [
+    "Tintal",
+    427,
+    2026,
+    625.4,
+    279.5
+   ]
+  ]
+ },
+ "monterrey_ciudad-de-mexico": {
+  "minutos": 555,
+  "pasa": [
+   "matehuala",
+   "san-juan-del-rio"
+  ],
+  "casetas": [
+   [
+    "Periférico",
+    150,
+    2026,
+    348.8,
+    169.6
+   ],
+   [
+    "La Carbonera",
+    53,
+    2026,
+    342.4,
+    173.8
+   ],
+   [
+    "Los Chorros",
+    82,
+    2026,
+    345.3,
+    181.4
+   ],
+   [
+    "Matehuala",
+    45,
+    2026,
+    347.9,
+    216.6
+   ],
+   [
+    "Ventura a El Peyote",
+    109,
+    2026,
+    346.9,
+    242.8
+   ],
+   [
+    "San Nicolás de los Jassos",
+    110,
+    2026,
+    343.3,
+    251.7
+   ],
+   [
+    "Chichimequillas",
+    65,
+    2026,
+    353.5,
+    283.9
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.2,
+    293.1
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "monterrey_nuevo-laredo": {
+  "minutos": 149,
+  "pasa": [],
+  "casetas": [
+   [
+    "Sabinas",
+    347,
+    2026,
+    360.6,
+    150.4
+   ],
+   [
+    "Entronque Ex-Garita",
+    145,
+    2026,
+    368.9,
+    132.4
+   ]
+  ]
+ },
+ "morelia_ciudad-de-mexico": {
+  "minutos": 198,
+  "pasa": [],
+  "casetas": [
+   [
+    "Morelia",
+    85,
+    2026,
+    337.5,
+    305.6
+   ],
+   [
+    "Aeropuerto",
+    25,
+    2026,
+    339.5,
+    302.3
+   ],
+   [
+    "Zinapécuaro",
+    200,
+    2026,
+    344.1,
+    302
+   ],
+   [
+    "Contepec",
+    69,
+    2026,
+    356.7,
+    302.6
+   ],
+   [
+    "Atlacomulco",
+    69,
+    2026,
+    361.8,
+    303.4
+   ],
+   [
+    "Querétaro",
+    133,
+    2026,
+    371.5,
+    299.9
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "nuevo-laredo_monterrey": {
+  "minutos": 149,
+  "pasa": [],
+  "casetas": [
+   [
+    "Entronque Ex-Garita",
+    145,
+    2026,
+    368.8,
+    132.5
+   ],
+   [
+    "Sabinas",
+    347,
+    2026,
+    360.6,
+    150.3
+   ]
+  ]
+ },
+ "oaxaca_ciudad-de-mexico": {
+  "minutos": 299,
+  "pasa": [
+   "tehuacan",
+   "puebla"
+  ],
+  "casetas": [
+   [
+    "Huitzo",
+    114,
+    2026,
+    425.7,
+    360.4
+   ],
+   [
+    "Suchixtlahuaca",
+    99,
+    2026,
+    416.5,
+    350.4
+   ],
+   [
+    "Miahuatlán",
+    42,
+    2026,
+    417.3,
+    338.5
+   ],
+   [
+    "Tehuacán",
+    58,
+    2026,
+    414.3,
+    333.5
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.3,
+    321
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.8,
+    316.8
+   ],
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ]
+  ]
+ },
+ "pachuca_ciudad-de-mexico": {
+  "minutos": 74,
+  "pasa": [],
+  "casetas": [
+   [
+    "Ojo de Agua",
+    72,
+    2026,
+    381.2,
+    308.3
+   ]
+  ]
+ },
+ "puebla_ciudad-de-mexico": {
+  "minutos": 98,
+  "pasa": [],
+  "casetas": [
+   [
+    "San Martín",
+    53,
+    2026,
+    394.8,
+    316.8
+   ],
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ]
+  ]
+ },
+ "puebla_veracruz": {
+  "minutos": 170,
+  "pasa": [
+   "orizaba",
+   "cordoba"
+  ],
+  "casetas": [
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.1,
+    321
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.2,
+    325.7
+   ],
+   [
+    "Paso del Toro",
+    136,
+    2026,
+    440.8,
+    320.3
+   ]
+  ]
+ },
+ "puerto-vallarta_guadalajara": {
+  "minutos": 224,
+  "pasa": [],
+  "casetas": [
+   [
+    "Vallarta",
+    695,
+    2026,
+    250.1,
+    282.2
+   ],
+   [
+    "La Peñita",
+    189,
+    2026,
+    250.8,
+    275.8
+   ],
+   [
+    "Amado Nervo",
+    214,
+    2026,
+    261.3,
+    275.3
+   ],
+   [
+    "Plan de Barrancas",
+    320,
+    2026,
+    273.4,
+    277.1
+   ],
+   [
+    "El Arenal",
+    214,
+    2026,
+    283.6,
+    282.3
+   ]
+  ]
+ },
+ "queretaro_ciudad-de-mexico": {
+  "minutos": 143,
+  "pasa": [
+   "san-juan-del-rio"
+  ],
+  "casetas": [
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.2,
+    293.1
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "san-luis-potosi_ciudad-de-mexico": {
+  "minutos": 263,
+  "pasa": [
+   "san-juan-del-rio"
+  ],
+  "casetas": [
+   [
+    "Chichimequillas",
+    65,
+    2026,
+    353.5,
+    283.9
+   ],
+   [
+    "Palmillas",
+    113,
+    2026,
+    362.2,
+    293.1
+   ],
+   [
+    "Tepotzotlán",
+    113,
+    2026,
+    377.4,
+    306.1
+   ]
+  ]
+ },
+ "tijuana_ensenada": {
+  "minutos": 104,
+  "pasa": [],
+  "casetas": [
+   [
+    "Rosarito",
+    49,
+    2026,
+    1.7,
+    10
+   ],
+   [
+    "Tijuana a Ensenada",
+    53,
+    2026,
+    8.3,
+    20.2
+   ]
+  ]
+ },
+ "veracruz_ciudad-de-mexico": {
+  "minutos": 257,
+  "pasa": [
+   "cordoba",
+   "orizaba",
+   "puebla"
+  ],
+  "casetas": [
+   [
+    "Paso del Toro",
+    136,
+    2026,
+    440.8,
+    320.3
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.3,
+    325.7
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.3,
+    321
+   ],
+   [
+    "San Martín",
+    53,
+    2026,
+    394.8,
+    316.8
+   ],
+   [
+    "San Marcos",
+    173,
+    2026,
+    384.5,
+    315.5
+   ]
+  ]
+ },
+ "veracruz_puebla": {
+  "minutos": 176,
+  "pasa": [
+   "cordoba",
+   "orizaba"
+  ],
+  "casetas": [
+   [
+    "Paso del Toro",
+    136,
+    2026,
+    440.8,
+    320.3
+   ],
+   [
+    "Cuitláhuac",
+    146,
+    2026,
+    429.3,
+    325.7
+   ],
+   [
+    "Esperanza",
+    178,
+    2026,
+    415.8,
+    325
+   ],
+   [
+    "Amozoc",
+    94,
+    2026,
+    402.3,
+    321
+   ]
+  ]
+ }
+}

@@ -1,0 +1,141 @@
+---
+// Índice de las rutas con página (T-021, RF-020), por ciudad de salida.
+import Datos from '../../layouts/Datos.astro';
+import Aproximado from '../../components/ui/Aproximado.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import parametros from '../../../config/parametros.json';
+import { CIUDADES } from '../../lib/casetas/ciudades';
+import { leerFechaDato, leerPromedioPais } from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { fechaLarga } from '../../lib/presentacion';
+import { RUTAS } from '../../lib/rutas';
+import { DESCRIPCION_RUTAS, TITULO_RUTAS } from '../../lib/seo/textos';
+import { costoViaje, EJEMPLO } from '../../lib/viaje';
+
+export const prerender = false;
+
+if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
+
+const db = baseDatos();
+const [fecha, pais] = await Promise.all([leerFechaDato(db), leerPromedioPais(db)]);
+cachear(Astro, []);
+
+const entero = new Intl.NumberFormat('es-MX');
+const grupos = [...new Set(RUTAS.map((r) => r.de))].map((de) => ({
+  de,
+  rutas: RUTAS.filter((r) => r.de === de),
+}));
+const total = (km: number, casetas: number) =>
+  pais.regular === undefined
+    ? null
+    : costoViaje({
+        ...{ km, rendimiento: EJEMPLO.rendimiento, idaYVuelta: false },
+        ...{ precio: pais.regular, casetas: casetas * 100 },
+      }).total;
+---
+
+<Datos
+  titulo={TITULO_RUTAS}
+  descripcion={DESCRIPCION_RUTAS}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Rutas', ruta: '/rutas/' },
+  ]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">Cuánto cuesta ir de una ciudad a otra</h1>
+      <p>Gasolina y casetas de ida, en un auto que rinde {EJEMPLO.rendimiento} km por litro.</p>
+      <Aproximado corto />
+      {fecha && <p class="fecha">Gasolina: precios de la CNE del {fechaLarga(fecha)}.</p>}
+    </section>
+    {grupos.map(({ de, rutas }) => (
+      <section aria-labelledby={`de-${de.slug}`}>
+        <h2 id={`de-${de.slug}`}>Desde {de.nombre}</h2>
+        <ul class="tarjeta">
+          {rutas.map((r) => {
+            const t = total(r.ida.km, r.ida.pesos);
+            return (
+              <li>
+                <a href={r.ruta}>
+                  <span class="solo-lector">{`${de.nombre} a `}</span>
+                  {r.a.nombre}
+                </a>
+                <span class="detalle">
+                  {entero.format(r.ida.km)} km, ${entero.format(r.ida.pesos)} de casetas
+                </span>
+                {t !== null && <span class="precio">${entero.format(Math.round(t / 100))}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+    <section class="tarjeta otra">
+      <h2>¿Vas a otro lugar?</h2>
+      <p>Elige entre {CIUDADES.length} ciudades y ajusta la cuenta a tu auto.</p>
+      <a class="boton" href="/calculadora/viaje/">
+        Calcular mi viaje
+      </a>
+    </section>
+    <Aproximado viaje />
+    <FuenteCNE fecha={fecha ?? ''} />
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  p {
+    margin: 0;
+  }
+  .placa p {
+    margin-top: var(--espacio-3);
+  }
+  .placa .fecha {
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  ul {
+    margin: var(--espacio-2) 0 0;
+    padding: 0 var(--espacio-4);
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: var(--espacio-1) 0 var(--espacio-3);
+  }
+  li + li {
+    border-top: 1px solid var(--color-borde);
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+  .detalle {
+    grid-row: 2;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  li .precio {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    font-size: 1.125rem;
+  }
+  .otra .boton {
+    border-color: var(--color-marca);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
+  }
+  .otra > * + * {
+    margin-top: var(--espacio-3);
+  }
+</style>

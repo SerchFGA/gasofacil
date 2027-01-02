@@ -1,0 +1,78 @@
+---
+// El aviso de que el total es un cálculo y no el costo exacto (pedido de Sergio, 2027-01-01). `corto`
+// va junto al total, dentro de la placa; el largo explica qué lo cambia. Siempre salen los dos.
+interface Props {
+  corto?: boolean;
+  /** Un viaje lleva además casetas, camino y rendimiento. */
+  viaje?: boolean;
+}
+const { corto = false, viaje = false } = Astro.props;
+---
+
+{corto ? (
+  <p class="corto" data-aproximado>
+    Costo aproximado, no exacto. <a href="#aproximado">Por qué puede cambiar</a>
+  </p>
+) : (
+  <section class="tarjeta" id="aproximado" aria-labelledby="aproximado-t">
+    <h2 id="aproximado-t">Es un costo aproximado</h2>
+    <p>Sirve para planear tu gasto. Lo que pagues puede ser más o menos, porque cambian:</p>
+    <ul>
+      <li>
+        <strong>El precio del litro.</strong> Usamos el promedio de la zona. Cada gasolinera pone el
+        suyo y puede cambiarlo cualquier día.
+      </li>
+      {viaje && (
+        <>
+          <li>
+            <strong>Las casetas.</strong> Suben varias veces al año y dependen del vehículo. Las
+            nuestras son para automóvil.
+          </li>
+          <li>
+            <strong>El camino.</strong> Un desvío, el tráfico o tu mapa pueden llevarte por otra
+            ruta.
+          </li>
+          <li>
+            <strong>Tu auto.</strong> Rinde menos con carga, aire acondicionado o más velocidad.
+          </li>
+        </>
+      )}
+      {!viaje && (
+        <li>
+          <strong>Los litros.</strong> Depende de cuánto traiga todavía tu tanque.
+        </li>
+      )}
+    </ul>
+    <p>
+      {viaje
+        ? 'Confirma las tarifas y la ruta antes de salir. gasofacil no puede garantizar el total.'
+        : 'Confirma el precio en la bomba antes de cargar. gasofacil no puede garantizar el total.'}
+    </p>
+  </section>
+)}
+
+<style>
+  p {
+    margin: 0;
+  }
+  .corto {
+    margin-top: var(--espacio-2);
+    font-size: var(--texto-menor);
+    font-weight: 700;
+  }
+  .corto a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+  }
+  section > * + * {
+    margin-top: var(--espacio-3);
+  }
+  ul {
+    margin-bottom: 0;
+    padding-left: var(--espacio-5);
+  }
+  li + li {
+    margin-top: var(--espacio-2);
+  }
+</style>

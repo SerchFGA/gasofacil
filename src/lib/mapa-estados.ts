@@ -3,6 +3,16 @@
 // Es un dibujo para ubicarse, no un límite oficial.
 export const MAPA_ANCHO = 640;
 export const MAPA_ALTO = 421;
+/** Esquina noroeste y escala (unidades por radián) con que se dibujó. */
+const OESTE = -117.125121;
+const NORTE = 32.712836;
+const ESCALA = 1206.87984;
+const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+/** De coordenadas geográficas a las del dibujo. */
+export const enMapa = (lat: number, lon: number): [x: number, y: number] => [
+  (((lon - OESTE) * Math.PI) / 180) * ESCALA,
+  (mercator(NORTE) - mercator(lat)) * ESCALA,
+];
 export const CONTORNOS: Record<string, string> = {
   '01': 'M322 254l0 0.5l-8.5 7.5l-10.5-2l-0.5 0.5l-0.5-0.5l-1.5-3.5l4.5-8.5l3-0.5l4.5-3.5l6 4.5l0.5 3.5l2.5 2z',
   '02': 'M48.5 5.5l-2 0.5l-2.5 4.5l2 9.5l-2-1l4 3.5l1.5 4l-2.5 12l4 6l1.5 19.5l5 8l4 1l12 11.5l2.5 9l2.5-1l1 3.5l3.5 0l1.5 7l5.5 1.5l-0.5 4l2.5 6.5l-27.5 0l-1.5-6l2-5l-3-4.5l-2 0l-14.5-17.5l-4.5-1l-11-8l0-3.5l-2.5-2l-0.5-9l-3-1.5l0-2l-0.5 3l-1-3l0-7.5l-6-4l0-6.5l-7-8l0.5-3l-2-2l2 0.5l1-3l-5.5-4l-1-5l-4.5-6l0-2l50.5-4.5zM84 89.5l0.5 2l-8-7l-2-3.5l0.5-3l3.5 2l0.5 3.5l4.5 1z',

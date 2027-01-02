@@ -123,7 +123,7 @@ test('las guías y el viaje se encuentran desde el inicio y entre las calculador
   await sinDesborde(page);
 });
 
-test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide la tabla', async ({
+test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide los archivos completos', async ({
   page,
 }) => {
   const t = JSON.parse(readFileSync('src/lib/casetas/rutas.json', 'utf8')) as TablaRutas;
@@ -158,9 +158,12 @@ test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide la t
   await page.getByLabel('Ida y vuelta').uncheck();
   await expect(km).toHaveValue(String(ida.km));
   await expect(casetas).toHaveValue('900');
-  // Una sola petición, con la tabla completa: las ciudades no salen del teléfono.
-  expect(pedidos).toHaveLength(1);
-  expect(pedidos[0]).not.toMatch(/puebla|acapulco/);
+  // Dos archivos completos, una vez cada uno (la tabla y el dibujo): las ciudades no salen del teléfono.
+  expect(pedidos.map((u) => new URL(u).pathname.split('.')[0]).sort()).toEqual([
+    '/_astro/rutas',
+    '/_astro/trazos',
+  ]);
+  expect(pedidos.join()).not.toMatch(/puebla|acapulco|[?]/);
   await page.getByLabel('Vas a').selectOption({ label: 'La Paz' });
   await expect(ruta).toContainText('transbordador');
   await expect(km).toHaveValue('');

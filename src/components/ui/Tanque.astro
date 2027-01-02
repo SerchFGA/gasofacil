@@ -50,7 +50,10 @@ const dif = promedio === null ? null : centavos - promedio;
     </p>
   )}
   {avisos.length > 0 && <p class="aviso">{avisos.join(', ')}</p>}
-  {fecha && <p class="fecha">Con el dato del {fechaLarga(fecha)}</p>}
+  <p class="fecha" data-aproximado>
+    {fecha && `Con el dato del ${fechaLarga(fecha)}.`} Costo aproximado: confirma el precio en la
+    bomba. <a href="/calculadora/#aproximado">Por qué puede cambiar</a>
+  </p>
   <div class="ajuste con-js">
     <label for="litros">Ajusta a tu tanque</label>
     {/* Los topes son los del control: de una moto grande a una camioneta. */}

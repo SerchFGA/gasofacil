@@ -30,17 +30,25 @@ function unaPorPlaza(plazas: readonly Plaza[], tarifas: Tarifas): Plaza[] {
   return quedan;
 }
 
-/** Pesos de la ruta, o `null` si una caseta no tiene tarifa que aplique. */
-export function sumarPeaje(ruta: readonly Plaza[], tarifas: Tarifas): number | null {
+export interface Cobro {
+  plaza: Plaza;
+  pesos: number;
+}
+/** Lo que se paga en cada caseta de la ruta, o `null` si una no tiene tarifa que aplique. */
+export function cobrosDe(ruta: readonly Plaza[], tarifas: Tarifas): Cobro[] | null {
   const plazas = unaPorPlaza(ruta, tarifas);
-  let total = 0;
+  const cobros: Cobro[] = [];
   for (const [i, p] of plazas.entries()) {
     const suyas = tarifas.get(p.id);
     // La más reciente con tarifa para el par: una devolución se relaciona con una caseta abierta.
     const antes = plazas.slice(0, i).findLast((x) => x.id !== p.id && suyas?.has(x.id));
     const pesos = antes ? suyas!.get(antes.id) : (suyas?.get(p.id) ?? (p.entrada ? 0 : undefined));
     if (pesos === undefined) return null;
-    total += pesos;
+    cobros.push({ plaza: p, pesos });
   }
-  return total;
+  return cobros;
 }
+
+/** Pesos de la ruta, o `null` si una caseta no tiene tarifa que aplique. */
+export const sumarPeaje = (ruta: readonly Plaza[], tarifas: Tarifas): number | null =>
+  cobrosDe(ruta, tarifas)?.reduce((s, c) => s + c.pesos, 0) ?? null;
