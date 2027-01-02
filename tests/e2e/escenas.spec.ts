@@ -33,10 +33,17 @@ test('cada tarjeta trae su dibujo, se abre tocando el dibujo y nada se sale', as
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/guias/');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  // La respuesta sigue en la primera pantalla de una nota, con el dibujo arriba.
-  await page.goto('/guias/litros-completos/');
-  const r = (await page.locator('.placa .respuesta').boundingBox())!;
-  expect(r.y + r.height).toBeLessThan(640);
+  // La respuesta sigue en la primera pantalla con el dibujo arriba, también en la nota más larga.
+  for (const [ruta, respuesta] of [
+    ['/guias/litros-completos/', '.respuesta'],
+    ['/guias/gasolina-en-la-frontera/', '.respuesta'],
+    ['/noticias/multas-profeco-gasolineras-2027/', '.respuesta'],
+    ['/noticias/precios-de-la-semana/', '[data-regular]'],
+  ] as const) {
+    await page.goto(ruta);
+    const r = (await page.locator(`.placa ${respuesta}`).first().boundingBox())!;
+    expect(r.y + r.height, ruta).toBeLessThan(640);
+  }
   await page.goto('/noticias/');
   // El enlace cubre toda la tarjeta: se toca el punto, como un dedo.
   const dibujo = page.locator('[data-noticias] li').nth(1).locator('.dibujo');

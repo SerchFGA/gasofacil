@@ -129,6 +129,9 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
           .filter((g) => g.id !== guia.id)
           .map((g) => ({ titulo: g.data.titulo, ruta: `/guias/${g.id}/`, tema: g.data.tema }))}
       />
+      <a class="todas" href="/calculadora/viaje/">
+        Cuánto gasta tu viaje
+      </a>
       <a class="todas" href="/guias/">
         Ver todas las guías
       </a>
@@ -218,7 +221,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
     display: inline-flex;
     align-items: center;
     min-height: var(--objetivo-tactil);
-    margin-top: var(--espacio-2);
+    margin: var(--espacio-2) var(--espacio-5) 0 0;
     font-weight: 700;
   }
 </style>
