@@ -1,6 +1,7 @@
 ---
 // Precios de la semana (T-022, RF-021). Una sola página que se pone al día con cada ingesta: una por semana
 // serían casi iguales entre sí, porque el promedio nacional se mueve uno o dos centavos.
+import Escena from '../../components/ui/Escena.astro';
 import Datos from '../../layouts/Datos.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import Tendencia from '../../components/ui/Tendencia.astro';
@@ -46,22 +47,25 @@ const listas = s
   ]}
 >
   <div class="pagina">
-    <section class="placa" aria-labelledby="titulo">
-      <h1 id="titulo">Precio de la gasolina esta semana</h1>
-      {s && regular ? (
-        <>
-          <p class="precio grande" data-regular>
-            {pesos(regular.hoy)}
-          </p>
-          <p>
-            Promedio de la regular en México: {cambioEnPalabras(regular.cambio)} desde el{' '}
-            {fechaLarga(s.desde)}.
-          </p>
-          <p class="fecha">Precios de la CNE del {fechaLarga(s.hasta)}.</p>
-        </>
-      ) : (
-        <p>Aún no hay dos días que comparar. Vuelve mañana.</p>
-      )}
+    <section class="placa portada" aria-labelledby="titulo">
+      <Escena tema="semana" hora="amanecer" />
+      <div>
+        <h1 id="titulo">Precio de la gasolina esta semana</h1>
+        {s && regular ? (
+          <>
+            <p class="precio grande" data-regular>
+              {pesos(regular.hoy)}
+            </p>
+            <p>
+              Promedio de la regular en México: {cambioEnPalabras(regular.cambio)} desde el{' '}
+              {fechaLarga(s.desde)}.
+            </p>
+            <p class="fecha">Precios de la CNE del {fechaLarga(s.hasta)}.</p>
+          </>
+        ) : (
+          <p>Aún no hay dos días que comparar. Vuelve mañana.</p>
+        )}
+      </div>
     </section>
 
     {s && (

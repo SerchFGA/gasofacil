@@ -5,6 +5,7 @@ descripcion: 'Del 1 al 8 de enero de 2027 el IEPS es de $6.96 por litro en la re
 publicada: '2027-01-01'
 orden: 0
 respuesta: 'Del 1 al 8 de enero de 2027, la regular paga $6.96 de IEPS por litro: 42 centavos más que en la última semana de diciembre.'
+tema: impuesto
 tabla:
   titulo: 'IEPS por litro, antes de IVA'
   columnas: ['Combustible', 'Del 26 al 31 de diciembre de 2026', 'Del 1 al 8 de enero de 2027']

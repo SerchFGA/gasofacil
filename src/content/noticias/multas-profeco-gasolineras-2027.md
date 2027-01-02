@@ -5,6 +5,7 @@ descripcion: 'La Profeco puede multar hasta con $6,639,301 a una gasolinera en 2
 publicada: '2027-01-01'
 orden: 1
 respuesta: 'En 2027, la multa por un caso grave llega a $6,639,301, y al doble si la gasolinera reincide. Y si la Profeco detecta que te dieron litros de menos, te toca una bonificación.'
+tema: multas
 tabla:
   titulo: 'Multa máxima, sin reincidencia'
   columnas: ['Tipo de falta', 'En 2027']

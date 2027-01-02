@@ -5,6 +5,7 @@ descripcion: 'Precio promedio de hoy en Tijuana, Juárez, Reynosa y otras ciudad
 orden: 4
 dato: frontera
 respuesta: 'Cerca de Estados Unidos, Hacienda da un descuento de impuesto que depende de la ciudad.'
+tema: frontera
 secciones:
   - titulo: 'Cómo funciona el descuento'
     parrafos:

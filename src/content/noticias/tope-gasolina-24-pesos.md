@@ -5,6 +5,7 @@ descripcion: 'El acuerdo para vender la regular a menos de 24 pesos y el diésel
 publicada: '2027-01-01'
 orden: 3
 respuesta: 'El acuerdo se renovó el 20 de agosto de 2026 por seis meses más: llega a febrero de 2027.'
+tema: tope
 secciones:
   - titulo: 'Qué dice el acuerdo'
     lista:

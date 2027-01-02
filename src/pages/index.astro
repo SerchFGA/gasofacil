@@ -4,6 +4,7 @@
 import Datos from '../layouts/Datos.astro';
 import { getCollection } from 'astro:content';
 import Accesos from '../components/ui/Accesos.astro';
+import Notas from '../components/ui/Notas.astro';
 import Buscador from '../components/ui/Buscador.astro';
 import FuenteCNE from '../components/ui/FuenteCNE.astro';
 import Instalar from '../components/ui/Instalar.astro';
@@ -162,16 +163,22 @@ const ld = [
 
   <section class="guias" aria-labelledby="titulo-noticias">
     <h2 id="titulo-noticias">Noticias de la gasolina</h2>
-    <ul>
-      <li class="tarjeta">
-        <a href="/noticias/precios-de-la-semana/">Cuánto subió o bajó esta semana</a>
-      </li>
-      {notas.map((n) => (
-        <li class="tarjeta">
-          <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
-        </li>
-      ))}
-    </ul>
+    <Notas
+      destacar
+      hora="amanecer"
+      notas={[
+        {
+          titulo: 'Cuánto subió o bajó esta semana',
+          ruta: '/noticias/precios-de-la-semana/',
+          tema: 'semana' as const,
+        },
+        ...notas.map((n) => ({
+          titulo: n.data.titulo,
+          ruta: `/noticias/${n.id}/`,
+          tema: n.data.tema,
+        })),
+      ]}
+    />
     <p class="ano mas">
       <a href="/noticias/">Ver todas las noticias</a>
     </p>
@@ -179,13 +186,15 @@ const ld = [
 
   <section class="guias" aria-labelledby="titulo-guias">
     <h2 id="titulo-guias">Guías para cargar gasolina</h2>
-    <ul>
-      {guias.slice(0, 3).map((g) => (
-        <li class="tarjeta">
-          <a href={`/guias/${g.id}/`}>{g.data.titulo}</a>
-        </li>
-      ))}
-    </ul>
+    <Notas
+      destacar
+      hora="dia"
+      notas={guias.slice(0, 3).map((g) => ({
+        titulo: g.data.titulo,
+        ruta: `/guias/${g.id}/`,
+        tema: g.data.tema,
+      }))}
+    />
     <p class="ano mas">
       <a href="/guias/">Ver todas las guías</a>
       <a href="/marcas/">Comparar precios por marca</a>
@@ -402,6 +411,9 @@ const ld = [
   .guias {
     margin-top: var(--espacio-8);
   }
+  .guias h2 {
+    margin-bottom: var(--espacio-3);
+  }
   .estados {
     margin-top: var(--espacio-8);
     scroll-margin-top: var(--espacio-4);
@@ -413,7 +425,7 @@ const ld = [
     justify-content: space-between;
     gap: var(--espacio-3);
   }
-  :is(.estados, .guias) ul {
+  .estados ul {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
     gap: var(--espacio-2);
@@ -421,7 +433,7 @@ const ld = [
     padding: 0;
     list-style: none;
   }
-  :is(.estados, .guias) li {
+  .estados li {
     position: relative;
     display: flex;
     align-items: center;
@@ -432,28 +444,28 @@ const ld = [
     box-shadow: none;
     transition: border-color 0.15s;
   }
-  :is(.estados, .guias) li:hover {
+  .estados li:hover {
     border-color: var(--color-marca);
   }
-  :is(.estados, .guias) li:active {
+  .estados li:active {
     background: var(--color-hundido);
   }
-  :is(.estados, .guias) li a {
+  .estados li a {
     color: var(--color-texto);
     font-weight: 700;
     line-height: 1.25;
     text-decoration: none;
   }
-  :is(.estados, .guias) li a::after {
+  .estados li a::after {
     position: absolute;
     inset: 0;
     border-radius: var(--radio);
     content: '';
   }
-  :is(.estados, .guias) li a:focus-visible {
+  .estados li a:focus-visible {
     outline: none;
   }
-  :is(.estados, .guias) li a:focus-visible::after {
+  .estados li a:focus-visible::after {
     outline: 3px solid var(--color-marca);
   }
   .estados[data-producto='regular'] .precio:not([data-de='regular']),

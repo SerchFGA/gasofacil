@@ -2,6 +2,8 @@
 // Índice de guías cortas (T-019, RF-018). Va bajo demanda para que el
 // Worker le ponga las cabeceras del sitio: las fijas dependen de public/_headers.
 import { getCollection } from 'astro:content';
+import Escena from '../../components/ui/Escena.astro';
+import Notas from '../../components/ui/Notas.astro';
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
 import { cachear } from '../../lib/datos/entorno';
@@ -13,6 +15,38 @@ if (Astro.url.search !== '') return Astro.redirect(Astro.url.pathname, 301);
 cachear(Astro, []);
 
 const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.data.orden);
+const notas = [
+  ...guias.map((g) => ({
+    titulo: g.data.titulo,
+    ruta: `/guias/${g.id}/`,
+    tema: g.data.tema,
+    texto: g.data.respuesta,
+  })),
+  {
+    titulo: 'Cuánto cuesta tu viaje',
+    ruta: '/calculadora/viaje/',
+    tema: 'viaje' as const,
+    texto: 'Gasolina y casetas entre ciudades.',
+  },
+  {
+    titulo: 'Casetas de las rutas más buscadas',
+    ruta: '/rutas/',
+    tema: 'rutas' as const,
+    texto: 'Cuánto se paga en cada una, de ida y de regreso.',
+  },
+  {
+    titulo: 'Cómo facturar tu carga',
+    ruta: '/facturacion/',
+    tema: 'factura' as const,
+    texto: 'El portal oficial y los pasos de cada marca.',
+  },
+  {
+    titulo: 'Precio de la gasolina en 2027',
+    ruta: '/precio-gasolina-2027/',
+    tema: 'ano' as const,
+    texto: 'Cuánto cambia el impuesto y hasta cuándo sigue el tope.',
+  },
+];
 ---
 
 <Datos
@@ -25,44 +59,14 @@ const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.dat
   ]}
 >
   <div class="pagina">
-    <section class="placa" aria-labelledby="titulo">
-      <h1 id="titulo">Guías para cargar gasolina</h1>
-      <p>Respuestas cortas, con su fuente oficial y el precio de hoy.</p>
+    <section class="placa portada" aria-labelledby="titulo">
+      <Escena tema="carretera" hora="dia" />
+      <div>
+        <h1 id="titulo">Guías para cargar gasolina</h1>
+        <p>Respuestas cortas, con su fuente oficial y el precio de hoy.</p>
+      </div>
     </section>
-    <ul data-guias>
-      {guias.map((g) => (
-        <li class="tarjeta">
-          <h2>
-            <a href={`/guias/${g.id}/`}>{g.data.titulo}</a>
-          </h2>
-          <p>{g.data.respuesta}</p>
-        </li>
-      ))}
-      <li class="tarjeta">
-        <h2>
-          <a href="/calculadora/viaje/">Cuánto cuesta tu viaje</a>
-        </h2>
-        <p>Gasolina y casetas entre ciudades.</p>
-      </li>
-      <li class="tarjeta">
-        <h2>
-          <a href="/rutas/">Casetas de las rutas más buscadas</a>
-        </h2>
-        <p>Cuánto se paga en cada una, de ida y de regreso.</p>
-      </li>
-      <li class="tarjeta">
-        <h2>
-          <a href="/facturacion/">Cómo facturar tu carga</a>
-        </h2>
-        <p>El portal oficial y los pasos de cada marca.</p>
-      </li>
-      <li class="tarjeta">
-        <h2>
-          <a href="/precio-gasolina-2027/">Precio de la gasolina en 2027</a>
-        </h2>
-        <p>Cuánto cambia el impuesto y hasta cuándo sigue el tope.</p>
-      </li>
-    </ul>
+    <Notas hora="dia" nivel={2} destacar data-guias notas={notas} />
   </div>
 </Datos>
 
@@ -70,7 +74,7 @@ const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.dat
   .pagina {
     display: grid;
     gap: var(--espacio-4);
-    max-width: 44rem;
+    max-width: 60rem;
   }
   p {
     margin: 0;
@@ -78,24 +82,5 @@ const guias = (await getCollection('guias')).sort((a, b) => a.data.orden - b.dat
   .placa p {
     margin-top: var(--espacio-3);
     font-size: 1.125rem;
-  }
-  ul {
-    display: grid;
-    gap: var(--espacio-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .tarjeta {
-    padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
-  }
-  h2 {
-    margin: 0;
-    font-size: 1.125rem;
-  }
-  h2 a {
-    display: flex;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
   }
 </style>

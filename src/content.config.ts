@@ -2,6 +2,7 @@
 // guia-facturacion): si la marca no publica un plazo, `plazo` es nulo y la página
 // lo dice. Si no se pudo ver todo el portal, `plazo_sin_ver` evita afirmar que no lo publica.
 import { defineCollection } from 'astro:content';
+import { TEMAS } from './lib/escenas';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
@@ -39,6 +40,8 @@ const guias = defineCollection({
     orden: z.number().int(),
     dato: z.enum(['premium', 'litro', 'llantas', 'frontera', 'tanque']),
     respuesta: z.string(),
+    /** El dibujo y la palabra del tema (src/lib/escenas.ts). */
+    tema: z.enum(TEMAS),
     secciones: z
       .array(
         z.object({
@@ -69,6 +72,8 @@ const noticias = defineCollection({
     /** Entre notas del mismo día. */
     orden: z.number().int(),
     respuesta: z.string(),
+    /** El dibujo y la palabra del tema (src/lib/escenas.ts). */
+    tema: z.enum(TEMAS),
     tabla: z
       .object({
         titulo: z.string(),

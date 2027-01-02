@@ -5,6 +5,7 @@ descripcion: 'Usa la que pide tu auto: el octanaje viene en el manual o en la ta
 orden: 1
 dato: premium
 respuesta: 'Usa la que pide tu auto. Lo dice el manual o la tapa del depósito.'
+tema: octanaje
 secciones:
   - titulo: 'Qué significan 87 y 91'
     parrafos:

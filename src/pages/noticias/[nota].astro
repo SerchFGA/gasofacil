@@ -2,6 +2,8 @@
 // Una nota (T-022, RF-021). El texto y sus fuentes viven en src/content/noticias/. Las cifras son las del
 // documento oficial en su fecha: una nota vieja no se reescribe, se corrige o se publica otra.
 import { getCollection } from 'astro:content';
+import Escena from '../../components/ui/Escena.astro';
+import Notas from '../../components/ui/Notas.astro';
 import Datos from '../../layouts/Datos.astro';
 import parametros from '../../../config/parametros.json';
 import { cachear } from '../../lib/datos/entorno';
@@ -43,12 +45,15 @@ const otras = notas.filter((n) => n.id !== nota.id).slice(0, 4);
   ]}
 >
   <article class="pagina">
-    <section class="placa" aria-labelledby="titulo">
-      <h1 id="titulo">{d.titulo}</h1>
-      <p class="respuesta">{d.respuesta}</p>
-      <p class="fecha">
-        Publicada el <time datetime={d.publicada}>{fechaLarga(d.publicada)}</time>.
-      </p>
+    <section class="placa portada" aria-labelledby="titulo">
+      <Escena tema={d.tema} hora="amanecer" />
+      <div>
+        <h1 id="titulo">{d.titulo}</h1>
+        <p class="respuesta">{d.respuesta}</p>
+        <p class="fecha">
+          Publicada el <time datetime={d.publicada}>{fechaLarga(d.publicada)}</time>.
+        </p>
+      </div>
     </section>
 
     {d.tabla && (
@@ -116,16 +121,18 @@ const otras = notas.filter((n) => n.id !== nota.id).slice(0, 4);
 
     <nav aria-labelledby="otras">
       <h2 id="otras">Otras noticias</h2>
-      <ul class="enlaces">
-        {otras.map((n) => (
-          <li>
-            <a href={`/noticias/${n.id}/`}>{n.data.titulo}</a>
-          </li>
-        ))}
-        <li>
-          <a href="/noticias/">Ver todas</a>
-        </li>
-      </ul>
+      <Notas
+        hora="amanecer"
+        notas={otras.map((n) => ({
+          titulo: n.data.titulo,
+          ruta: `/noticias/${n.id}/`,
+          tema: n.data.tema,
+          fecha: n.data.publicada,
+        }))}
+      />
+      <a class="todas" href="/noticias/">
+        Ver todas las noticias
+      </a>
     </nav>
   </article>
 </Datos>
@@ -194,6 +201,16 @@ const otras = notas.filter((n) => n.id !== nota.id).slice(0, 4);
     align-items: center;
     min-height: var(--objetivo-tactil);
     padding: var(--espacio-2) 0;
+    font-weight: 700;
+  }
+  nav h2 {
+    margin-bottom: var(--espacio-3);
+  }
+  .todas {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    margin-top: var(--espacio-2);
     font-weight: 700;
   }
 </style>

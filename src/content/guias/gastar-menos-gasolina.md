@@ -5,6 +5,7 @@ descripcion: 'Lo que más sube el consumo de tu auto, con las cifras del catálo
 orden: 3
 dato: llantas
 respuesta: 'Baja la velocidad, infla bien las llantas y acelera poco a poco.'
+tema: rendimiento
 secciones:
   - titulo: 'Lo que más gasta'
     lista:

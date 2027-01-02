@@ -1,0 +1,175 @@
+---
+// Tarjetas ilustradas de noticias y guías (T-023): dibujo, tema y título; toda la tarjeta es el enlace.
+// La primera puede ir grande. En el celular van de dos en dos, y la que queda
+// sola al final ocupa su renglón.
+import { ETIQUETAS, type Tema } from '../../lib/escenas';
+import { fechaLarga } from '../../lib/presentacion';
+import Escena from './Escena.astro';
+
+interface Props {
+  notas: { titulo: string; ruta: string; tema: Tema; texto?: string; fecha?: string }[];
+  hora: 'amanecer' | 'dia';
+  /** La primera, a todo el ancho. */
+  destacar?: boolean;
+  /** Nivel del título: 2 en un índice, 3 bajo el encabezado de una sección. */
+  nivel?: 2 | 3;
+}
+const { notas, hora, destacar = false, nivel = 3, ...resto } = Astro.props;
+const Titulo = `h${nivel}` as 'h2' | 'h3';
+---
+
+<ul class:list={{ destacar, 'con-texto': notas.some((n) => n.texto) }} {...resto}>
+  {notas.map((n) => (
+    <li class="tarjeta">
+      <div class="dibujo">
+        <Escena tema={n.tema} hora={hora} />
+      </div>
+      <div class="texto">
+        <p class="tema">{ETIQUETAS[n.tema]}</p>
+        <Titulo>
+          <a href={n.ruta}>{n.titulo}</a>
+        </Titulo>
+        {n.texto && <p class="resumen">{n.texto}</p>}
+        {n.fecha && (
+          <p class="fecha">
+            <time datetime={n.fecha}>{fechaLarga(n.fecha)}</time>
+          </p>
+        )}
+      </div>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  li:hover {
+    border-color: var(--color-marca);
+  }
+  .dibujo {
+    aspect-ratio: 16 / 9;
+  }
+  .texto {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-1);
+    min-width: 0;
+    padding: var(--espacio-3);
+  }
+  p,
+  :is(h2, h3) {
+    margin: 0;
+  }
+  .tema {
+    color: var(--color-marca);
+    font-size: var(--texto-menor);
+    font-weight: 700;
+  }
+  :is(h2, h3) {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-wrap: wrap;
+    overflow-wrap: break-word;
+  }
+  a {
+    color: var(--color-texto);
+    text-decoration: none;
+  }
+  li:hover a {
+    text-decoration: underline;
+  }
+  a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radio);
+    content: '';
+  }
+  a:focus-visible {
+    outline: none;
+  }
+  a:focus-visible::after {
+    outline: 3px solid var(--color-marca);
+    outline-offset: -3px;
+  }
+  .resumen,
+  .fecha {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .destacar li:first-child :is(h2, h3) {
+    font-size: var(--texto-seccion);
+  }
+  .destacar li:first-child .texto {
+    gap: var(--espacio-2);
+    padding: var(--espacio-4);
+  }
+  .destacar li:first-child .resumen {
+    font-size: 1rem;
+  }
+  @media (max-width: 39.99rem) {
+    .destacar li:first-child {
+      grid-column: 1 / -1;
+    }
+    li:not(:first-child) .resumen,
+    ul:not(.destacar) .resumen {
+      display: none;
+    }
+    .destacar li:last-child:nth-child(even),
+    ul:not(.destacar) li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .destacar li:last-child:nth-child(even) .dibujo,
+    ul:not(.destacar) li:last-child:nth-child(odd) .dibujo {
+      aspect-ratio: 5 / 2;
+    }
+  }
+  @media (min-width: 40rem) {
+    ul {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+      gap: var(--espacio-4);
+    }
+    .texto {
+      padding: var(--espacio-4);
+    }
+    :is(h2, h3) {
+      font-size: 1.0625rem;
+    }
+    .destacar.con-texto li:first-child {
+      grid-column: 1 / -1;
+      grid-template-columns: 1.2fr 1fr;
+    }
+    /* El dibujo llena el alto del texto; con proporción fija crecería a lo ancho y se saldría. */
+    .destacar.con-texto li:first-child .dibujo {
+      position: relative;
+      min-height: 16rem;
+      aspect-ratio: auto;
+    }
+    .destacar.con-texto li:first-child .dibujo > :global(svg) {
+      position: absolute;
+      inset: 0;
+    }
+    .destacar.con-texto li:first-child .texto {
+      justify-content: center;
+      padding: var(--espacio-6);
+    }
+    .destacar:not(.con-texto) li:first-child :is(h2, h3) {
+      font-size: 1.0625rem;
+    }
+  }
+</style>
