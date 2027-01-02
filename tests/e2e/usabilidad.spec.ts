@@ -8,16 +8,19 @@ const FICHA = `${MUNICIPIO}av-juarez-107-pl-9001-exp-es-2016/`;
 test('el menú está en todas las páginas, dice dónde estás y cabe desde 320 px', async ({
   page,
 }) => {
-  const rutas = ['/', '/calculadora/', '/facturacion/g500/', FICHA];
-  for (const [ruta, width] of rutas.flatMap((r) => [[r, 320] as const, [r, 360] as const])) {
+  const rutas = ['/', '/calculadora/', '/calculadora/viaje/', '/facturacion/g500/', FICHA];
+  for (const [ruta, width] of rutas.flatMap((r) =>
+    [320, 353, 360, 377].map((w) => [r, w] as const),
+  )) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(ruta);
     const menu = page.getByRole('navigation', { name: 'Principal' });
     await expect(menu.getByRole('link')).toHaveText([
       'Cerca',
-      'Calculadora',
+      'Viaje',
+      'Tanque',
       'Facturar',
-      'Marcas',
+      'Guías',
       'Guardadas',
     ]);
     expect(await menu.evaluate((n) => n.scrollWidth - n.clientWidth), ruta).toBeLessThanOrEqual(0);
@@ -28,8 +31,17 @@ test('el menú está en todas las páginas, dice dónde estás y cabe desde 320 
   const actual = page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current]');
   await expect(actual).toHaveCount(0);
   await page.goto('/calculadora/');
-  await expect(actual).toHaveText('Calculadora');
+  await expect(actual).toHaveText('Tanque');
   await expect(actual).toHaveAttribute('aria-current', 'page');
+  // El viaje cuelga de la misma ruta: solo se marca uno.
+  await page.goto('/calculadora/viaje/');
+  await expect(actual).toHaveText('Viaje');
+  await expect(actual).toHaveAttribute('aria-current', 'page');
+  // «Marcas» sale cuando hay ancho; en el celular está en el pie.
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await expect(
+    page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Marcas' }),
+  ).toBeVisible();
   await page.goto('/facturacion/g500/');
   await expect(actual).toHaveText('Facturar');
   await expect(actual).toHaveAttribute('aria-current', 'true');
@@ -44,6 +56,10 @@ test('el buscador entiende municipio con estado, un error y una marca', async ({
   await campo.fill('');
   await campo.fill('tijuna');
   await expect(primera).toHaveAccessibleName('Tijuana Baja California');
+  await campo.fill('g500');
+  await expect(primera).toHaveAccessibleName('G500 Precios por marca');
+  await campo.fill('marcas');
+  await expect(primera).toHaveAccessibleName('Precios por marca Todas las marcas');
   await campo.fill('g500');
   await expect(primera).toHaveAccessibleName('G500 Precios por marca');
   await campo.press('Enter');
@@ -121,8 +137,8 @@ test.describe('sin JavaScript', () => {
     );
     await page
       .getByRole('navigation', { name: 'Principal' })
-      .getByRole('link', { name: 'Marcas' })
+      .getByRole('link', { name: 'Viaje' })
       .click();
-    await expect(page).toHaveURL('/marcas/');
+    await expect(page).toHaveURL('/calculadora/viaje/');
   });
 });

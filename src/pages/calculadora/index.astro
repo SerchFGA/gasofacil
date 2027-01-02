@@ -3,6 +3,7 @@
 // promedios de cada estado ya van en la tabla; con JS se ajusta sin pedir nada al servidor, y los
 // litros y el combustible se recuerdan en el teléfono con las mismas llaves del resto del sitio.
 import Datos from '../../layouts/Datos.astro';
+import Calculadoras from '../../components/ui/Calculadoras.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
 import parametros from '../../../config/parametros.json';
 import {
@@ -50,6 +51,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
   ld={[calculadoraLd(sitio)]}
 >
   <div class="pagina" data-calculadora>
+    <Calculadoras />
     <section class="placa" aria-labelledby="titulo">
       <h1 id="titulo">¿Cuánto cuesta llenar el tanque?</h1>
       <p class="precio total" data-total>
@@ -124,12 +126,6 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
       </div>
       <p class="solo-lector" role="status" data-aviso></p>
     </section>
-
-    <p class="sigue">
-      <a href="/calculadora/viaje/">
-        ¿Vas a carretera? Calcula la gasolina de tu viaje y las casetas
-      </a>
-    </p>
 
     <section aria-labelledby="estados">
       <h2 id="estados">Lo que cuesta en cada estado</h2>
@@ -295,12 +291,6 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
   .ir {
     display: flex;
     margin-top: var(--espacio-4);
-  }
-  .sigue a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--objetivo-tactil);
-    font-weight: 700;
   }
   .controles {
     display: grid;

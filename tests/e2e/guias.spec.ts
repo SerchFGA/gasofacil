@@ -64,7 +64,7 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   page,
 }) => {
   await page.goto('/calculadora/');
-  await page.getByRole('link', { name: /Calcula la gasolina de tu viaje/ }).click();
+  await page.getByRole('link', { name: 'Viaje y casetas', exact: true }).click();
   await expect(page).toHaveURL('/calculadora/viaje/');
   const total = page.locator('[data-total]');
   await expect(total).toHaveText('$597.50');
@@ -94,6 +94,33 @@ test('el viaje: ejemplo, ida y vuelta, casetas, zona y errores, sin mandar nada'
   await sinDesborde(page);
   expect(pedidos).toEqual([]);
   expect(page.url()).toMatch(/\/calculadora\/viaje\/$/);
+});
+
+test('las guías y el viaje se encuentran desde el inicio y entre las calculadoras', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const guias = page.getByRole('region', { name: 'Guías para cargar gasolina' });
+  await expect(guias.getByRole('link')).toHaveCount(5);
+  await expect(guias.getByRole('link', { name: 'Comparar precios por marca' })).toHaveAttribute(
+    'href',
+    '/marcas/',
+  );
+  await guias.getByRole('link', { name: 'Ver todas las guías' }).click();
+  await expect(page).toHaveURL('/guias/');
+  await page.goto('/calculadora/');
+  const pestanas = page.getByRole('navigation', { name: 'Calculadoras' });
+  await expect(pestanas.locator('[aria-current="page"]')).toHaveText('Llenar el tanque');
+  // Arriba de la cuenta: se ve sin deslizar.
+  expect((await pestanas.boundingBox())!.y).toBeLessThan(
+    (await page.locator('.placa').boundingBox())!.y,
+  );
+  await page.setViewportSize({ width: 320, height: 720 });
+  await sinDesborde(page);
+  await pestanas.getByRole('link', { name: 'Viaje y casetas' }).click();
+  await expect(page).toHaveURL('/calculadora/viaje/');
+  await expect(pestanas.locator('[aria-current="page"]')).toHaveText('Viaje y casetas');
+  await sinDesborde(page);
 });
 
 test('el viaje entre dos ciudades: llena kilómetros y casetas, y solo pide la tabla', async ({
