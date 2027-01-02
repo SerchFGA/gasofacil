@@ -6,15 +6,15 @@ publicada: '2027-01-01'
 orden: 1
 respuesta: 'En 2027, la multa por un caso grave llega a $6,639,301, y al doble si la gasolinera reincide. Y si la Profeco detecta que te dieron litros de menos, te toca una bonificación.'
 tabla:
-  titulo: 'Multa máxima, en pesos'
-  columnas: ['Tipo de falta', 'En 2026', 'En 2027']
+  titulo: 'Multa máxima, sin reincidencia'
+  columnas: ['Tipo de falta', 'En 2027']
   filas:
-    - ['No respetar precio o cantidad, o no dar comprobante', '$4,274,961', '$4,440,721']
-    - ['Caso particularmente grave', '$6,391,475', '$6,639,301']
+    - ['No respetar precio o cantidad, o no dar comprobante', '$4,440,721']
+    - ['Caso particularmente grave', '$6,639,301']
 secciones:
   - titulo: 'Qué cambió'
     parrafos:
-      - 'La Profeco actualiza sus multas cada año con la inflación. Las nuevas se publicaron el 23 de diciembre de 2026 y valen del 1 de enero al 31 de diciembre de 2027.'
+      - 'La Profeco actualiza sus multas cada año con la inflación. Las nuevas se publicaron el 23 de diciembre de 2026 y valen del 1 de enero al 31 de diciembre de 2027. En 2026, el caso grave llegaba a $6,391,475.'
       - 'Son para cualquier negocio, no solo para gasolineras. La ley incluye a la gasolina entre los productos que pueden volver grave una falta. En esos casos la Profeco también puede clausurar hasta 90 días.'
       - 'La multa de un caso grave empieza en $237,118 y la otra, en $1,135. Si la gasolinera reincide, puede ser hasta del doble de las cantidades de la tabla.'
   - titulo: 'Lo que la ley les exige'

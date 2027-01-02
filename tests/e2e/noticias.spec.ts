@@ -42,7 +42,11 @@ test('ninguna nota se sale de una pantalla de 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   for (const f of NOMBRES) {
     await page.goto(`/noticias/${f.replace('.md', '')}/`);
-    expect(await page.evaluate(sinDesborde), f).toBe(true);
+    // El ancho de la ventana crece con lo que se sale en un celular: se mide cada pieza contra 320.
+    const fuera = await page
+      .locator('main :is(table, td, th, p, li, h1, h2, a)')
+      .evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().right > 320).length);
+    expect(fuera, f).toBe(0);
   }
 });
 
