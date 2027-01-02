@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 
 /** Una nota nueva no obliga a tocar estas pruebas. */
-const NOTAS = readdirSync('src/content/noticias').length;
+const NOMBRES = readdirSync('src/content/noticias');
+const NOTAS = NOMBRES.length;
 
 const sinDesborde = () => document.documentElement.scrollWidth <= window.innerWidth;
 const tipos = (textos: string[]) => textos.map((t) => JSON.parse(t)['@type']).sort();
@@ -35,6 +36,18 @@ test('del inicio a las noticias y a una nota, con su fecha y su fuente oficial',
     expect(await page.evaluate(sinDesborde)).toBe(true);
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('ninguna nota se sale de una pantalla de 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const f of NOMBRES) {
+    await page.goto(`/noticias/${f.replace('.md', '')}/`);
+    // El ancho de la ventana crece con lo que se sale en un celular: se mide cada pieza contra 320.
+    const fuera = await page
+      .locator('main :is(table, td, th, p, li, h1, h2, a)')
+      .evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().right > 320).length);
+    expect(fuera, f).toBe(0);
+  }
 });
 
 test('la semana: promedio, cambio, estados y fuente', async ({ page }) => {

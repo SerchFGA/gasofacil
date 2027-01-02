@@ -3,7 +3,7 @@ titulo: 'Sube el impuesto a la gasolina en 2027: cuánto pagas por litro'
 titulo_seo: 'IEPS de la gasolina 2027: cuánto sube por litro'
 descripcion: 'Del 1 al 8 de enero de 2027 el IEPS es de $6.96 por litro en la regular y $5.88 en la premium. Cuánto era en diciembre y qué pasa con el diésel.'
 publicada: '2027-01-01'
-orden: 1
+orden: 0
 respuesta: 'Del 1 al 8 de enero de 2027, la regular paga $6.96 de IEPS por litro: 42 centavos más que en la última semana de diciembre.'
 tabla:
   titulo: 'IEPS por litro, antes de IVA'
