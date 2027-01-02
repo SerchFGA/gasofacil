@@ -26,7 +26,7 @@ secciones:
   - titulo: 'Dónde aplica'
     parrafos:
       - 'En caminos y puentes federales concesionados. En las carreteras estatales concesionadas, cada estado pondrá sus propias reglas.'
-      - 'El acuerdo no da un día exacto para el fin del efectivo, y la Secretaría de Infraestructura, Comunicaciones y Transportes puede cambiar el calendario. Las casetas en zonas sin internet pueden pedir más plazo, solo en los primeros 60 días del acuerdo.'
+      - 'El acuerdo no da un día exacto para el fin del efectivo, y la Secretaría de Infraestructura, Comunicaciones y Transportes puede cambiar el calendario. Las casetas en zonas sin internet pueden pedir más plazo, solo en los primeros 60 días de vigencia del acuerdo.'
       - 'Si una falla ajena a la autopista impide el pago digital en toda la plaza de cobro, deben recibir efectivo mientras se arregla.'
 enlaces:
   - { texto: 'Casetas y gasolina de las rutas más buscadas', ruta: '/rutas/' }
