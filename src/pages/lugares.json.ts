@@ -18,7 +18,7 @@ const HERRAMIENTAS: Lugares['paginas'] = [
     '/calculadora/viaje/',
     'viaje costo casetas caseta peaje kilometros carretera ruta',
   ],
-  ['Noticias', 'Impuesto, tope y casetas', '/noticias/', 'noticias noticia blog'],
+  ['Noticias', 'Impuesto, tope, multas y casetas', '/noticias/', 'noticias noticia blog'],
   [
     'Precios de la semana',
     'Cuánto subió o bajó',
