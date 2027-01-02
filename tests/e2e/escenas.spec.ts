@@ -38,6 +38,10 @@ test('cada tarjeta trae su dibujo, se abre tocando el dibujo y nada se sale', as
   const r = (await page.locator('.placa .respuesta').boundingBox())!;
   expect(r.y + r.height).toBeLessThan(640);
   await page.goto('/noticias/');
-  await page.locator('[data-noticias] li').nth(1).locator('.dibujo').click();
+  // El enlace cubre toda la tarjeta: se toca el punto, como un dedo.
+  const dibujo = page.locator('[data-noticias] li').nth(1).locator('.dibujo');
+  await dibujo.scrollIntoViewIfNeeded();
+  const c = (await dibujo.boundingBox())!;
+  await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
   await expect(page).toHaveURL(/\/noticias\/[a-z0-9-]+\/$/);
 });
