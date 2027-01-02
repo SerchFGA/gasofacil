@@ -1,0 +1,424 @@
+---
+// Cuánto cuesta ir de una ciudad a otra (T-021, RF-020): casetas una por una, gasolina con el precio
+// del día, mapa, regreso y en qué estado conviene cargar. Una página por pareja: el regreso va aquí
+// mismo y su dirección manda a esta.
+import Datos from '../../layouts/Datos.astro';
+import Aproximado from '../../components/ui/Aproximado.astro';
+import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import MapaRuta from '../../components/ui/MapaRuta.astro';
+import Reparto from '../../components/ui/Reparto.astro';
+import parametros from '../../../config/parametros.json';
+import { CIUDADES } from '../../lib/casetas/ciudades';
+import tabla from '../../lib/casetas/rutas.json';
+import trazos from '../../lib/casetas/trazos.json';
+import { trazoEntre } from '../../lib/casetas/trazos';
+import {
+  leerEntidades,
+  leerFechaDato,
+  leerPromedioEstados,
+  leerPromedioPais,
+} from '../../lib/datos/consultas';
+import { baseDatos, cachear } from '../../lib/datos/entorno';
+import { fechaLarga, pesos } from '../../lib/presentacion';
+import { duracion, rutaDe, rutasCercanas, type Camino } from '../../lib/rutas';
+import { preguntasLd } from '../../lib/seo/jsonld';
+import { descripcionRuta, tituloRuta } from '../../lib/seo/textos';
+import { costoViaje, EJEMPLO } from '../../lib/viaje';
+
+export const prerender = false;
+
+const hallada = rutaDe(Astro.params.ruta ?? '');
+if (!hallada) return Astro.rewrite('/404');
+const { ruta: r } = hallada;
+if (hallada.alReves || Astro.url.search !== '') return Astro.redirect(r.ruta, 301);
+
+const db = baseDatos();
+const [entidades, fecha, pais, porEstado] = await Promise.all([
+  leerEntidades(db),
+  leerFechaDato(db),
+  leerPromedioPais(db),
+  leerPromedioEstados(db),
+]);
+cachear(Astro, []);
+
+const km = new Intl.NumberFormat('es-MX');
+const enteros = (p: number) => `$${km.format(p)}`;
+/** Centavos a pesos cerrados: en un costo aproximado los centavos dirían de más. */
+const cerca = (centavos: number) => enteros(Math.round(centavos / 100));
+const regular = pais.regular;
+const costo = (c: Camino, rendimiento: number) =>
+  regular === undefined
+    ? null
+    : costoViaje({
+        km: c.km,
+        rendimiento,
+        idaYVuelta: false,
+        precio: regular,
+        casetas: c.pesos * 100,
+      });
+const ida = costo(r.ida, EJEMPLO.rendimiento);
+const regreso = costo(r.regreso, EJEMPLO.rendimiento);
+const redondo = ida && regreso ? ida.total + regreso.total : null;
+const filas = parametros.RUTA_RENDIMIENTOS.map((rendimiento) => {
+  const [x, y] = [costo(r.ida, rendimiento), costo(r.regreso, rendimiento)];
+  return { rendimiento, ida: x?.total ?? null, redondo: x && y ? x.total + y.total : null };
+});
+
+/** En qué punta cuesta menos la regular, para llegar o salir con el tanque lleno. */
+const litros = parametros.LITROS_TANQUE_REFERENCIA;
+const puntas = [r.de, r.a].flatMap((c) => {
+  const estado = entidades.find((e) => e.cve === c.ent);
+  const centavos = porEstado[c.ent]?.regular;
+  return estado && centavos !== undefined ? [{ ciudad: c, estado, centavos }] : [];
+});
+const comparables = puntas.length === 2 && r.de.ent !== r.a.ent ? puntas : [];
+const [barata, cara] = comparables.toSorted((x, y) => x.centavos - y.centavos);
+
+const nombres = `${r.de.nombre} a ${r.a.nombre}`;
+const casetasDe = (c: Camino) =>
+  c.pesos > 0
+    ? `${enteros(c.pesos)} en ${c.casetas.length} ${c.casetas.length === 1 ? 'caseta' : 'casetas'}`
+    : 'nada: el camino no tiene casetas';
+const preguntas = [
+  {
+    p: `¿Cuánto se paga de casetas de ${nombres}?`,
+    r: `De ida, ${casetasDe(r.ida)}, en automóvil. De regreso, ${casetasDe(r.regreso)}. Son tarifas aproximadas: suben varias veces al año.`,
+  },
+  {
+    p: `¿Cuántos kilómetros hay de ${nombres}?`,
+    r: `${km.format(r.ida.km)} kilómetros por la ruta más rápida, unas ${duracion(r.ida.minutos)} de manejo sin tráfico ni paradas.`,
+  },
+  ...(ida && fecha
+    ? [
+        {
+          p: '¿Cuánta gasolina se gasta?',
+          r: `Un auto que rinde ${EJEMPLO.rendimiento} kilómetros por litro gasta cerca de ${Math.round(ida.litros)} litros de ida. Con la regular a ${pesos(regular!)} en promedio, son ${cerca(ida.gasolina)}.`,
+        },
+      ]
+    : []),
+];
+const trazo = (de: string, a: string) =>
+  trazoEntre(
+    trazos,
+    CIUDADES.findIndex((c) => c.slug === de),
+    CIUDADES.findIndex((c) => c.slug === a),
+  ) ?? undefined;
+const sentidos = [
+  { id: 'ida', titulo: `Casetas de ${nombres}`, camino: r.ida },
+  { id: 'regreso', titulo: `De regreso, de ${r.a.nombre} a ${r.de.nombre}`, camino: r.regreso },
+];
+const lista = new Intl.ListFormat('es-MX');
+const TARIFAS =
+  'https://pot.capufe.mx/gobmx/transparencia/Doc/TransparenciaF/Tarifas/Vigentes/2026/Tarifas-vigentes-2026.pdf';
+---
+
+<Datos
+  titulo={tituloRuta(r.de.nombre, r.a.nombre)}
+  descripcion={descripcionRuta({
+    nombres,
+    km: r.ida.km,
+    casetas: r.ida.pesos,
+    total: ida?.total ?? null,
+    fecha,
+  })}
+  indexar={parametros.SITIO_INDEXABLE}
+  migas={[
+    { nombre: 'Inicio', ruta: '/' },
+    { nombre: 'Rutas', ruta: '/rutas/' },
+    { nombre: nombres, ruta: r.ruta },
+  ]}
+  ld={[preguntasLd(preguntas)]}
+>
+  <div class="pagina">
+    <section class="placa" aria-labelledby="titulo">
+      <h1 id="titulo">¿Cuánto cuesta ir de {nombres}?</h1>
+      <p class="precio total" data-total>
+        {ida ? cerca(ida.total) : `${enteros(r.ida.pesos)} de casetas`}
+      </p>
+      <p>
+        {ida
+          ? `De ida, con casetas y regular a ${pesos(regular!)} en promedio en México, en un auto que rinde ${EJEMPLO.rendimiento} km por litro.`
+          : 'De ida, sin contar la gasolina.'}
+      </p>
+      {redondo !== null && (
+        <p class="redondo">
+          Ida y vuelta: <span class="precio">{cerca(redondo)}</span>
+        </p>
+      )}
+      <Aproximado corto />
+      {fecha && <p class="fecha">Gasolina: precios de la CNE del {fechaLarga(fecha)}.</p>}
+    </section>
+
+    <section class="tarjeta" aria-labelledby="camino">
+      <h2 id="camino">El camino</h2>
+      <dl class="datos">
+        <div>
+          <dt>Distancia</dt>
+          <dd>{km.format(r.ida.km)} km</dd>
+        </div>
+        <div>
+          <dt>Sin tráfico</dt>
+          <dd>{duracion(r.ida.minutos)}</dd>
+        </div>
+        <div>
+          <dt>Casetas</dt>
+          <dd>{r.ida.casetas.length}</dd>
+        </div>
+      </dl>
+      <MapaRuta
+        linea={trazo(r.de.slug, r.a.slug)}
+        de={r.de.nombre}
+        a={r.a.nombre}
+        casetas={r.ida.casetas.map((c) => c.lugar)}
+        texto={`Mapa del camino de ${nombres}`}
+      />
+      {r.ida.pasa.length > 0 && (
+        <p>Pasa cerca de {lista.format(r.ida.pasa.map((c) => c.nombre))}.</p>
+      )}
+      {ida && <Reparto gasolina={ida.gasolina} casetas={r.ida.pesos * 100} />}
+      <a class="boton" href={`/calculadora/viaje/#${r.de.slug}_${r.a.slug}`}>
+        Calcular con mi auto
+      </a>
+    </section>
+
+    {sentidos.map(({ id, titulo, camino }) => (
+      <section class="tarjeta" aria-labelledby={id} data-sentido={id}>
+        <h2 id={id}>{titulo}</h2>
+        {camino.casetas.length === 0 ? (
+          <p>El camino no tiene casetas.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Caseta</th>
+                <th scope="col">Automóvil</th>
+              </tr>
+            </thead>
+            <tbody>
+              {camino.casetas.map((c) => (
+                <tr>
+                  <th scope="row">
+                    {c.anio < tabla.tarifasDesde ? `${c.nombre} (tarifa de ${c.anio})` : c.nombre}
+                  </th>
+                  <td class="precio">{enteros(c.pesos)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                <td class="precio">{enteros(camino.pesos)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        )}
+        <p class="nota">
+          {km.format(camino.km)} km, unas {duracion(camino.minutos)} sin tráfico.
+        </p>
+      </section>
+    ))}
+    <p class="nota">
+      Tarifas:{' '}
+      <a href="https://www.inegi.org.mx/programas/rnc/" rel="noopener">
+        {tabla.fuente}
+      </a>
+      . Casi todas son de abril de 2026. CAPUFE subió las suyas el 30 de noviembre, así que en sus
+      casetas puedes pagar unos pesos más: mira{' '}
+      <a href={TARIFAS} rel="noopener">
+        su lista vigente
+      </a>
+      .
+    </p>
+
+    {ida && (
+      <section class="tarjeta" aria-labelledby="rinde">
+        <h2 id="rinde">Según lo que rinde tu auto</h2>
+        <table>
+          <caption>Casetas y regular, al promedio de México.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Km por litro</th>
+              <th scope="col">Ida</th>
+              <th scope="col">Ida y vuelta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr>
+                <th scope="row">{f.rendimiento}</th>
+                <td class="precio">{cerca(f.ida!)}</td>
+                <td class="precio">{cerca(f.redondo!)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )}
+
+    {barata && cara && (
+      <section class="tarjeta" aria-labelledby="cargar">
+        <h2 id="cargar">¿Dónde conviene cargar?</h2>
+        {barata.centavos === cara.centavos ? (
+          <p>Da igual: la regular promedia lo mismo en los dos estados.</p>
+        ) : (
+          <p>
+            <strong>En {barata.estado.nombre}.</strong> Llenar {litros} litros de regular cuesta{' '}
+            {pesos((cara.centavos - barata.centavos) * litros)} menos que en {cara.estado.nombre},
+            al promedio de cada estado.
+          </p>
+        )}
+        <ul class="enlaces">
+          {comparables.map((p) => (
+            <li>
+              <a href={`/gasolineras/${p.estado.slug}/`}>Gasolineras en {p.estado.nombre}</a>
+              <span class="precio">{pesos(p.centavos)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="tarjeta" aria-labelledby="preguntas">
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      {preguntas.map((q) => (
+        <>
+          <h3>{q.p}</h3>
+          <p>{q.r}</p>
+        </>
+      ))}
+    </section>
+
+    <Aproximado viaje />
+
+    <nav aria-labelledby="otras">
+      <h2 id="otras">Otras rutas</h2>
+      <ul class="enlaces">
+        {rutasCercanas(r, 5).map((o) => (
+          <li>
+            <a href={o.ruta}>
+              {o.de.nombre} a {o.a.nombre}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href="/rutas/">Ver todas las rutas</a>
+        </li>
+      </ul>
+    </nav>
+    <FuenteCNE fecha={fecha ?? ''} />
+  </div>
+</Datos>
+
+<style>
+  .pagina {
+    display: grid;
+    gap: var(--espacio-4);
+    max-width: 44rem;
+  }
+  .pagina > * {
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .total {
+    margin: var(--espacio-2) 0;
+    font-size: clamp(2.75rem, 2.2rem + 3vw, 4rem);
+    line-height: 1.1;
+  }
+  .redondo {
+    margin-top: var(--espacio-2);
+    font-weight: 700;
+  }
+  .fecha {
+    color: var(--color-placa-suave);
+    font-size: var(--texto-menor);
+  }
+  .tarjeta {
+    display: grid;
+    gap: var(--espacio-3);
+  }
+  .tarjeta > * {
+    min-width: 0;
+  }
+  .tarjeta .boton {
+    justify-self: start;
+    border-color: var(--color-marca);
+    background: var(--color-marca);
+    color: var(--color-marca-texto);
+  }
+  .datos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-2) var(--espacio-6);
+    margin: 0;
+  }
+  dt {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  dd {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+  .nota,
+  caption {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  caption {
+    padding-bottom: var(--espacio-2);
+    text-align: left;
+  }
+  table {
+    width: 100%;
+    border-spacing: 0;
+  }
+  th {
+    font-weight: 600;
+    text-align: left;
+  }
+  thead th {
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  th:not(:first-child),
+  td {
+    text-align: right;
+  }
+  td {
+    white-space: nowrap;
+  }
+  tr > * {
+    padding: var(--espacio-2) 0;
+  }
+  tbody > tr > *,
+  tfoot > tr > * {
+    border-top: 1px solid var(--color-borde);
+  }
+  tfoot th {
+    font-weight: 800;
+  }
+  h3 {
+    margin: var(--espacio-2) 0 0;
+    font-size: 1rem;
+  }
+  .enlaces {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .enlaces li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-3);
+  }
+  .enlaces a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
+  }
+</style>

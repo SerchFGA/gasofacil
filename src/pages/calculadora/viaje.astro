@@ -3,8 +3,11 @@
 // zona. Los kilómetros y las casetas se escriben, o salen de la tabla de rutas entre ciudades. La tabla
 // se pide completa: ni lo que se escribe ni las ciudades que se eligen salen del teléfono.
 import Datos from '../../layouts/Datos.astro';
+import Aproximado from '../../components/ui/Aproximado.astro';
 import Calculadoras from '../../components/ui/Calculadoras.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import MapaRuta from '../../components/ui/MapaRuta.astro';
+import Reparto from '../../components/ui/Reparto.astro';
 import parametros from '../../../config/parametros.json';
 import { CIUDADES } from '../../lib/casetas/ciudades';
 import tabla from '../../lib/casetas/rutas.json';
@@ -16,6 +19,7 @@ import {
 } from '../../lib/datos/consultas';
 import { baseDatos, cachear } from '../../lib/datos/entorno';
 import { fechaLarga, pesos } from '../../lib/presentacion';
+import { RUTAS } from '../../lib/rutas';
 import { calculadoraLd } from '../../lib/seo/jsonld';
 import { DESCRIPCION_VIAJE, TITULO_VIAJE } from '../../lib/seo/textos';
 import { costoViaje, EJEMPLO } from '../../lib/viaje';
@@ -74,6 +78,7 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
         {inicial &&
           `Ejemplo: ${EJEMPLO.km} km a ${EJEMPLO.rendimiento} km por litro son ${inicial.litros} litros de regular, a ${pesos(pais.regular!)} en promedio en México.`}
       </p>
+      <Aproximado corto />
       {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
     </section>
 
@@ -103,6 +108,9 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       >
         Con las dos ciudades llenamos los kilómetros y las casetas. También puedes escribirlos.
       </p>
+      <div data-caja-mapa>
+        <MapaRuta texto="Mapa de México. Elige dos ciudades para ver el camino." />
+      </div>
       <div class="par">
         <div>
           <label for="km">Kilómetros de ida</label>
@@ -175,9 +183,30 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
           aria-describedby="error"
         />
       </div>
+      <div data-caja-reparto hidden>
+        <Reparto gasolina={0} casetas={0} />
+      </div>
       <p class="error" id="error" role="status" data-error></p>
       <p class="solo-lector" role="status" data-aviso></p>
     </form>
+
+    <section class="tarjeta" aria-labelledby="populares">
+      <h2 id="populares">Rutas más buscadas</h2>
+      <ul class="enlaces">
+        {RUTAS.slice(0, 5).map((r) => (
+          <li>
+            <a href={r.ruta}>
+              {r.de.nombre} a {r.a.nombre}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href="/rutas/">Ver todas, con sus casetas</a>
+        </li>
+      </ul>
+    </section>
+
+    <Aproximado viaje />
 
     <section class="tarjeta" aria-labelledby="casetas-t">
       <h2 id="casetas-t">Cuánto pagas de casetas</h2>
@@ -230,6 +259,9 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
   import { pesos } from '../../lib/presentacion';
   import { rutaEntre, type TablaRutas } from '../../lib/casetas/rutas';
   import urlRutas from '../../lib/casetas/rutas.json?url';
+  import { trazoEntre, type Trazos } from '../../lib/casetas/trazos';
+  import urlTrazos from '../../lib/casetas/trazos.json?url';
+  import { dibujarRuta, PAIS, parteGasolina } from '../../lib/mapa-ruta';
   import { costoViaje, LIMITES, numeroEn } from '../../lib/viaje';
 
   const NOMBRES: Record<string, string> = {
@@ -273,6 +305,8 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     for (const id of Object.keys(leido))
       campo(id).setAttribute('aria-invalid', String(id === malo));
     pon('[data-error]', malo ? ERRORES[malo]! : '');
+    const reparto = raiz.querySelector<HTMLElement>('[data-caja-reparto]')!;
+    reparto.hidden = true;
     // Una cuenta vieja junto a un dato que no se entendió engaña: se quita.
     if (malo) {
       pon('[data-total]', 'Falta un dato');
@@ -296,6 +330,11 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       casetas,
     });
     pon('[data-total]', pesos(r.total));
+    reparto.hidden = casetas === 0;
+    pon('[data-gasolina]', pesos(r.gasolina));
+    pon('[data-casetas]', pesos(casetas));
+    reparto.querySelector<HTMLElement>('[data-parte]')!.style.width =
+      `${parteGasolina(r.gasolina, r.total)}%`;
     pon(
       '[data-detalle]',
       `${numero.format(r.litros)} litros de ${NOMBRES[producto]}, a ${pesos(Number(precio))} en promedio en ${lugar}.` +
@@ -303,6 +342,47 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
           ? ` Son ${pesos(r.gasolina)} de ${NOMBRES[producto]} y ${pesos(casetas)} de casetas.`
           : ''),
     );
+  }
+
+  const mapa = raiz.querySelector<SVGElement>('[data-mapa-ruta] svg')!;
+  const dibujado = mapa.querySelector('[data-ruta-dibujada]')!;
+  function borrarMapa() {
+    dibujado.toggleAttribute('hidden', true);
+    mapa.setAttribute('viewBox', PAIS.vista);
+    mapa.setAttribute('aria-label', 'Mapa de México. Elige dos ciudades para ver el camino.');
+  }
+  let trazos: Promise<Trazos> | undefined;
+  /** El mapa es un apoyo: si no baja, la cuenta sigue igual y se queda el país. */
+  async function dibujar(de: string, a: string, ciudades: string[]) {
+    trazos ??= fetch(urlTrazos).then((r) =>
+      r.ok ? (r.json() as Promise<Trazos>) : Promise.reject(new Error()),
+    );
+    let linea: [number, number][] | null = null;
+    try {
+      linea = trazoEntre(await trazos, ciudades.indexOf(de), ciudades.indexOf(a));
+    } catch {
+      trazos = undefined;
+    }
+    if (de !== lista('origen').value || a !== lista('destino').value) return;
+    if (!linea) return borrarMapa();
+    const d = dibujarRuta(linea);
+    const nombres = ['origen', 'destino'].map((id) => lista(id).selectedOptions[0]!.text.trim());
+    mapa.setAttribute('viewBox', d.vista);
+    mapa.setAttribute('aria-label', `Mapa del camino de ${nombres[0]} a ${nombres[1]}`);
+    for (const p of dibujado.querySelectorAll('path')) p.setAttribute('d', d.d);
+    [linea[0]!, linea.at(-1)!].forEach(([x, y], i) => {
+      const punto = dibujado.querySelectorAll('circle')[i]!;
+      punto.setAttribute('cx', String(x));
+      punto.setAttribute('cy', String(y));
+      punto.setAttribute('r', String(d.radio));
+      const nombre = dibujado.querySelectorAll('text')[i]!;
+      nombre.textContent = nombres[i]!;
+      nombre.setAttribute('x', String(d.letreros[i]!.x));
+      nombre.setAttribute('y', String(d.letreros[i]!.y));
+      nombre.setAttribute('text-anchor', d.letreros[i]!.ancla);
+      nombre.setAttribute('font-size', String(d.letra));
+    });
+    dibujado.toggleAttribute('hidden', false);
   }
 
   let tabla: Promise<TablaRutas> | undefined;
@@ -329,6 +409,7 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
 
   async function trazar(cambioCiudad: boolean) {
     const [de, a] = [lista('origen').value, lista('destino').value];
+    if (cambioCiudad) borrarMapa();
     if (!de || !a) {
       if (cambioCiudad) {
         vaciar();
@@ -367,6 +448,7 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
       );
       return;
     }
+    if (cambioCiudad) void dibujar(de, a, t.ciudades);
     const doble = campo('vuelta').checked;
     // La cuenta duplica los kilómetros de ida: con la mitad de los dos sentidos da la suma exacta.
     const nuevo = {
@@ -423,6 +505,15 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     campo('vuelta').checked ||
     zona.value !== '';
   if (tocado || producto !== 'regular') pintar();
+  // Desde la página de una ruta se llega con las dos ciudades tras el #, que el navegador no manda.
+  const [deRuta = '', aRuta = ''] = location.hash.slice(1).split('_');
+  const conoce = (id: string, slug: string) =>
+    [...lista(id).options].some((o) => o.value !== '' && o.value === slug);
+  if (conoce('origen', deRuta) && conoce('destino', aRuta)) {
+    lista('origen').value = deRuta;
+    lista('destino').value = aRuta;
+    void trazar(true).then(pintar);
+  }
 </script>
 
 <style>
@@ -484,6 +575,17 @@ const TRAZA_TU_RUTA = 'https://app.sct.gob.mx/sibuac_internet/ControllerUI?actio
     height: 1.5rem;
     margin: 0;
     accent-color: var(--color-marca);
+  }
+  .enlaces {
+    margin-bottom: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .enlaces a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--objetivo-tactil);
+    font-weight: 700;
   }
   .ruta,
   .fuente {

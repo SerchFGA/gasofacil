@@ -1,0 +1,134 @@
+---
+// Mapa de una ruta en SVG propio, sin mapas de terceros: las ciudades no salen del teléfono. Con
+// `linea` lo dibuja el servidor; sin ella es el país entero y la calculadora lo cambia con pintarRuta().
+import { CONTORNOS } from '../../lib/mapa-estados';
+import { dibujarRuta, PAIS, type Punto } from '../../lib/mapa-ruta';
+
+interface Props {
+  linea?: Punto[];
+  de?: string;
+  a?: string;
+  /** Lugar de cada caseta. */
+  casetas?: Punto[];
+  /** Lo que oye quien no ve el mapa. */
+  texto: string;
+}
+const { linea, de = '', a = '', casetas = [], texto } = Astro.props;
+const dibujo = linea && dibujarRuta(linea);
+const puntas = linea ? [linea[0]!, linea.at(-1)!] : [];
+---
+
+<figure data-mapa-ruta>
+  <svg viewBox={(dibujo ?? PAIS).vista} role="img" aria-label={texto}>
+    <g class="estados">
+      {Object.values(CONTORNOS).map((d) => (
+        <path d={d} />
+      ))}
+    </g>
+    <g data-ruta-dibujada {...{ hidden: !dibujo }}>
+      <path class="borde" d={dibujo?.d} />
+      <path class="linea" d={dibujo?.d} />
+      {casetas.map(([x, y]) => (
+        <circle class="caseta" cx={x} cy={y} r={dibujo!.radio * 0.75} />
+      ))}
+      {[de, a].map((nombre, i) => (
+        <>
+          <circle class="punta" cx={puntas[i]?.[0]} cy={puntas[i]?.[1]} r={dibujo?.radio} />
+          <text
+            x={dibujo?.letreros[i]!.x}
+            y={dibujo?.letreros[i]!.y}
+            text-anchor={dibujo?.letreros[i]!.ancla}
+            font-size={dibujo?.letra}
+          >
+            {nombre}
+          </text>
+        </>
+      ))}
+    </g>
+  </svg>
+  <figcaption>
+    {casetas.length > 0 && (
+      <span class="clave">
+        <i></i>
+        Caseta
+      </span>
+    )}
+    <span>Dibujo aproximado del camino. No sirve para navegar.</span>
+  </figcaption>
+</figure>
+
+<style>
+  figure {
+    margin: 0;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.5;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-hundido);
+  }
+  path,
+  circle {
+    vector-effect: non-scaling-stroke;
+  }
+  .estados path {
+    fill: var(--color-superficie);
+    stroke: var(--color-control);
+    stroke-width: 0.75;
+    stroke-linejoin: round;
+  }
+  .borde,
+  .linea {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .borde {
+    stroke: var(--color-superficie);
+    stroke-width: 7;
+  }
+  .linea {
+    stroke: var(--color-marca);
+    stroke-width: 4;
+  }
+  .punta {
+    fill: var(--color-superficie);
+    stroke: var(--color-texto);
+    stroke-width: 3;
+  }
+  .caseta {
+    fill: var(--color-texto);
+    stroke: var(--color-superficie);
+    stroke-width: 1.5;
+  }
+  text {
+    fill: var(--color-texto);
+    stroke: var(--color-superficie);
+    stroke-width: 0.25em;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-weight: 800;
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--espacio-4);
+    margin-top: var(--espacio-2);
+    color: var(--color-texto-suave);
+    font-size: var(--texto-menor);
+  }
+  .clave {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-2);
+  }
+  .clave i {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--color-texto);
+  }
+</style>

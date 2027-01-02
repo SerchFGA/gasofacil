@@ -4,5 +4,7 @@ dist/
 pnpm-lock.yaml
 tests/fixtures/
 src/lib/casetas/rutas.json
+src/lib/casetas/trazos.json
+src/lib/casetas/populares.json
 EN-CURSO*.md
 **/*.md

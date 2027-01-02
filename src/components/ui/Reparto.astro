@@ -1,0 +1,77 @@
+---
+// Barra de cuánto del viaje es gasolina y cuánto casetas. Las cifras van en texto; la barra es adorno.
+import { parteGasolina } from '../../lib/mapa-ruta';
+import { pesos } from '../../lib/presentacion';
+
+interface Props {
+  /** Centavos. */
+  gasolina: number;
+  casetas: number;
+}
+const { gasolina, casetas } = Astro.props;
+---
+
+<div data-reparto>
+  <div class="barra" aria-hidden="true">
+    <i data-parte style={`width: ${parteGasolina(gasolina, gasolina + casetas)}%`}></i>
+  </div>
+  <dl>
+    <div>
+      <dt>Gasolina</dt>
+      <dd class="precio" data-gasolina>
+        {pesos(gasolina)}
+      </dd>
+    </div>
+    <div>
+      <dt>Casetas</dt>
+      <dd class="precio" data-casetas>
+        {pesos(casetas)}
+      </dd>
+    </div>
+  </dl>
+</div>
+
+<style>
+  .barra {
+    height: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--color-marca);
+    border-radius: 999px;
+    background: var(--color-mapa-2);
+  }
+  .barra i {
+    display: block;
+    height: 100%;
+    border-right: 2px solid var(--color-superficie);
+    background: var(--color-marca);
+  }
+  dl {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--espacio-2) 0 0;
+  }
+  dl div:last-child {
+    text-align: right;
+  }
+  dt {
+    display: flex;
+    align-items: center;
+    gap: var(--espacio-2);
+    font-weight: 600;
+  }
+  dt::before {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid var(--color-marca);
+    border-radius: 0.1875rem;
+    background: var(--color-marca);
+    content: '';
+  }
+  div:last-child > dt::before {
+    background: var(--color-mapa-2);
+  }
+  dd {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+</style>

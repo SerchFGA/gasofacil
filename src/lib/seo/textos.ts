@@ -179,3 +179,28 @@ export const TITULO_GUIAS = `Guías cortas para cargar gasolina${MARCA}`;
 
 export const DESCRIPCION_GUIAS =
   'Premium o regular, litros completos, cómo gastar menos y por qué cambia el precio en la frontera. Con fuentes oficiales y el precio de hoy.';
+
+export const TITULO_RUTAS = `Cuánto cuesta viajar por carretera: casetas y gasolina${MARCA}`;
+
+export const DESCRIPCION_RUTAS =
+  'Costo aproximado de las rutas más buscadas de México: kilómetros, casetas una por una y gasolina con el precio promedio de hoy.';
+
+/** Google recorta hacia los 65 caracteres: antes que una ciudad se quita la marca del sitio. */
+export function tituloRuta(de: string, a: string): string {
+  const base = `De ${de} a ${a}: casetas y gasolina`;
+  return base.length + MARCA.length <= 65 ? base + MARCA : base;
+}
+
+export function descripcionRuta(d: {
+  nombres: string;
+  km: number;
+  casetas: number;
+  total: number | null;
+  fecha: string | null;
+}): string {
+  const total =
+    d.total !== null && d.fecha
+      ? ` Con gasolina, cerca de $${Math.round(d.total / 100).toLocaleString('en-US')} al ${fechaLarga(d.fecha)}.`
+      : '';
+  return `${d.nombres}: ${d.km.toLocaleString('en-US')} km y $${d.casetas.toLocaleString('en-US')} de casetas en automóvil.${total} Tarifa de cada caseta, mapa y regreso.`;
+}

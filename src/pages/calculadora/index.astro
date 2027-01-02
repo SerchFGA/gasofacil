@@ -3,8 +3,10 @@
 // promedios de cada estado ya van en la tabla; con JS se ajusta sin pedir nada al servidor, y los
 // litros y el combustible se recuerdan en el teléfono con las mismas llaves del resto del sitio.
 import Datos from '../../layouts/Datos.astro';
+import Aproximado from '../../components/ui/Aproximado.astro';
 import Calculadoras from '../../components/ui/Calculadoras.astro';
 import FuenteCNE from '../../components/ui/FuenteCNE.astro';
+import MapaPrecios from '../../components/ui/MapaPrecios.astro';
 import parametros from '../../../config/parametros.json';
 import {
   leerEntidades,
@@ -65,6 +67,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
         </span>
         .
       </p>
+      <Aproximado corto />
       {fecha && <p class="fecha">Precios de la CNE del {fechaLarga(fecha)}.</p>}
       <p class="ir" data-ir hidden>
         <a class="boton principal" href="/">
@@ -127,8 +130,9 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
       <p class="solo-lector" role="status" data-aviso></p>
     </section>
 
-    <section aria-labelledby="estados">
+    <section aria-labelledby="estados" data-pais data-producto="regular">
       <h2 id="estados">Lo que cuesta en cada estado</h2>
+      <MapaPrecios estados={entidades.map((e) => ({ ...e, precios: porEstado[e.cve] ?? {} }))} />
       <table class="tarjeta">
         <caption>
           {/* En una pieza: el compilador quita los espacios entre etiquetas dentro de la tabla. */}
@@ -157,6 +161,7 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
         </tbody>
       </table>
     </section>
+    <Aproximado />
     <FuenteCNE fecha={fecha ?? ''} />
   </div>
 </Datos>
@@ -216,6 +221,8 @@ const sitio = String(Astro.site ?? 'https://gasofacil.mx');
     raiz
       .querySelectorAll<HTMLElement>('[data-elegir]')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.elegir === producto)));
+    raiz.querySelector<HTMLElement>('[data-pais]')!.dataset.producto = producto;
+    document.dispatchEvent(new Event('gasofacil:combustible'));
     deslizador.value = String(litros);
     deslizador.setAttribute('aria-valuetext', `${litros} litros`);
     const ir = raiz.querySelector<HTMLElement>('[data-ir]')!;

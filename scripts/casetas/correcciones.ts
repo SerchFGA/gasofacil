@@ -34,3 +34,21 @@ export const DOBLES = new Map(
     'Bulevar Universidad, Tecate: sin él, de Ensenada a Tecate se rodea por la autopista de cuota.',
   ]),
 );
+
+/** Casetas que la red trae como «N/D» y pasan por una ruta con página: nombre en la lista de CAPUFE. */
+const SIN_NOMBRE: ReadonlyMap<number, string> = new Map([
+  [1331, 'San Marcos'],
+  [1332, 'San Marcos'],
+  [1593, 'Sayula'],
+  [1594, 'Sayula'],
+]);
+
+/** El nombre para mostrar: sin las claves de carril o de cuerpo que le pone la red. */
+export function nombreCaseta(id: number, nombre: string): string {
+  const limpio = (SIN_NOMBRE.get(id) ?? nombre)
+    .replace(/^No\. \d+ "(.+)"$/, '$1')
+    .replace(/^San Marcos - .+$/, 'San Marcos')
+    .replace(/ (Bis|A\d|\d+|\(\d+\)|Línea \d+|II)$/, '');
+  if (limpio === 'N/D') throw new Error(`La caseta ${id} no tiene nombre.`);
+  return limpio.replace(' - ', ' a ');
+}
